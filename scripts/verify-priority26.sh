@@ -42,8 +42,8 @@ require_symbol 'bounded disruption cancellation' 'GENUINE_SPELL_FAULT' \
 require_symbol 'accessibility persistence codec' 'PresentationAccessibilityCodec' \
     "$REPO_ROOT/src/main/java/vectorregnum/neoforge/presentation/ClientPresentationRuntime.java"
 
-jq -e '.version == 14 and any(.chapters[].pages[]; .id == "recovered_mechanic_security")' \
-    "$GUIDE" >/dev/null || die 'Field Manual v14 security page is missing'
+jq -e '.version >= 14 and any(.chapters[].pages[]; .id == "recovered_mechanic_security")' \
+    "$GUIDE" >/dev/null || die 'Field Manual v14+ security page is missing'
 jq -e '.scenes | any(.id == "recovered_mechanic_security")' "$PONDER" >/dev/null \
     || die 'recovered-mechanic Ponder scene is missing'
 
@@ -62,4 +62,4 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     git diff --check
 fi
 
-printf 'PRIORITY26_VERIFY_OK junit_classes=4 gametests=3 guide=14 capabilities=4\n'
+printf 'PRIORITY26_VERIFY_OK junit_classes=4 gametests=3 guide_minimum=14 capabilities=4\n'

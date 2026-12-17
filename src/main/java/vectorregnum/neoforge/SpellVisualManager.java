@@ -155,8 +155,8 @@ public final class SpellVisualManager {
             right = referenceUp.cross(forward).normalize();
             up = forward.cross(right).normalize();
         }
-        Vec3 center = anchoredCenter == null
-                ? player.getEyePosition().add(forward.scale(5.0)) : anchoredCenter;
+        Vec3 center = authoredPreviewCenter(player.getEyePosition(), forward,
+                anchoredCenter, anchorFace != null);
         Set<vectorregnum.core.circle.CircleCoordinate> errors = diagnostics.stream()
                 .filter(diagnostic -> diagnostic.severity() == CircleDiagnostic.Severity.ERROR)
                 .flatMap(diagnostic -> diagnostic.location().stream())
@@ -181,6 +181,15 @@ public final class SpellVisualManager {
                 center.x, center.y, center.z, right.x, right.y, right.z, up.x, up.y, up.z,
                 radii, Math.min(circle.slotsPerRing(), CirclePreviewPayload.MAX_SLOTS_PER_RING),
                 sigils, DEV_SHOWCASE_DURATION_TICKS, world.getGameTime()));
+    }
+
+    static Vec3 authoredPreviewCenter(Vec3 eye, Vec3 forward, Vec3 anchor, boolean fixedFace) {
+        // The topology diagram is a preview, not the spell's execution origin.
+        // Capture it ahead of eye-origin casts instead of emitting at the camera.
+        if (anchor == null || (!fixedFace && anchor.distanceToSqr(eye) < 1.0e-8)) {
+            return eye.add(forward.scale(5.0));
+        }
+        return anchor;
     }
 
     private static int visualFor(String type) {

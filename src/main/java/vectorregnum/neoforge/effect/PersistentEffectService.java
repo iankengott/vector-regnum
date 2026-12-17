@@ -37,7 +37,9 @@ import vectorregnum.core.vm2.Program;
 import vectorregnum.core.vm2.Vector3;
 import vectorregnum.core.vm2.WorldEffect;
 import vectorregnum.neoforge.CastingResourceService;
+import vectorregnum.neoforge.SettledCastPresentation;
 import vectorregnum.neoforge.SpellVisualManager;
+import vectorregnum.neoforge.TeachingLessons;
 import vectorregnum.neoforge.VectorRegnumMod;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 
@@ -366,6 +368,49 @@ public final class PersistentEffectService {
         private boolean terminal;
         private boolean committed;
         private double committedUpkeep;
+        private Runnable energyValidation;
+        private Runnable energyWrite;
+        private static final int MAX_SETTLED_CUES = 4;
+        private boolean measuredPresentation;
+        private final List<SettledCastPresentation.Receipt> settledCues = new java.util.ArrayList<>(MAX_SETTLED_CUES);
+        private boolean paidManaCoupling;
+
+        /** Only a freshly authorized, paid bare VM enables the ambient thermal modifier. */
+        public void enablePaidManaCoupling() { paidManaCoupling = true; }
+
+        public boolean hasPaidManaCoupling() { return paidManaCoupling && !terminal; }
+
+        /** Transient optional presentation only; no handle, payload or permission is persisted. */
+        public void enableSettledPresentation() { measuredPresentation = true; }
+
+        public boolean requestsSettledPresentation() { return measuredPresentation && !terminal; }
+
+        public void stageSettledPresentation(SettledCastPresentation.Receipt receipt) {
+            if (receipt != null && requestsSettledPresentation() && settledCues.size() < MAX_SETTLED_CUES)
+                settledCues.add(receipt);
+        }
+
+        public List<SettledCastPresentation.Receipt> takeSettledPresentation() {
+            var receipts = List.copyOf(settledCues);
+            settledCues.clear();
+            return receipts;
+        }
+        private TeachingLessons.Evidence lessonEvidence = TeachingLessons.Evidence.NONE;
+
+        /** The staged write reports only outcomes from effects it actually published. */
+        public void observeLesson(TeachingLessons.Evidence evidence) {
+            lessonEvidence = lessonEvidence.merge(evidence);
+        }
+
+        public TeachingLessons.Evidence lessonEvidence() {
+            return lessonEvidence;
+        }
+
+        public void stageEnergyWrite(Runnable validate, Runnable write) {
+            if (terminal || energyWrite != null) throw new IllegalStateException("Duplicate energy update");
+            energyValidation = Objects.requireNonNull(validate);
+            energyWrite = Objects.requireNonNull(write);
+        }
 
         private Batch(ServerPlayer owner, UUID effectId, String programHash, long seed) {
             this.owner = Objects.requireNonNull(owner, "owner");
@@ -506,7 +551,9 @@ public final class PersistentEffectService {
                     .filter(handle -> handle.deadlineTick() > commitTick).toList();
             handles.values().stream().filter(handle -> handle.deadlineTick() <= commitTick)
                     .forEach(handle -> handle.cleanup(level));
+            if (energyValidation != null) energyValidation.run();
             if (activeHandles.isEmpty()) {
+                if (energyWrite != null) energyWrite.run();
                 terminal = true;
                 return false;
             }
@@ -538,10 +585,26 @@ public final class PersistentEffectService {
                 CastingResourceService.releaseUpkeepClaim(reservation);
                 throw exception;
             }
+            if (energyWrite != null) {
+                try {
+                    energyWrite.run();
+                } catch (RuntimeException publicationFailure) {
+                    // The durable record was installed first. Remove its authority and
+                    // release the upkeep before the VM refunds the failed transaction.
+                    try {
+                        cancelCommitted(level.getServer(), effectId);
+                    } catch (RuntimeException cleanupFailure) {
+                        publicationFailure.addSuppressed(cleanupFailure);
+                    } finally {
+                        CastingResourceService.releaseUpkeepClaim(reservation);
+                    }
+                    throw publicationFailure;
+                }
+            }
             committed = true;
             committedUpkeep = upkeep;
             terminal = true;
-            owner.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
+            if (!reservation.thermal()) owner.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
                             "Persistent effect %s • endpoint %dt • prepaid upkeep %.2f μ",
                             shortId(effectId), natural - commitTick, upkeep))
                     .withStyle(ChatFormatting.GOLD), false);
@@ -554,6 +617,7 @@ public final class PersistentEffectService {
         public void rollback() {
             if (terminal) return;
             terminal = true;
+            settledCues.clear();
             rollbackHandles();
         }
 

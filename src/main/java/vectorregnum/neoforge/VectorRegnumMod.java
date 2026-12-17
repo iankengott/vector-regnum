@@ -34,6 +34,7 @@ public final class VectorRegnumMod {
         TemporarySpellContent.register(modBus);
         ProgressionContent.register(modBus);
         AutomationContent.register(modBus);
+        VectorRegnumCreativeTabs.register(modBus);
         PlayerAttachmentContent.register(modBus);
         NaturalCrystalWorldgen.register(modBus);
         modBus.addListener(NeoForgeNetworking::register);
@@ -71,6 +72,7 @@ public final class VectorRegnumMod {
         NeoForge.EVENT_BUS.register(CooperativeRitualService.class);
         NeoForge.EVENT_BUS.register(SpellVisualManager.class);
         NeoForge.EVENT_BUS.register(AutomationService.class);
+        NeoForge.EVENT_BUS.register(ThermalStorage.class);
         NeoForge.EVENT_BUS.register(SpellSecurityPolicy.class);
         NeoForge.EVENT_BUS.register(ForcedAttentionService.class);
         NeoForge.EVENT_BUS.register(VectorRegnumGameplayEvents.class);
@@ -82,6 +84,7 @@ public final class VectorRegnumMod {
         SpellVisualManager.initialize();
         AutomationService.initialize();
         LibrarySpellService.initialize();
+        NaturalManaHearing.initialize(AmbientManaWorld::observeForHearing, ManaGogglesSight::activeForAudio);
         DevShowcaseController.initialize();
         LOGGER.info("Vector-Regnum NeoForge initialized: authored circles, vm2, progression, and {}-spell library online",
                 vectorregnum.neoforge.progression.ProgressionSpellLibrary.ALL.size());

@@ -26,6 +26,7 @@ import vectorregnum.core.casting.CastCost;
 import vectorregnum.core.casting.CastQuote;
 import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.casting.ResourceEscrow;
+import vectorregnum.core.casting.SpatialCost;
 import vectorregnum.core.circle.CircleAuthoringCompiler;
 import vectorregnum.core.circle.CircleCompilation;
 import vectorregnum.core.circle.CircleCoordinate;
@@ -40,10 +41,12 @@ import vectorregnum.core.circle.SpellArtifactPersistence;
 import vectorregnum.core.circle.SpellMedium;
 import vectorregnum.core.circle.Vm2CircleCompilation;
 import vectorregnum.core.circle.Vm2CircleCompiler;
+import vectorregnum.core.semantic.SemanticOpcode;
 import vectorregnum.neoforge.editor.CircleEditorInteraction;
 import vectorregnum.neoforge.editor.CircleEditorAnchor;
 import vectorregnum.core.vm2.Vector3;
 import vectorregnum.neoforge.ponder.PonderTraceNetworking;
+import vectorregnum.neoforge.presentation.SettledImpactPayload;
 
 import java.util.List;
 import java.util.Map;
@@ -56,6 +59,9 @@ import java.util.function.Consumer;
 /** Player-facing, server-authoritative editor and spell-media integration. */
 public final class CircleAuthoringService {
     private static final String ARTIFACT_KEY = "vector_regnum_artifact";
+    // The copied circle must fit the existing editor snapshot, not just the persistence codec.
+    private static final int MAX_COPY_SNAPSHOT_CHARS = 65_536;
+    private static final int MAX_COPY_ARTIFACT_CHARS = (MAX_COPY_SNAPSHOT_CHARS * 4 + 2) / 3 + 2_048;
     private static final double EDITOR_ANCHOR_RANGE = 8.0;
     private static final Map<UUID, CircleEditorSession> SESSIONS = new ConcurrentHashMap<>();
     private static final Map<UUID, CircleEditorAnchor> EDITOR_ANCHORS = new ConcurrentHashMap<>();
@@ -210,8 +216,13 @@ public final class CircleAuthoringService {
     }
 
     public static boolean cast(ServerPlayer player) {
+        boolean pupil = TutorialProgress.isSurvivalPupil(player);
         return activateCircleAt(player, session(player).current(), true, player.getEyePosition(),
-                CastingMethod.BARE, true, ItemStack.EMPTY, ignored -> { });
+                CastingMethod.BARE, true, ItemStack.EMPTY, outcome -> {
+                    if (pupil && outcome == ResourceEscrow.Outcome.SUCCESS) {
+                        TutorialProgress.awardForSurvival(player, TutorialProgress.Step.FIRST_PAID_CIRCLE);
+                    }
+                });
     }
 
     public static boolean ritual(ServerPlayer player) {
@@ -227,21 +238,33 @@ public final class CircleAuthoringService {
             sendVmCompilation(player, compilation);
             if (compilation.hasErrors()) return Optional.empty();
             var program = compilation.compiledProgram().orElseThrow();
+            long jumps = SpatialCost.jumps(program);
+            if (jumps > 1) return Optional.empty();
+            double spatial = jumps == 0 ? 0 : SemanticSpellExecutor.teleportSurcharge(player);
+            if (!Double.isFinite(spatial)) {
+                player.sendSystemMessage(Component.literal("No valid teleport destination to quote")
+                        .withStyle(ChatFormatting.YELLOW), true);
+                return Optional.empty();
+            }
             Element element = spellElement(compilation.executionOrder());
             CastCost baseline = CastingResourceService.integratedBaseline(player,
-                    "authored_circle", element, method,
+                    circle.name(), element, method,
                     ManaData.adjustedCost(player, program.manaCost().total(), element),
                     program.instructions().size(),
                     ManaData.adjustedUpkeep(player, program.manaCost().duration(), element),
                     ManaData.instability(player, element));
-            return Optional.of(CastingResourceService.quoteAndReport(player, method, baseline, true));
+            return Optional.of(CastingResourceService.quoteAndReport(player, method, baseline, true, spatial));
         }
         CircleCompilation compilation = CircleAuthoringCompiler.compile(circle);
         sendCompilation(player, compilation);
         if (compilation.hasErrors()) return Optional.empty();
-        Element element = spellElement(compilation.executionOrder());
+        // Compatibility casts enter CastService under this stable context, not the draft title.
+        Element element = compilation.compatibilitySource().stream().map(sigil -> sigil.type())
+                .filter(type -> type.startsWith("ELEMENT_"))
+                .map(type -> type.substring("ELEMENT_".length()))
+                .map(Element::fromId).flatMap(Optional::stream).findFirst().orElse(Element.ARCANE);
         CastCost baseline = CastingResourceService.integratedBaseline(player,
-                "authored_circle", element, method,
+                "compatibility", element, method,
                 ManaData.adjustedCost(player, compilation.compiledSpell().totalManaCost(), element),
                 compilation.compiledSpell().instructionCount(), 0.0,
                 ManaData.instability(player, element));
@@ -257,6 +280,12 @@ public final class CircleAuthoringService {
                     vmContext(player, player.getEyePosition()));
             if (compilation.hasErrors()) return Optional.empty();
             var program = compilation.compiledProgram().orElseThrow();
+            // Mirror the prepaid VM admission policy before asking anyone to approve a reservation.
+            if (SpatialCost.jumps(program) != 0 || program.instructions().stream()
+                    .anyMatch(instruction -> instruction.semantic() != null
+                            && instruction.semantic().opcode() == SemanticOpcode.ENERGY)) {
+                return Optional.empty();
+            }
             Element element = spellElement(compilation.executionOrder());
             return Optional.of(CastingResourceService.integratedBaseline(player,
                     "cooperative_ritual", element, CastingMethod.RITUAL,
@@ -321,11 +350,99 @@ public final class CircleAuthoringService {
             case TABLET -> SpellArtifact.tablet(id, circle);
         };
         ItemStack stack = createArtifactStack(artifact);
+        var delivered = medium == SpellMedium.BOOK && TutorialProgress.isSurvivalPupil(player)
+                ? stack.copy() : ItemStack.EMPTY;
         player.getInventory().placeItemBackInInventory(stack);
+        if (!delivered.isEmpty() && player.getInventory().items.stream()
+                .anyMatch(candidate -> ItemStack.matches(candidate, delivered))) {
+            // Scope credit to the exact fresh artifact that reached this pupil's
+            // inventory, not a creative copy, devkit, or item dropped on overflow.
+            TutorialProgress.awardForSurvival(player, TutorialProgress.Step.BOUND_SPELLBOOK);
+        }
         player.sendSystemMessage(Component.literal("Bound " + circle.name() + " into a "
                         + medium.name().toLowerCase())
                 .withStyle(ChatFormatting.GOLD));
         return true;
+    }
+
+    public enum CopyHeldResult {
+        COPIED("Copied held design. Undo restores your draft."),
+        MISSING_MEDIUM("Hold a spellbook or spell scroll in your main hand."),
+        UNBOUND_MEDIUM("That medium does not hold a bound design."),
+        UNREADABLE_MEDIUM("This bound design could not be read safely."),
+        MISMATCHED_MEDIUM("The held item does not match its bound medium."),
+        NOT_READY("This bound medium is no longer ready to copy."),
+        EDITOR_UNAVAILABLE("You cannot edit your draft right now."),
+        DRAFT_REFUSED("Your draft could not accept this design. It was not replaced.");
+
+        private final String message;
+
+        CopyHeldResult(String message) { this.message = message; }
+        public String message() { return message; }
+    }
+
+    /** Copies only an actual held spell design into the owner's editable draft, without casting. */
+    public static boolean copyHeldArtifact(ServerPlayer player) {
+        return copyHeldArtifactResult(player) == CopyHeldResult.COPIED;
+    }
+
+    /** Private status for the caller, derived only from the authoritative current hand and editor. */
+    public static CopyHeldResult copyHeldArtifactResult(ServerPlayer player) {
+        if (!mayReplaceDraft(player)) return CopyHeldResult.EDITOR_UNAVAILABLE;
+        ItemStack held = player.getMainHandItem();
+        SpellMedium expected = portableMedium(held);
+        if (expected == null) return CopyHeldResult.MISSING_MEDIUM;
+        if (!hasArtifactData(held)) return CopyHeldResult.UNBOUND_MEDIUM;
+        var artifact = readArtifact(held, MAX_COPY_ARTIFACT_CHARS);
+        if (artifact.isEmpty()) return CopyHeldResult.UNREADABLE_MEDIUM;
+        var decoded = artifact.orElseThrow();
+        if (decoded.medium() != expected) return CopyHeldResult.MISMATCHED_MEDIUM;
+        if (decoded.state() != SpellArtifact.State.READY) return CopyHeldResult.NOT_READY;
+        return replaceWithCopy(player, decoded.circle()) ? CopyHeldResult.COPIED : CopyHeldResult.DRAFT_REFUSED;
+    }
+
+    /** Read only an intact, bounded portable design; no study, copying or casting. */
+    static Optional<MagicCircle> readPortableDesign(ItemStack held) {
+        return readReadyPortableArtifact(held).map(SpellArtifact::circle);
+    }
+
+    private static Optional<SpellArtifact> readReadyPortableArtifact(ItemStack held) {
+        SpellMedium medium = portableMedium(held);
+        if (medium == null) return Optional.empty();
+        return readArtifact(held, MAX_COPY_ARTIFACT_CHARS)
+                .filter(artifact -> artifact.medium() == medium && artifact.state() == SpellArtifact.State.READY);
+    }
+
+    private static SpellMedium portableMedium(ItemStack held) {
+        if (held.is(SpellMediaContent.spellBook())) return SpellMedium.BOOK;
+        if (held.is(SpellMediaContent.spellScroll())) return SpellMedium.SCROLL;
+        return null;
+    }
+
+    /** Imports a server-provided admin template; authorization is checked on every call. */
+    public static boolean installTemplate(ServerPlayer player, MagicCircle circle) {
+        return circle != null && mayReplaceDraft(player) && player.hasPermissions(2)
+                && replaceWithCopy(player, circle);
+    }
+
+    /** Called only after ResearchJournal validates the held book's visible design pages. */
+    static boolean installStudiedDesign(ServerPlayer player, MagicCircle circle) {
+        return circle != null && mayReplaceDraft(player) && replaceWithCopy(player, circle);
+    }
+
+    static boolean mayReplaceDraft(ServerPlayer player) {
+        if (player == null || !player.isAlive() || player.isRemoved() || player.isSpectator()) return false;
+        var server = player.serverLevel().getServer();
+        return server.isSameThread() && server.getPlayerList().getPlayer(player.getUUID()) == player;
+    }
+
+    private static boolean replaceWithCopy(ServerPlayer player, MagicCircle original) {
+        MagicCircle copy = new MagicCircle(original.schemaVersion(), "copy-" + UUID.randomUUID(),
+                original.name(), original.ringCount(), original.slotsPerRing(), original.sigils());
+        if (CirclePersistence.encode(copy).length() > MAX_COPY_SNAPSHOT_CHARS) return false;
+        CircleEditorSession.EditResult result = session(player).replaceDraft(copy);
+        finishEdit(player, result);
+        return result.changed();
     }
 
     static InteractionResultHolder<ItemStack> useHandheldArtifact(
@@ -342,24 +459,25 @@ public final class CircleAuthoringService {
                 || player.getCooldowns().isOnCooldown(stack.getItem())) {
             return InteractionResultHolder.fail(stack);
         }
-        Optional<SpellArtifact> decoded = readArtifact(stack);
+        Optional<SpellArtifact> decoded = readReadyPortableArtifact(stack);
         if (decoded.isEmpty()) {
-            serverPlayer.sendSystemMessage(Component.literal("This medium contains no valid spell")
+            serverPlayer.sendSystemMessage(Component.literal("This item does not contain a ready spell for this medium")
                     .withStyle(ChatFormatting.RED), true);
             return InteractionResultHolder.fail(stack);
         }
         SpellArtifact artifact = decoded.orElseThrow();
         Item mediumItem = stack.getItem();
-        if (artifact.state() == SpellArtifact.State.CONSUMED) {
-            serverPlayer.sendSystemMessage(Component.literal("This scroll has already been consumed")
-                    .withStyle(ChatFormatting.RED), true);
-            return InteractionResultHolder.fail(stack);
-        }
         CastingMethod method = artifact.medium() == SpellMedium.SCROLL
                 ? CastingMethod.SCROLL : CastingMethod.SPELLBOOK;
+        boolean pupil = method == CastingMethod.SPELLBOOK && TutorialProgress.isSurvivalPupil(serverPlayer);
         Consumer<ResourceEscrow.Outcome> terminal = outcome -> {
             if (outcome == ResourceEscrow.Outcome.SUCCESS && artifact.medium() == SpellMedium.BOOK) {
-                writeArtifact(stack, artifact.recordSuccessfulActivation().artifact());
+                var activated = artifact.recordSuccessfulActivation().artifact();
+                writeArtifact(stack, activated);
+                if (pupil && !stack.isEmpty()
+                        && activated.successfulActivations() > artifact.successfulActivations()) {
+                    TutorialProgress.awardForSurvival(serverPlayer, TutorialProgress.Step.PAID_SPELLBOOK);
+                }
             }
             if (outcome.consumesResources() && artifact.medium() == SpellMedium.SCROLL) {
                 serverPlayer.sendSystemMessage(Component.literal(
@@ -395,7 +513,7 @@ public final class CircleAuthoringService {
             Consumer<NeoForgeVmService.CooperativeCopyResult> terminal) {
         if (Vm2CircleCompiler.isVm2Circle(circle)) {
             Vm2CircleCompilation compilation = Vm2CircleCompiler.compile(circle, vmContext(player, origin));
-            sendVmCompilation(player, compilation);
+            if (compilation.hasErrors()) sendVmCompilation(player, compilation);
             SpellVisualManager.showAuthoredCircleAt(player, circle, compilation.diagnostics(), origin);
             if (compilation.hasErrors()) {
                 PonderTraceNetworking.publishCompilation(player, "server-compiler-fault",
@@ -417,15 +535,23 @@ public final class CircleAuthoringService {
             Consumer<ResourceEscrow.Outcome> terminal) {
         if (Vm2CircleCompiler.isVm2Circle(circle)) {
             Vm2CircleCompilation compilation = Vm2CircleCompiler.compile(circle, vmContext(player, origin));
-            sendVmCompilation(player, compilation);
-            SpellVisualManager.showAuthoredCircleAt(player, circle, compilation.diagnostics(), origin);
+            if (compilation.hasErrors()) sendVmCompilation(player, compilation);
+            // Keep topology on explicit authoring/show requests and failed diagnostics.
+            // Paid execution for current clients uses compact and measured world cues;
+            // this rule is independent of the circle name, shape, or operation sequence.
+            boolean measuredPresentation = !compilation.hasErrors() && chargeMana
+                    && player.connection != null && player.connection.hasChannel(SettledImpactPayload.TYPE);
+            if (!measuredPresentation)
+                SpellVisualManager.showAuthoredCircleAt(player, circle, compilation.diagnostics(), origin);
             if (compilation.hasErrors()) {
                 PonderTraceNetworking.publishCompilation(player, "server-compiler-fault",
                         circle.name() + " — compiler fault", compilation);
             }
             return !compilation.hasErrors() && NeoForgeVmService.startAuthored(player,
                     compilation, chargeMana, executionLabel, method, useStaged,
-                    mediumStack, terminal);
+                    mediumStack, terminal, method == CastingMethod.INSTALLED_CIRCLE
+                            || method == CastingMethod.ENGRAVING
+                            ? BlockPos.containing(origin.add(0, -.25, 0)) : null);
         }
         CircleCompilation compilation = CircleAuthoringCompiler.compile(circle);
         sendCompilation(player, compilation);
@@ -444,12 +570,20 @@ public final class CircleAuthoringService {
         return !(result instanceof CastResult.EngineFailure);
     }
 
-    private static Element spellElement(List<PlacedSigil> sigils) {
+    static Element spellElement(List<PlacedSigil> sigils) {
         return sigils.stream().map(PlacedSigil::type)
+                .map(type -> type.startsWith("VM_SEM_ELEMENT_")
+                        ? type.substring("VM_SEM_".length()) : type)
                 .filter(type -> type.startsWith("ELEMENT_"))
                 .map(type -> type.substring("ELEMENT_".length()))
                 .map(Element::fromId).flatMap(Optional::stream).findFirst()
-                .orElse(Element.ARCANE);
+                .orElseGet(() -> {
+                    for (var sigil : sigils) {
+                        if (sigil.type().equals("VM_HEAT")) return Element.FIRE;
+                        if (sigil.type().equals("VM_PUMP")) return Element.ICE;
+                    }
+                    return Element.ARCANE;
+                });
     }
 
     public static ItemStack createArtifactStack(SpellArtifact artifact) {
@@ -477,12 +611,18 @@ public final class CircleAuthoringService {
     }
 
     public static Optional<SpellArtifact> readArtifact(ItemStack stack) {
+        return readArtifact(stack, Integer.MAX_VALUE);
+    }
+
+    private static Optional<SpellArtifact> readArtifact(ItemStack stack, int maxChars) {
         CustomData component = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
         if (!component.contains(ARTIFACT_KEY)) {
             return Optional.empty();
         }
         try {
-            return Optional.of(SpellArtifactPersistence.decode(component.copyTag().getString(ARTIFACT_KEY)));
+            String encoded = component.copyTag().getString(ARTIFACT_KEY);
+            if (encoded.length() > maxChars) return Optional.empty();
+            return Optional.of(SpellArtifactPersistence.decode(encoded));
         } catch (RuntimeException exception) {
             VectorRegnumMod.LOGGER.warn("Rejected corrupt spell medium", exception);
             return Optional.empty();

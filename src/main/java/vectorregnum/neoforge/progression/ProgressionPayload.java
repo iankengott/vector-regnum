@@ -9,7 +9,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-/** Compact server-authoritative discovery snapshot sent to the client manual. */
+/** Legacy discovery wire shape. Current servers send only the empty snapshot. */
 public record ProgressionPayload(String serializedUnlocks) implements CustomPacketPayload {
     public static final Type<ProgressionPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath("vector_regnum", "progression_sync"));

@@ -1,0 +1,31 @@
+{
+  "parent": "vector_regnum:progression/automation",
+  "display": {
+    "icon": { "id": "vector_regnum:carved_spell_tablet" },
+    "title": {
+      "translate": "advancements.vector_regnum.progression.cooperative_ritual.title"
+    },
+    "description": {
+      "translate": "advancements.vector_regnum.progression.cooperative_ritual.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "requirements": [["tablet_crafted", "circle_crafted"]],
+  "criteria": {
+    "tablet_crafted": {
+      "trigger": "minecraft:recipe_crafted",
+      "conditions": {
+        "recipe_id": "vector_regnum:carved_spell_tablet"
+      }
+    },
+    "circle_crafted": {
+      "trigger": "minecraft:recipe_crafted",
+      "conditions": {
+        "recipe_id": "vector_regnum:engraved_spell_circle"
+      }
+    }
+  }
+}

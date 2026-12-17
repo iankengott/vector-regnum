@@ -19,6 +19,7 @@ import vectorregnum.neoforge.VectorRegnumMod;
 import vectorregnum.core.Element;
 import vectorregnum.neoforge.api.v1.VectorRegnumApi;
 import vectorregnum.neoforge.ponder.PonderTraceNetworking;
+import vectorregnum.neoforge.editor.CircleEditorNetworking;
 
 /** Death/copy, disconnect, dimension, claim, team, and migration integration. */
 public final class MultiplayerLifecycleService {
@@ -38,6 +39,7 @@ public final class MultiplayerLifecycleService {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         CastingResourceService.refundOwner(player, ResourceEscrow.Outcome.OWNER_LIFECYCLE);
         NeoForgeVmService.cancelOwner(player.getUUID(), "owner disconnected");
+        CircleEditorNetworking.onDisconnect(player);
         PonderTraceNetworking.onDisconnect(player);
     }
 

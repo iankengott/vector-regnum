@@ -36,10 +36,30 @@ class ProgressionSpellLibraryTest {
     }
 
     @Test
-    void progressionGatesDefinitions() {
-        SpellDefinition oracle = ProgressionSpellLibrary.BY_ID.get("redstone_oracle");
-        assertFalse(oracle.isUnlocked(ProgressionState.EMPTY));
-        assertTrue(oracle.isUnlocked(ProgressionState.EMPTY.unlock(ProgressionUnlock.AUTOMATION_WEAVING)));
+    void allSpellsAreAvailableWithOrWithoutLegacyResearch() {
+        var legacy = ProgressionState.fromIds(java.util.List.of("automation_weaving"));
+        for (var spell : ProgressionSpellLibrary.ALL) {
+            assertTrue(spell.requiredUnlocks().isEmpty(), spell.id());
+            assertTrue(spell.isUnlocked(ProgressionState.EMPTY), spell.id());
+            assertTrue(spell.isUnlocked(legacy), spell.id());
+        }
+    }
+
+    @Test
+    void legacyCallersCannotInstallDefinitionOrClientResearchGates() {
+        var original = ProgressionSpellLibrary.ALL.getFirst();
+        var legacyDefinition = new SpellDefinition(original.id(), original.title(), original.category(),
+                original.tier(), original.estimatedMana(), Set.of(ProgressionUnlock.COMBAT_WEAVING),
+                original.program());
+        assertEquals(Set.of(), legacyDefinition.requiredUnlocks());
+        assertTrue(legacyDefinition.isUnlocked(ProgressionState.EMPTY));
+
+        var oldFrame = new ProgressionPayload("combat_weaving,unknown_legacy_flag");
+        assertEquals(Set.of("combat_weaving", "unknown_legacy_flag"), oldFrame.unlocks());
+        ProgressionSync.handleClient(oldFrame, null);
+        assertEquals(Set.of(), ProgressionSync.clientUnlocks());
+        ProgressionSync.setClientUnlocks(Set.of("combat_weaving"));
+        assertEquals(Set.of(), ProgressionSync.clientUnlocks());
     }
 
     @Test

@@ -2,8 +2,11 @@ package vectorregnum.neoforge.world;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -78,5 +81,19 @@ class ManaCrystalGeologyTest {
         var corner = new ManaCrystalGeology.VeinPlan(0, -20, 0, 5,
                 ManaCrystalGeology.CrystalGrade.TRACE);
         assertTrue(ManaCrystalGeology.localVeinPositions(corner).isEmpty());
+    }
+
+    @Test
+    void placedFeatureHeightMatchesTheCustomFeaturePlan() throws IOException {
+        String json;
+        try (var stream = getClass().getResourceAsStream(
+                "/data/vector_regnum/worldgen/placed_feature/natural_crystal.json")) {
+            assertNotNull(stream);
+            json = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        assertTrue(json.contains("\"absolute\": " + ManaCrystalGeology.DEFAULT.minimumY()));
+        assertTrue(json.contains("\"absolute\": " + ManaCrystalGeology.DEFAULT.maximumY()));
+        assertFalse(json.contains("\"absolute\": -20"),
+                "the placed feature must not retain its stale upper bound");
     }
 }

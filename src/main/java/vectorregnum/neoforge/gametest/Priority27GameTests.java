@@ -70,7 +70,7 @@ public final class Priority27GameTests {
     }
 
     @GameTest(template = "empty", batch = "priority27_snapshot")
-    public void playerSnapshotIsAuthoritativeAndKnownUnlockGrantIsStructured(
+    public void legacyResearchRequestsDoNotMutatePlayerSnapshots(
             GameTestHelper context) {
         ServerPlayer player = player(context);
         try {
@@ -85,10 +85,10 @@ public final class Priority27GameTests {
             context.assertTrue(before.unlockIds().isEmpty(),
                     "a fresh mock player must not start with research unlocks");
 
-            context.assertValueEqual(ActionResult.APPLIED,
+            context.assertValueEqual(ActionResult.UNAVAILABLE,
                     VectorRegnumApi.grantUnlock(player, ProgressionUnlock.CRYSTAL_HARVEST.id()),
-                    "known progression unlocks must be accepted");
-            context.assertValueEqual(ActionResult.ALREADY_PRESENT,
+                    "retired grants must be unavailable");
+            context.assertValueEqual(ActionResult.UNAVAILABLE,
                     VectorRegnumApi.grantUnlock(player, "crystal_harvest"),
                     "repeating a known grant must be idempotent");
             context.assertValueEqual(ActionResult.UNKNOWN_ID,
@@ -96,8 +96,8 @@ public final class Priority27GameTests {
                     "unknown unlock IDs must fail closed");
 
             PlayerMagicSnapshot after = VectorRegnumApi.playerSnapshot(player);
-            context.assertValueEqual(List.of("crystal_harvest"), after.unlockIds(),
-                    "snapshot must expose the sorted Vector-Regnum unlock projection");
+            context.assertValueEqual(List.of(), after.unlockIds(),
+                    "retired grants leave the snapshot empty");
             boolean immutable = false;
             try {
                 after.unlockIds().add("should_fail");
@@ -287,8 +287,25 @@ public final class Priority27GameTests {
                         observed.set(event);
                     }));
 
+            var attachment = actor.getData(PlayerAttachmentContent.NATURAL_ELEMENT);
+            double mana = ManaData.available(actor);
+            int initialDeliveries = delivered.get();
+            StoryEvent progression = VectorRegnumApi.publishProgressionEvent(actor, "CRYSTAL_HARVEST");
+            StoryEvent unknown = VectorRegnumApi.publishProgressionEvent(actor, "removed_school");
+            context.assertValueEqual(progression.outcome(), "retired", "the old ID yields only an inert receipt");
+            context.assertValueEqual(progression.subjectId(), "crystal_harvest", "recognized ID is canonical");
+            context.assertValueEqual(unknown.outcome(), "unknown_id", "unknown historical input is rejected");
+            context.assertTrue(unknown.subjectId().isEmpty(), "unrecognized IDs are not retained");
+            VectorRegnumApi.publishStoryEvent(actor, progression);
+            VectorRegnumApi.registry().publishStoryEvent(unknown);
+            context.assertValueEqual(delivered.get(), initialDeliveries,
+                    "neither legacy nor generic publication delivers retired progression receipts");
+            context.assertValueEqual(actor.getData(PlayerAttachmentContent.NATURAL_ELEMENT), attachment,
+                    "the compatibility call does not assign or change natural identity");
+            context.assertValueEqual(ManaData.available(actor), mana, "the compatibility call does not affect mana");
+            context.assertValueEqual(VectorRegnumApi.grantUnlock(actor, "crystal_harvest"), ActionResult.UNAVAILABLE,
+                    "no compatibility notification or grant awards research");
             StoryEvent identity = VectorRegnumApi.publishIdentityEvent(actor);
-            StoryEvent progression = VectorRegnumApi.publishProgressionEvent(actor, "crystal_harvest");
             UUID spellId = UUID.randomUUID();
             StoryEvent start = VectorRegnumApi.publishSpellStartEvent(actor, spellId,
                     "vector_regnum:story_test", Element.FIRE);
@@ -301,11 +318,11 @@ public final class Priority27GameTests {
             context.assertValueEqual(start.revision() + 1L, terminal.revision(),
                     "spell terminal publication must advance the shared revision");
             context.assertTrue(!identity.deliveryKey().equals(progression.deliveryKey()),
-                    "identity and progression observations need distinct stable IDs");
+                    "identity events and inert receipts need distinct stable IDs");
             context.assertTrue(!disruption.deliveryKey().equals(start.deliveryKey()),
                     "disruption observations need their own stable ID");
-            context.assertTrue(delivered.get() >= 5,
-                    "one failing listener must not prevent the healthy listener from receiving events");
+            context.assertValueEqual(delivered.get(), initialDeliveries + 4,
+                    "one failing listener does not prevent all four active events from reaching a healthy listener");
             context.assertValueEqual(disruption, observed.get(),
                     "listeners must receive the immutable event value itself");
 

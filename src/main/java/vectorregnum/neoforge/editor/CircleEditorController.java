@@ -55,6 +55,7 @@ public final class CircleEditorController {
             case CircleEditorRequest.Remove remove -> remove(remove.coordinate());
             case CircleEditorRequest.UpdateParameters update ->
                     updateParameters(update.coordinate(), update.values());
+            case CircleEditorRequest.CopyHeld ignored -> statusMessage = "Checking held spell";
             case CircleEditorRequest.Undo ignored -> undo();
             case CircleEditorRequest.Compile ignored -> refreshCompilation();
             case CircleEditorRequest.CaptureFaceAnchor ignored ->

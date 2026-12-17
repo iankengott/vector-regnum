@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,6 +16,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.Util;
@@ -65,22 +67,26 @@ public final class FieldManualScreen extends Screen {
         int searchX = compact ? 8 : Math.max(66, width - 186);
         int searchWidth = compact ? Math.max(80, width - 16) : 130;
         search = new EditBox(font, searchX, searchY, searchWidth, 20,
-                Component.literal("Search Field Manual"));
-        search.setHint(Component.literal("Search…").withStyle(ChatFormatting.DARK_GRAY));
+                text("search"));
+        search.setHint(text("search_hint").withStyle(ChatFormatting.DARK_GRAY));
         search.setResponder(controller::setSearchQuery);
         addRenderableWidget(search);
         addRenderableWidget(Button.builder(Component.literal("←"), button -> controller.back())
+                .tooltip(Tooltip.create(text("back")))
                 .bounds(8, 14, 24, 20).build());
         addRenderableWidget(Button.builder(Component.literal("★"), button -> controller.toggleBookmark())
+                .tooltip(Tooltip.create(text("bookmark")))
                 .bounds(36, 14, 24, 20).build());
         addRenderableWidget(Button.builder(Component.literal("−"), button -> {
             controller.setScale(controller.scale() - 0.125);
             rebuildWidgets();
-        }).bounds(width - 50, 14, 20, 20).build());
+        }).tooltip(Tooltip.create(text("decrease_scale")))
+                .bounds(width - 50, 14, 20, 20).build());
         addRenderableWidget(Button.builder(Component.literal("+"), button -> {
             controller.setScale(controller.scale() + 0.125);
             rebuildWidgets();
-        }).bounds(width - 28, 14, 20, 20).build());
+        }).tooltip(Tooltip.create(text("increase_scale")))
+                .bounds(width - 28, 14, 20, 20).build());
     }
 
     @Override
@@ -91,7 +97,7 @@ public final class FieldManualScreen extends Screen {
         hoverRegions.clear();
         int top = contentTop();
         context.fill(6, top - 4, width - 6, height - 6, PAPER);
-        String heading = compactToolbar() ? "Field Manual" : model.bookTitle();
+        Component heading = compactToolbar() ? text("short_title") : Component.literal(model.bookTitle());
         context.drawCenteredString(font, heading, width / 2, 18, GOLD);
         if (model.layout().navigationWidth() > 0) renderNavigation(context, model, top);
         renderPage(context, model, top, mouseX, mouseY);
@@ -371,7 +377,7 @@ public final class FieldManualScreen extends Screen {
     private void renderRecipe(GuiGraphics context, GuideElement element, int x, int y) {
         GuideRecipe recipe = recipes.recipe(element.metadata("recipe")).orElse(null);
         if (recipe == null) {
-            context.drawString(font, Component.literal("Recipe unavailable"), x, y + 22,
+            context.drawString(font, text("recipe_unavailable"), x, y + 22,
                     MUTED_INK, false);
             return;
         }
@@ -395,7 +401,7 @@ public final class FieldManualScreen extends Screen {
                     tooltip.add(Component.literal(ingredient.sourceDescription())
                             .withStyle(ChatFormatting.GRAY));
                     if (ingredient.displayChoices(this::resolveTag).size() > 1) {
-                        tooltip.add(Component.literal("Alternatives cycle automatically")
+                        tooltip.add(text("alternatives_cycle")
                                 .withStyle(ChatFormatting.DARK_PURPLE));
                     }
                     addHover(slotX, slotY, slotX + 17, slotY + 17, tooltip, itemId);
@@ -407,15 +413,16 @@ public final class FieldManualScreen extends Screen {
         renderItem(context, result, gridX + 70, gridY + 17);
         if (!result.isEmpty()) {
             addHover(gridX + 70, gridY + 17, gridX + 87, gridY + 34,
-                    List.of(result.getHoverName(), Component.literal("Click to open its manual entry")
+                    List.of(result.getHoverName(), text("open_entry")
                             .withStyle(ChatFormatting.DARK_PURPLE)), recipe.result());
         }
         if (recipe.resultCount() > 1) {
             context.drawString(font, Component.literal(Integer.toString(recipe.resultCount())),
                     gridX + 80, gridY + 28, 0xffffffff);
         }
-        String kind = recipe.kind() == GuideRecipe.Kind.SHAPED ? "SHAPED" : "SHAPELESS";
-        context.drawString(font, Component.literal(kind), gridX, gridY + 55, MUTED_INK, false);
+        Component kind = recipe.kind() == GuideRecipe.Kind.SHAPED
+                ? text("recipe_shaped") : text("recipe_shapeless");
+        context.drawString(font, kind, gridX, gridY + 55, MUTED_INK, false);
     }
 
     private List<String> resolveTag(String tagId) {
@@ -509,6 +516,10 @@ public final class FieldManualScreen extends Screen {
 
     private static int scaled(int pixels, double scale) {
         return Math.max(1, (int) Math.ceil(pixels * scale));
+    }
+
+    private static MutableComponent text(String key) {
+        return Component.translatable("screen.vector_regnum.field_manual." + key);
     }
 
     private record HoverRegion(int x1, int y1, int x2, int y2,

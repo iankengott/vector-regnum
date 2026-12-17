@@ -25,7 +25,7 @@ rg -q 'registerConfig\(ModConfig.Type.SERVER' src/main/java/vectorregnum/neoforg
 rg -q 'GENUINE_SPELL_FAULT' src/main/java/vectorregnum/neoforge/CastService.java
 rg -q 'GENUINE_SPELL_FAULT' src/main/java/vectorregnum/neoforge/NeoForgeVmService.java
 rg -q 'CAST_QUOTE' src/main/java/vectorregnum/neoforge/ponder/PonderTimeline.java
-rg -q '"version": 9' src/main/resources/assets/vector_regnum/guide/field_manual.json
+jq -e '.version >= 9' src/main/resources/assets/vector_regnum/guide/field_manual.json >/dev/null
 rg -q 'literal\("offering"\)' src/main/java/vectorregnum/neoforge/VectorRegnumCommands.java
 rg -q 'UNLOADED_TARGET' src/main/java/vectorregnum/neoforge/NeoForgeVmService.java
 rg -q 'offlineOwnerAndUnloadedTargetRefundExactly' \

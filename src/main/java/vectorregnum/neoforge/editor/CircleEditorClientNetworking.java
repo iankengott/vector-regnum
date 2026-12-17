@@ -51,6 +51,7 @@ public final class CircleEditorClientNetworking {
             case CircleEditorRequest.UpdateParameters update -> send("params",
                     coordinate(update.coordinate()) + "\t"
                             + CircleEditorInteraction.encodeParameterInput(update.values()));
+            case CircleEditorRequest.CopyHeld ignored -> send("copy_held", "");
             case CircleEditorRequest.Undo ignored -> send("undo", "");
             case CircleEditorRequest.Compile ignored -> send("compile", "");
             case CircleEditorRequest.CaptureFaceAnchor ignored -> send("anchor_face", "");

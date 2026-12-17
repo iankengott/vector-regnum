@@ -57,7 +57,8 @@ public final class GuideRecipeCatalog {
         return recipes.size();
     }
 
-    private static GuideRecipe loadRecipe(String recipeId, ClassLoader loader) throws IOException {
+    /** Loads a packaged crafting recipe directly, including recipes not in the player manual. */
+    public static GuideRecipe loadRecipe(String recipeId, ClassLoader loader) throws IOException {
         GuideRecipe.requireIdentifier(recipeId, "recipe id");
         String[] parts = recipeId.split(":", 2);
         String resource = "data/" + parts[0] + "/recipe/" + parts[1] + ".json";

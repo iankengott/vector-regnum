@@ -1,12 +1,15 @@
 package vectorregnum.neoforge;
 
 import com.mojang.serialization.Codec;
+import java.util.EnumSet;
+import java.util.List;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import vectorregnum.neoforge.progression.ProgressionState;
+import vectorregnum.neoforge.progression.ProgressionUnlock;
 
 /**
  * The persistent per-player state owned by Vector-Regnum.
@@ -105,8 +108,18 @@ public final class PlayerAttachmentContent {
                     .build());
 
     private static final Codec<ProgressionState> PROGRESSION_CODEC = Codec.STRING.listOf().xmap(
-            ProgressionState::fromIds,
+            PlayerAttachmentContent::readLegacyProgression,
             ProgressionState::ids);
+
+    // Obsolete research IDs from another revision must not fail the player's save.
+    // Keep decoding string-list format strict and retain every known legacy flag.
+    private static ProgressionState readLegacyProgression(List<String> ids) {
+        var known = EnumSet.noneOf(ProgressionUnlock.class);
+        for (ProgressionUnlock unlock : ProgressionUnlock.values()) {
+            if (ids.contains(unlock.id())) known.add(unlock);
+        }
+        return known.isEmpty() ? ProgressionState.EMPTY : new ProgressionState(known);
+    }
 
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<ProgressionState>> PROGRESSION_UNLOCKS =
             ATTACHMENTS.register("progression_unlocks", () -> AttachmentType.<ProgressionState>builder(

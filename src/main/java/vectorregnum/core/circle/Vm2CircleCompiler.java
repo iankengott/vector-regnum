@@ -1,5 +1,6 @@
 package vectorregnum.core.circle;
 
+import vectorregnum.core.physics.Energy;
 import vectorregnum.core.vm2.AdvancedOperand;
 import vectorregnum.core.vm2.Instruction;
 import vectorregnum.core.vm2.Program;
@@ -14,11 +15,18 @@ import vectorregnum.core.vm2.WorldAccess;
 import vectorregnum.core.semantic.CreationForm;
 import vectorregnum.core.semantic.CreationMaterial;
 import vectorregnum.core.semantic.CreationSpec;
+import vectorregnum.core.semantic.LoweringContext;
 import vectorregnum.core.semantic.SemanticCostModel;
 import vectorregnum.core.semantic.SemanticInstruction;
+import vectorregnum.core.semantic.SemanticOpcode;
+import vectorregnum.core.semantic.SemanticProgram;
+import vectorregnum.core.semantic.SemanticVmLowerer;
+import vectorregnum.core.semantic.SemanticValue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -28,11 +36,17 @@ public final class Vm2CircleCompiler {
             "VM_POP", "VM_DUP", "VM_ADD", "VM_SUBTRACT", "VM_MULTIPLY", "VM_DIVIDE",
             "VM_EQUALS", "VM_LESS_THAN", "VM_GREATER_THAN", "VM_NOT", "VM_AND", "VM_OR");
 
+    private static final String CONTOUR = "VM_CONTOUR";
+    private static final Set<String> CONTOUR_STYLES = Set.of("telegraph", "ward", "illusion");
+
     private Vm2CircleCompiler() {
     }
 
     public static Vm2CircleCompilation compile(MagicCircle circle, Context context) {
         List<PlacedSigil> ordered = circle.executionOrder();
+        if (ordered.stream().anyMatch(sigil -> sigil.type().startsWith(SemanticCircleSigils.PREFIX))) {
+            return compileSemantic(ordered);
+        }
         List<CircleDiagnostic> diagnostics = new ArrayList<>();
         List<Instruction> instructions = new ArrayList<>();
         if (ordered.isEmpty()) {
@@ -62,7 +76,77 @@ public final class Vm2CircleCompiler {
         if (!diagnostics.isEmpty()) {
             return new Vm2CircleCompilation(ordered, null, diagnostics);
         }
+        int pulse = pulseIndex(instructions);
+        if (pulse >= 0 && !validPulseProgram(instructions)) {
+            return new Vm2CircleCompilation(ordered, null, List.of(error("INVALID_PULSE",
+                    "Use one unguarded Pulse just before Execute, with only thermal preparation before it",
+                    ordered.get(pulse).coordinate(), pulse)));
+        }
+        int counterfield = counterfieldIndex(instructions);
+        if (counterfield >= 0 && !validCounterfieldProgram(instructions)) {
+            return new Vm2CircleCompilation(ordered, null, List.of(error("INVALID_COUNTERFIELD",
+                    "Use Counterfield alone just before Execute", ordered.get(counterfield).coordinate(), counterfield)));
+        }
+        int branch = GeometryControlFlow.firstUnsafeEdge(instructions);
+        if (branch >= 0) {
+            diagnostics.add(error("GEOMETRY_CONTROL_FLOW",
+                    "Keep width, field geometry and collimation outside skipped, repeated or forked paths",
+                    ordered.get(branch).coordinate(), branch));
+            return new Vm2CircleCompilation(ordered, null, diagnostics);
+        }
+        int exposed = exposedLinkIndex(instructions);
+        if (exposed >= 0 && !validExposedLinkProgram(instructions)) {
+            return new Vm2CircleCompilation(ordered, null, List.of(error("INVALID_EXPOSED_LINK",
+                    "Use one Exposed Link before one straight Conduct or Pump, with only thermal preparation",
+                    ordered.get(exposed).coordinate(), exposed)));
+        }
+        int coupling = manaCouplingIndex(instructions);
+        if (coupling >= 0 && !validManaCouplingProgram(instructions)) {
+            return new Vm2CircleCompilation(ordered, null, List.of(error("INVALID_MANA_COUPLING",
+                    "Use Mana Coupling 1, Heat, Link, Conduct and Execute in that exact order",
+                    ordered.get(coupling).coordinate(), coupling)));
+        }
+        var contourFault = validateContour(ordered, instructions);
+        if (contourFault != null) return new Vm2CircleCompilation(ordered, null, List.of(contourFault));
         try {
+            List<Energy.Step> energy = null;
+            for (int i = 0; i < ordered.size(); i++) {
+                String type = ordered.get(i).type();
+                boolean profile = type.equals("VM_FIELD_PROFILE");
+                boolean field = type.equals("VM_FIELD_RADIUS") || profile;
+                boolean collimation = type.equals("VM_COLLIMATE");
+                boolean width = type.equals("VM_CHANNEL_WIDTH");
+                if (!field && !collimation && !width) continue;
+                if (energy == null) {
+                    energy = instructions.stream().map(Instruction::semantic)
+                            .filter(step -> step != null && step.opcode() == SemanticOpcode.ENERGY)
+                            .map(Energy.Step::read).toList();
+                }
+                if (width && !Energy.validWidth(energy)) {
+                    diagnostics.add(error("INVALID_CHANNEL_WIDTH",
+                            "Set a single unconditional Channel Width before the first Conduct or Pump",
+                            ordered.get(i).coordinate(), i));
+                    return new Vm2CircleCompilation(ordered, null, diagnostics);
+                }
+                if (field && !Energy.validField(energy)) {
+                    int faulty = i;
+                    if (!profile) {
+                        for (int j = i + 1; j < ordered.size(); j++) {
+                            if ("VM_FIELD_PROFILE".equals(ordered.get(j).type())) { faulty = j; break; }
+                        }
+                    }
+                    diagnostics.add(error("INVALID_FIELD_SHAPE",
+                            "Use Anchor, one Field Radius, an optional Field Profile, then final Thrust or Gravity; do not guard these steps",
+                            ordered.get(faulty).coordinate(), faulty));
+                    return new Vm2CircleCompilation(ordered, null, diagnostics);
+                }
+                if (collimation && !Energy.validCollimation(energy)) {
+                    diagnostics.add(error("INVALID_COLLIMATION",
+                            "Use one Collimate after the final unconditional Radiate, without a separate Beam",
+                            ordered.get(i).coordinate(), i));
+                    return new Vm2CircleCompilation(ordered, null, diagnostics);
+                }
+            }
             Program program = new Program(instructions);
             StackAnalysis analysis = StackTypeAnalyzer.analyze(program);
             for (StackDiagnostic diagnostic : analysis.diagnostics()) {
@@ -76,6 +160,184 @@ public final class Vm2CircleCompiler {
                     diagnostics.isEmpty() ? program : null, diagnostics);
         } catch (RuntimeException exception) {
             diagnostics.add(error("INVALID_CONTROL_FLOW", safeMessage(exception), null, -1));
+            return new Vm2CircleCompilation(ordered, null, diagnostics);
+        }
+    }
+
+    public static int pulseIndex(List<Instruction> instructions) {
+        return energyIndex(instructions, Energy.Op.PULSE);
+    }
+
+    public static int counterfieldIndex(List<Instruction> instructions) {
+        return energyIndex(instructions, Energy.Op.COUNTERFIELD);
+    }
+
+    public static int exposedLinkIndex(List<Instruction> instructions) {
+        return energyIndex(instructions, Energy.Op.EXPOSED_LINK);
+    }
+
+    /** Persisted native code must carry the current straight paid route and its exact price. */
+    public static boolean validExposedLinkProgram(List<Instruction> code) {
+        if (code.size() < 3 || code.size() > Energy.MAX_STEPS + 1 || exposedLinkIndex(code) < 0) return false;
+        var halt = code.getLast();
+        if (!halt.equals(Instruction.halt(halt.source()))) return false;
+        List<Energy.Step> thermal = new ArrayList<>();
+        for (int i = 0; i < code.size() - 1; i++) {
+            var instruction = code.get(i);
+            var step = instruction.semantic();
+            if (step == null || step.opcode() != SemanticOpcode.ENERGY) return false;
+            try {
+                if (!instruction.equals(Instruction.semantic(step, SemanticCostModel.cost(step)))) return false;
+                thermal.add(Energy.Step.read(step));
+            } catch (IllegalArgumentException invalid) { return false; }
+        }
+        return Energy.validWidth(thermal) && Energy.validExposedLink(thermal);
+    }
+
+    public static int manaCouplingIndex(List<Instruction> instructions) {
+        return energyIndex(instructions, Energy.Op.MANA_COUPLING);
+    }
+
+    /** Check raw persisted VM instructions as well as canonical lowering and original quoted work. */
+    public static boolean validManaCouplingProgram(List<Instruction> code) {
+        if (code.size() != 5 || manaCouplingIndex(code) != 0) return false;
+        var halt = code.getLast();
+        if (!halt.equals(Instruction.halt(halt.source()))) return false;
+        List<Energy.Step> steps = new ArrayList<>(4);
+        try {
+            for (int i = 0; i < 4; i++) {
+                var instruction = code.get(i);
+                var step = instruction.semantic();
+                if (step == null || step.opcode() != SemanticOpcode.ENERGY
+                        || !instruction.equals(Instruction.semantic(step, SemanticCostModel.cost(step)))) return false;
+                steps.add(Energy.Step.read(step));
+            }
+        } catch (IllegalArgumentException invalid) { return false; }
+        return Energy.validManaCoupling(steps);
+    }
+
+    private static int energyIndex(List<Instruction> instructions, Energy.Op operation) {
+        for (int i = 0; i < instructions.size(); i++) {
+            var step = instructions.get(i).semantic();
+            if (step != null && step.opcode() == SemanticOpcode.ENERGY
+                    && step.operands().get("operation") instanceof SemanticValue.TextValue value
+                    && operation.name().equals(value.value())) return i;
+        }
+        return -1;
+    }
+
+    /** A persisted program must carry the current dedicated cast and canonical price. */
+    public static boolean validCounterfieldProgram(List<Instruction> code) {
+        if (code.size() != 2 || counterfieldIndex(code) != 0) return false;
+        var effect = code.getFirst();
+        var halt = code.getLast();
+        try {
+            return Energy.Step.read(effect.semantic()).op() == Energy.Op.COUNTERFIELD
+                    && effect.equals(Instruction.semantic(effect.semantic(), SemanticCostModel.cost(effect.semantic())))
+                    && halt.equals(Instruction.halt(halt.source()));
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
+    /** No bytecode flow, native mutations, or discounted forged inputs may join this outlet. */
+    public static boolean validPulseProgram(List<Instruction> code) {
+        if (code.size() < 2 || code.size() > Energy.MAX_STEPS + 1) return false;
+        var halt = code.getLast();
+        if (!halt.equals(Instruction.halt(halt.source()))) return false;
+        List<Energy.Step> thermal = new ArrayList<>();
+        for (int i = 0; i < code.size() - 1; i++) {
+            var instruction = code.get(i);
+            var step = instruction.semantic();
+            if (step == null || step.opcode() != SemanticOpcode.ENERGY) return false;
+            try {
+                if (!instruction.equals(Instruction.semantic(step, SemanticCostModel.cost(step)))) return false;
+                thermal.add(Energy.Step.read(step));
+            } catch (IllegalArgumentException invalid) { return false; }
+        }
+        return thermal.getLast().op() == Energy.Op.PULSE && Energy.validPulse(thermal);
+    }
+
+    private static CircleDiagnostic validateContour(List<PlacedSigil> sigils, List<Instruction> instructions) {
+        int at = -1;
+        for (int i = 0; i < sigils.size(); i++) {
+            if (!sigils.get(i).type().equals(CONTOUR)) continue;
+            if (at >= 0) return error("DUPLICATE_CONTOUR", "Use one native contour per circle",
+                    sigils.get(i).coordinate(), i);
+            at = i;
+        }
+        if (at < 0) return null;
+        if (at != sigils.size() - 2) return error("MISPLACED_CONTOUR",
+                "Put the native contour immediately before EXECUTE", sigils.get(at).coordinate(), at);
+        boolean effectBearingEnergy = instructions.stream().map(Instruction::semantic)
+                .filter(step -> step != null && step.opcode() == SemanticOpcode.ENERGY)
+                .map(Energy.Step::read)
+                .anyMatch(step -> switch (step.op()) {
+                    case HEAT, PUMP, CONDUCT, INSULATE, RADIATE, LIFT, FORCE, DRAG, SPIN,
+                            CAPTURE, DRIVE, THRUST, GRAVITY, BEAM -> true;
+                    default -> false;
+                });
+        if (!effectBearingEnergy) return error("CONTOUR_NEEDS_ENERGY",
+                "A native contour follows an energy effect, not only selectors or conditions",
+                sigils.get(at).coordinate(), at);
+        return null;
+    }
+
+    /** Keep VM positional jump indices out of programs in which one sigil may lower to two instructions. */
+    private static Vm2CircleCompilation compileSemantic(List<PlacedSigil> ordered) {
+        var diagnostics = new ArrayList<CircleDiagnostic>();
+        var steps = new ArrayList<SemanticInstruction>();
+        var bounds = new SemanticCircleSigils.Bounds();
+        if (ordered.size() > SemanticCircleSigils.MAX_STEPS) {
+            int index = SemanticCircleSigils.MAX_STEPS;
+            diagnostics.add(error("SEMANTIC_STEP_LIMIT", "An authored semantic circle may contain 64 sigils",
+                    ordered.get(index).coordinate(), index));
+            return new Vm2CircleCompilation(ordered, null, diagnostics);
+        }
+        for (int index = 0; index < ordered.size(); index++) {
+            var sigil = ordered.get(index);
+            if (sigil.type().equals("EXECUTE") && index != ordered.size() - 1) {
+                diagnostics.add(error("EARLY_EXECUTE", "EXECUTE must be the final sigil", sigil.coordinate(), index));
+                continue;
+            }
+            if (!sigil.type().equals("EXECUTE") && !sigil.type().startsWith(SemanticCircleSigils.PREFIX)) {
+                diagnostics.add(error("MIXED_SEMANTIC_SIGILS", "Semantic circles cannot include native or legacy sigils",
+                        sigil.coordinate(), index));
+                continue;
+            }
+            try {
+                var step = SemanticCircleSigils.read(sigil, index);
+                bounds.accept(step);
+                steps.add(step);
+            } catch (RuntimeException exception) {
+                diagnostics.add(error("INVALID_SEMANTIC_SIGIL", safeMessage(exception), sigil.coordinate(), index));
+            }
+        }
+        if (!ordered.getLast().type().equals("EXECUTE")) {
+            diagnostics.add(error("MISSING_TERMINAL_EXECUTE", "A semantic circle must end with EXECUTE",
+                    ordered.getLast().coordinate(), ordered.size() - 1));
+        }
+        if (!diagnostics.isEmpty()) return new Vm2CircleCompilation(ordered, null, diagnostics);
+        try {
+            // Source coordinates, not the user's mutable circle id or title, determine this program.
+            var lowered = SemanticVmLowerer.lower(new SemanticProgram(steps),
+                    new LoweringContext("authored-semantic", 0L, Map.of()));
+            for (var d : lowered.diagnostics()) {
+                int index = d.source().sourceIndex();
+                diagnostics.add(error(d.code().name(), d.message(), ordered.get(index).coordinate(), index));
+            }
+            if (!diagnostics.isEmpty()) return new Vm2CircleCompilation(ordered, null, diagnostics);
+            var program = new Program(lowered.output());
+            var analysis = StackTypeAnalyzer.analyze(program);
+            for (var d : analysis.diagnostics()) {
+                int index = d.source().sourceIndex();
+                diagnostics.add(error("STATIC_" + d.code().name(), d.message(),
+                        index < 0 || index >= ordered.size() ? null : ordered.get(index).coordinate(), index));
+            }
+            return new Vm2CircleCompilation(ordered, diagnostics.isEmpty() ? program : null, diagnostics);
+        } catch (RuntimeException exception) {
+            diagnostics.add(error("INVALID_SEMANTIC_PROGRAM", safeMessage(exception), ordered.getLast().coordinate(),
+                    ordered.size() - 1));
             return new Vm2CircleCompilation(ordered, null, diagnostics);
         }
     }
@@ -177,6 +439,29 @@ public final class Vm2CircleCompiler {
             case "VM_FOLLOW_PATH" -> physics(sigil, source, Physics.FOLLOW_PATH);
             case "VM_MOVE_TOWARD" -> physics(sigil, source, Physics.MOVE_TOWARD);
             case "VM_KEEP_DISTANCE" -> physics(sigil, source, Physics.KEEP_DISTANCE);
+            case "VM_TURN", "VM_ABOVE", "VM_SPAN", "VM_LINK", "VM_HEAT", "VM_PUMP", "VM_CONDUCT", "VM_INSULATE", "VM_BELOW",
+                    "VM_COLLIMATE", "VM_RADIATE", "VM_PULSE", "VM_LIFT", "VM_BODY", "VM_AXIS", "VM_ANCHOR", "VM_FORCE", "VM_DRAG",
+                    "VM_SPIN", "VM_CAPTURE", "VM_DRIVE", "VM_THRUST", "VM_GRAVITY", "VM_BEAM", "VM_FIELD_RADIUS",
+                    "VM_FIELD_PROFILE", "VM_CHANNEL_WIDTH", "VM_COUNTERFIELD", "VM_EXPOSED_LINK", "VM_MANA_COUPLING" -> {
+                requireCount(sigil, 1);
+                var op = vectorregnum.core.physics.Energy.Op.valueOf(type.substring(3));
+                var args = java.util.Map.<String, vectorregnum.core.semantic.SemanticValue>of(
+                        "operation", new vectorregnum.core.semantic.SemanticValue.TextValue(op.name()),
+                        "amount", new vectorregnum.core.semantic.SemanticValue.NumberValue(
+                                boundedInteger(sigil, 0, op.max, "amount")));
+                var step = new SemanticInstruction(vectorregnum.core.semantic.SemanticOpcode.ENERGY, args, source);
+                yield Instruction.semantic(step, SemanticCostModel.cost(step));
+            }
+            case CONTOUR -> {
+                requireCount(sigil, 1);
+                String style = text(sigil, 0, "style").strip().toLowerCase(Locale.ROOT);
+                if (!CONTOUR_STYLES.contains(style)) {
+                    throw fault("INVALID_CONTOUR_STYLE", "Use telegraph, ward or illusion for a native contour");
+                }
+                var step = new SemanticInstruction(SemanticOpcode.RENDER,
+                        Map.of("style", new SemanticValue.TextValue(style)), source);
+                yield Instruction.semantic(step, SemanticCostModel.cost(step));
+            }
             case "VM_CREATE_FORM" -> creation(sigil, source);
             case "VM_STORE_VARIABLE" -> {
                 requireCount(sigil, 1);
@@ -287,6 +572,8 @@ public final class Vm2CircleCompiler {
         boolean permanent;
         if (sigil.parameters().get(4) instanceof CircleValue.BooleanValue value) permanent = value.value();
         else throw fault("PARAMETER_TYPE", "VM_CREATE_FORM parameter 5 (permanent) must be true or false");
+        if (permanent) throw fault("PERMANENT_CREATION_DISABLED",
+                "A mana-only form must be temporary. Set permanent to false.");
         try {
             CreationSpec spec = new CreationSpec(CreationMaterial.valueOf(material.toUpperCase()),
                     CreationForm.valueOf(form.toUpperCase()), number(sigil, 2), integer(sigil, 3), permanent);

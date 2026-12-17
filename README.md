@@ -1,10 +1,13 @@
 # Vector-Regnum
 
-> **Platform status (2026-09-01):** this is the active Vector-Regnum NeoForge
+> **Platform status (2026-09-27):** this is the active Vector-Regnum NeoForge
 > 1.21.1 repository. The Fabric implementation is deprecated and frozen in its
-> own archived repository. Priorities 20a–27 have coherent end-to-end alpha
-> passes. Priority 27 passed its complete Hermes automated, dedicated-server,
-> overlay, and guarded client gates. Priority 28 is the first unfinished item.
+> own archived repository. Priorities 20a–28 have coherent end-to-end alpha
+> passes. Priority 29 packages the first release-ready NeoForge alpha, with
+> Hermes automated, restart, target-pack and direct visual gates. Priority 30 publishes the inspected showcase.
+> Priority 30a (Modrinth publication) is the first unfinished item.
+> Release artifacts and verification limits are recorded in
+> [the priority-29 handoff](docs/PRIORITY_29_HANDOFF.md).
 > The frozen Fabric repository and all companion projects are listed in
 > [docs/REPOSITORY_MAP.md](docs/REPOSITORY_MAP.md).
 
@@ -14,8 +17,10 @@ the outer ring and then inward. Valid circles become server-authoritative world
 effects; invalid programs fault at an exact physical sigil and may collapse into
 Wild Magic.
 
-The current build is a substantial playable alpha, not a finished release. It
-implements the first coherent working pass of priorities 1–27: typed/ticked
+The packaged 0.1.0-alpha.1 playable alpha predates this development tree.
+See the [development checkpoint](ROADMAP.md#development-checkpoint-for-priorities-3135-2026-12-16)
+for changes and verification limits. The packaged alpha
+implements the first coherent working pass of priorities 1–28: typed/ticked
 execution, authoring and diagnostics,
 safety-bounded control flow, perception, physics, cost accounting, three spell
 media, six quoted casting methods, bounded reagents and escrow, durable upkeep
@@ -26,6 +31,17 @@ client presentation, plus bounded shared variables, iterators, collision,
 watchers/signals/output, deterministic logical branches, explicitly approved
 split/replicate cooperative rituals with durable exact escrow, and a bounded
 optional v1 API for the six separate SMP integration domains.
+Priority 28 adds server-owned casting configuration, reproducible balance and
+work reports, observed compile timings, stricter ingress and entity-query
+bounds, scripted survival/multiplayer coverage, true process-restart proof,
+and an isolated production target-pack gate.
+
+## Item and block art
+
+The [local 3D art pass](docs/ITEM_BLOCK_ART.md) covers each registered item and
+each corresponding player-placeable block. It is separate from procedural spell
+effects and from the published alpha. The linked ledger lists the coverage and
+the actual in-game views checked on Hermes.
 
 ## NeoForge baseline
 
@@ -41,7 +57,7 @@ development unit inactive and port free. The repeatable visual workflow is
 |---|---|
 | Build | NeoForge 21.1.248, ModDevGradle 2.0.141, Mojang official mappings |
 | Loader surface | NeoForge `@Mod`, deferred registries, attachments, SavedData, payloads, events, custom-feature worldgen, client subscribers |
-| Automated suite | 320 JUnit tests and 53 production NeoForge GameTests |
+| Automated suite | 513 JUnit tests and 240 production NeoForge GameTests |
 | Live parity | Registries, payload directions, attachments, creative tab, command root, and integration API metadata checked against a manifest |
 | Launch workflow | Guarded NixOS launcher and guarded Hermes server/client mirror on loopback port 25575 |
 
@@ -91,22 +107,159 @@ Authored and library casts, F3+T reload, minimal LOD, reduced motion,
 photosensitive mode, and mandatory truth cues passed under Veil. Minecraft
 closed normally, the owned unit unloaded, and port 25575 was free.
 
+## Magic design
+
+[Emergent magic](docs/EMERGENT_MAGIC.md) records the approved 16 December 2026
+design. Players discover shared physical laws and invent circles they can teach
+to others. The packaged alpha still uses research unlocks. In the working tree a
+new player receives a short note and starter tome. Use `/vectorregnum guide`
+to request Field Manual v16. No research purchase or flag is required. All 20
+library designs can be authored and edited; knowing a name alone does not
+supply a survival cast. Older save flags are inert.
+
+### Current development build
+
+Start with [the light experiment](docs/EMERGENT_MAGIC.md#light-and-materials):
+aim at a clear corridor and cast `VM_BEAM 40 → EXECUTE`. Compare glass,
+colored glass, water and a mirror. A paid circle creates a temporary light
+only if the endpoint is permitted, free and still has energy.
+
+For [field experiments](docs/EMERGENT_MAGIC.md#field-trials), add one
+`VM_FIELD_RADIUS` after `VM_ANCHOR` and before a final `VM_THRUST` or
+`VM_GRAVITY`. The sphere changes how far the influence reaches; it never
+selects extra bodies. To compare the same radius at different strengths,
+add `VM_FIELD_PROFILE 2` after the radius for quadratic falloff, or 3 for
+a uniform field. Opposing paid forces on the same body can cancel.
+Use a Thaumometer before learning innate sight. After eight successful paid
+personal casts, toggle it with **J** (remappable).
+
+Try the [Mana Meter](docs/EMERGENT_MAGIC.md#observation-tools) on the
+same reservoir before and after a draw. A second reading within 1,200 ticks
+shows the net change; a positive interval also gives its average rate.
+Using the meter in air tracks your own balance separately.
+
+[Craft Mana Goggles](docs/AMBIENT_MANA_GOGGLES.md) to inspect ambient density
+and direction. Wear them in the head slot, then use **G** to switch on or
+**Shift+G** to change scale. In the verified fixed-camera demonstration,
+changing one visibly charged node changed the Fine reading but not Coarse.
+This is separate from the learned **J** view of paid force fields. The
+goggles do not grant armor, night vision, or mana.
+
+The [paid mana current trial](docs/MANA_THERMAL_CURRENT_TRIAL.md) opts one
+bare thermal route into current dependent conversion loss. The guarded live
+comparison paid the same amount for both directions and delivered 113 versus
+110 heat. Real storage funded a separate zero-reserve survival cast. This
+does not verify natural audio or settle survival balance.
+
+For [teaching and recording](docs/EMERGENT_MAGIC.md#sharing-an-experiment),
+place a design in a Book and Quill with `/vectorregnum journal record`.
+Use `journal inspect` to preview the held design or `journal compare` to
+find differences from the current draft. Neither imports it.
+A reader can copy it with `/vectorregnum journal study` and revise it without
+changing your book or circle. The editor's **Copy held** does the same for
+bound spellbooks and unused scrolls. Lessons, NPC clues and field trials are
+optional; none is an unlock. For an unaided run, give players just the
+[survival trial](docs/SURVIVAL_TRIAL_PLAYER.md), not the worked examples.
+The [moderator sheet](docs/SURVIVAL_TRIAL_MODERATOR.md) and
+[optional heat station](docs/HEAT_LOSS_STATION.md) and
+[light station](docs/LIGHT_STATION.md) are separate.
+
+Try [motion and force](docs/EMERGENT_MAGIC.md#motion-and-force) from rest.
+Place `VM_AXIS 6 → VM_FORCE 100 → VM_AXIS 2 → VM_SPIN 90 → VM_DRAG 50 → EXECUTE`.
+The eastward impulse turns north, then loses half its speed. Change the
+rotation or remove the drag and watch where you land. Ordinary gravity and
+collisions still apply.
+
+Try the [thermal engine](docs/EMERGENT_MAGIC.md#thermal-engine-in-development)
+with two copper blocks stacked vertically. In the circle editor, put
+`VM_HEAT 120`, `VM_CONDUCT 80` and `EXECUTE` in order. Aim at the top
+block and cast. Each block should gain 60 units from a cold start at ambient.
+Repeat on fresh blocks with obsidian underneath. All 120 units stay on top.
+A different caster can spend that heat with `VM_RADIATE 12` and `EXECUTE`
+on an exposed face.
+
+Use `VM_CHANNEL_WIDTH 3` before transfers to cap the whole cast at 48 heat
+units, or omit it to keep the material limits. Use `VM_LINK` before a
+transfer to choose a different neighbor. You can split
+heat across all six faces in one cast. The focus shares its transfer capacity
+among them. Add `VM_SPAN 3` to reach three blocks away. Each intermediate
+block keeps one eighth of the passing heat, or one thirty-second for gold,
+rounded down and capped by free space. Use `VM_TURN` to add a bend.
+The entire route can travel up to eight blocks.
+
+Crouch and use an amethyst shard on a block or in open air to see a temperature
+dial. Heat spreads through solids and air. Warm air rises, cold air sinks,
+and insulation slows exchange. See the [powered experiments](docs/EMERGENT_MAGIC.md#powered-experiments)
+to build a refrigerator and thermostat with a relay. The same heat system
+can freeze water, melt ice and boil source water away.
+
+To try [surface smelting](docs/EMERGENT_MAGIC.md#heat-acting-on-items), drop
+one plain raw iron on a fresh copper block, wait for it to settle and cast
+`VM_HEAT 256 → EXECUTE` on the copper. Each adjacent obsidian face holds
+the remaining heat for five seconds. Only the caster’s own drop can react.
+
+To turn stored heat into a directed ray, try
+`VM_HEAT 40 → VM_RADIATE 40 → VM_COLLIMATE 1 → EXECUTE`.
+The ray leaves the exposed face, or rises vertically from an installation.
+It spends the radiation budget instead of duplicating it as a nearby lamp.
+For a cosmetic cue, insert one `VM_CONTOUR telegraph` just before Execute.
+Other immediate effects cannot piggyback on a pending energy transaction.
+
+In the editor, **Ctrl+F** searches locally, **Down** enters the palette,
+and **Enter** picks a sigil or places it in the highlighted slot. Use
+**Alt+Left/Right** inside a compound value to select an argument. Check
+the proposed value, then choose Apply. In particular, a suggested radius
+does not change a draft until applied.
+
+Use matching development clients and servers. The current force sight prototype
+uses per-channel snapshot protocol 3; previously archived development builds
+may use older formats.
+Operators with permission level
+2 or higher can open `/vectorregnum master`. Search with Enter, turn pages
+with Back and Next and use the mouse wheel for long entries. The server checks
+both the command source and the actual reader for each request. There is no
+inventory item. The second edition includes exact editable library programs
+and generated reference entries for every energy operation. The player
+guide remains separate.
+
+Teleport adds 2,500 mana plus 75 per block of 3D displacement, rounded up,
+after all ordinary discounts. An eight-block jump adds 3,100 mana. The
+24-block targeting ray starts at the eyes. Pricing measures from the feet
+to the bottom center of the destination. A longer jump than the reserved
+band cancels and refunds the cast. A shorter jump retains the original price.
+Free, pooled and multiple-jump programs are refused. Vector Step remains
+ordinary movement. These values are initial balance choices for a personal
+capacity ceiling of 5,000 mana.
+
+Routine casts omit the automatic quote and success chatter. Request
+`/vectorregnum circle quote bare` for an authored circle or
+`/vectorregnum library list` for costs with the currently staged reagents.
+
 ## Confirmed working in the NeoForge alpha
+
+- GameTests exercise a flashlight, refrigerator, furnace, self-regulating
+  heater and powered lift using ordinary energy sigils. The isolated survival
+  teaching test also transfers a handwritten heater design to a migrated
+  player, who changes one parameter and pays to get a different result.
+  All 20 library examples also passed a survival copy-and-cast test: a
+  borrowed book supplies the design, not permission or mana. These are
+  server fixtures, not a blind five-device trial with human players.
 
 - NeoForge 21.1.248, ModDevGradle 2.0.141, official/Parchment mappings,
   Gradle 9.2.1, and Java 21.
-- **320 passing JUnit tests** covering the compatibility engine, typed VM,
+- **513 passing JUnit tests** covering the compatibility engine, typed VM,
   static stack analysis, semantics/presentation, circle authoring, media,
   guide/Ponder models, geology, transport, multiplayer policy, automation
   ownership, progression, spell-library contracts, priority-20a particle
   allowlist/trace wire/Quasar vocabulary, and priority-21 elemental matrix,
   migration, tuning, guide, presentation, casting-method, reagent-quote,
   escrow, persistent-effect ledger, SavedData, and five-spell expansion checks,
-  plus **53 passing
+  plus **240 passing
   production NeoForge GameTests** on an isolated headless server, including a
-  real Vector Step follow-up-VM regression, seven priority-23 persistence
+  real Vector Step parent-settlement regression, seven priority-23 persistence
   cases, five priority-25 cooperative consent/escrow/split/replicate cases, six
-  priority-27 API metadata/snapshot/provider/disruption/mana/story cases, and
+  priority-27 API metadata/snapshot/provider/disruption/mana/story cases, six
+  priority-28 config/survival/multiplayer/admission/lifecycle/crowding cases, and
   live Fireball, Tidal Prison target-cap, and Teleport execution. The separate
   frozen Fabric alpha at `c7371ca` retains its 170-test/16-GameTest record.
 - A Minecraft-independent `vm2` with numbers, booleans, points, vectors,
@@ -176,9 +329,8 @@ closed normally, the owned unit unloaded, and port 25575 was free.
   schema 3. Natural identity governs spell affinity cost/stability; the separate
   channel does not rewrite identity. The JSON-backed symmetric matrix admits
   only 100/75/50/25% bands, with Arcane neutral, rare Void, and a 25% floor.
-- Crystal/media recipes, seven persistent research discoveries, advancement
-  guidance, and a versioned first-join Field Manual v14. The v14 book opens a
-  searchable, scrollable, progression-aware visual manual with three original
+- Crystal/media recipes, optional field lessons, and sparse first-join notes.
+  The requested v16 book opens a searchable, scrollable visual manual with three original
   illustrated plates, contextual links, tooltips, live shaped/shapeless recipe
   grids, bounded recipe-alternative cycling, and item icons. Its Ponder cards
   and the `K` key request the latest
@@ -301,8 +453,8 @@ ssh ian-kengott@100.88.229.63 \
   'cd /home/ian-kengott/projects/vector-regnum && env JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:/usr/bin:/bin ./gradlew --no-daemon runGameTestServer'
 ```
 
-The automated suite must report 320 JUnit tests and the GameTest server must
-report all 53 production tests passed.
+The automated suite must report 513 JUnit tests and the GameTest server must
+report all 240 production tests passed.
 `scripts/hermes-build.sh` also validates every checked-in JSON file and shell
 script on Hermes. Run `scripts/hermes-diff-check.sh` in the guarded Hermes
 mirror for the overlaid Git whitespace check documented in
@@ -346,7 +498,7 @@ Start with:
 /vectorregnum mana
 /vectorregnum circle
 /vectorregnum library list
-/vectorregnum progression
+/vectorregnum lesson
 ```
 
 Circle authoring:
@@ -363,17 +515,41 @@ Circle authoring:
 /vectorregnum circle show
 /vectorregnum circle compile
 /vectorregnum circle cast
-/vectorregnum circle bind scroll|book|tablet
+/vectorregnum circle bind scroll|book|engraving|tablet
 ```
 
 For `circle params`, numbers become typed numbers, `true`/`false` become
 booleans, and `text:<value>` becomes text (for example an entity UUID).
 
-Progression and spells:
+Research tools, experiments and teaching:
+
+```text
+/vectorregnum lesson begin
+/vectorregnum lesson ask
+/vectorregnum lesson inspect
+/vectorregnum lesson listen
+/vectorregnum lesson listen stop
+/vectorregnum lesson show
+/vectorregnum lesson teach <topic>
+/vectorregnum journal record
+/vectorregnum journal inspect [page]
+/vectorregnum journal compare [page]
+/vectorregnum journal study
+/vectorregnum journal desk
+/vectorregnum journal desk held
+/vectorregnum experiment mark
+/vectorregnum experiment compare
+/vectorregnum experiment clear
+```
+
+Spells and templates:
+
+`library cast` checks the ordered sigils and typed parameters in your draft.
+Use `circle cast` for an edited design. Only operator players can install
+a template directly by ID with `/vectorregnum library template <spell-id>`.
 
 ```text
 /vectorregnum mana attune water|fire|air|earth|lightning|time|space|light|dark|nature|ice|sound|void|arcane
-/vectorregnum research combat_weaving
 /vectorregnum library cast <spell-id>
 /vectorregnum vm probe
 /vectorregnum vm demo
@@ -396,10 +572,11 @@ Multiplayer security and automation:
 The library IDs are `ember_lance`, `chain_ice`, `gravity_slam`,
 `aegis_shell`, `kinetic_ward`, `vector_step`, `featherfall`, `mage_light`,
 `excavate`, `stoneweave`, `life_sense`, `ore_resonance`, `sentry_pulse`,
-`harvest_cycle`, and `redstone_oracle`.
+`harvest_cycle`, `redstone_oracle`, `fireball`, `teleport`, `storm_arc`,
+`tidal_prison`, and `stone_aegis`.
 
 Admin/development commands include `mana refill`, `mana give_source`,
-`progression unlock_all`, `devkit`, `showcase`, `give_tome`, and the three
+`devkit`, `showcase`, `give_tome`, and the three
 `miscast` variants.
 
 ## Typed circle sigils
@@ -417,12 +594,19 @@ Useful direct-vm2 sigils include:
   `VM_RAYCAST_ENTITIES`;
 - physics: `VM_IMPULSE`, `VM_ACCELERATION`, `VM_DAMPING`, `VM_FOLLOW_PATH`,
   `VM_MOVE_TOWARD`, and `VM_KEEP_DISTANCE`;
+- motion and force include `VM_BODY`, `VM_AXIS`, `VM_ANCHOR`, `VM_FORCE`,
+  `VM_DRAG`, `VM_SPIN`, `VM_CAPTURE`, `VM_DRIVE`, `VM_THRUST` and `VM_GRAVITY`
 - terminal: `EXECUTE`.
 
 Run `circle vm_starter` for a working delayed, costed Vector Step example.
 The original seven compatibility sigils remain supported for older circles.
 
 ## Spell presentation system
+
+See [the separate Fireball presentation checkpoint](docs/FIREBALL_PRESENTATION.md)
+for the approved path, actual two angle capture and native game audio proof.
+Its visual flight does not delay damage or create a gameplay projectile.
+The forward development renderer instead uses [shared settled impact cues](docs/SETTLED_PRESENTATION.md), not the archived recipe selector.
 
 Spell presentation is compiler-driven rather than limited to a hand-authored
 animation for each library spell. Shared spell semantics produce authoritative
@@ -482,10 +666,30 @@ the optional loader-neutral v1 contract in
 
 ## Still not finished
 
-Priority 28—configuration, balancing, profiling, full playtests, abuse tests,
-and NeoForge/modpack compatibility—is next. Final art, localization, and
-release packaging follow in priority 29; that milestone also owns publishing
-inspected in-game images to the Regnum Hub.
+The [gameplay plan](docs/EMERGENT_MAGIC.md) calls for full Master Book
+coverage, including troubleshooting, visual cues and edge cases. The second
+edition generates the registered vocabulary and editable library examples. Future
+spatial operations must pay for their own volume, duration and distance.
+The current field model combines sustained forces on one body. Richer
+geometry, cross-domain conversions beyond the implemented circuits, scripted
+story content in companion mods, and real multiplayer balance remain open.
+The visual showcase is not a blind invention or teaching trial.
+See [priorities 31–35](ROADMAP.md#next-priorities-canonical-order).
+
+Priority 30 is complete: eight labeled in-game images and a 65-second staged
+progression video are [public on the Regnum Hub](https://iankengott.github.io/regnum-hub/#progression-showcase).
+The creative world, development mana and unlocked research are disclosed.
+See [showcase validation](docs/PRIORITY_30_VALIDATION.md). Priority 30a covers
+Modrinth publication and is next.
+Further balance, presentation polish and a human complete-progression
+multiplayer playthrough remain beyond the packaged alpha's scripted checks.
+
+Priority 29 completed the original art, v15 survival manual, partial Spanish
+localization, installation/migration documentation and versioned release files.
+Runtime-fault visuals, the matching production-pack candidate and an extracted
+source build producing the identical binary passed. See
+[INSTALLING.md](INSTALLING.md), [CHANGELOG.md](CHANGELOG.md), and
+[release validation](docs/PRIORITY_29_VALIDATION.md).
 
 See [ROADMAP.md](ROADMAP.md) for the detailed status.
 
@@ -497,15 +701,18 @@ ladder, approval-gated NixOS opening rule, regression invariants, and
 documentation handoff rules. In a new session, asking for "the next unfinished
 Vector-Regnum priorities" is sufficient; the numbered queue in
 [ROADMAP.md](ROADMAP.md) controls the order. At this handoff, priorities
-20a–27 have coherent end-to-end alpha passes. Priority 27's guarded Hermes
-checkpoint verified the optional API contract with no companion mods present;
-all 59 Quasar emitters loaded, and direct timestamped inspection of
-`visual-evidence/hermes-window-20260901T053159Z.mp4` found the API-v1 title, all
-six domains, no-dependency statement, and bounded hook summary readable from
-source seconds 4–10. Both guarded units stopped and port 25575 was free.
-Priority 28 is the first unfinished item.
-`AGENTS.md` also records Ian's current subagent rule: use OpenAI Codex Luna at
-max reasoning only. If Luna max is unavailable, keep the work in the parent
+20a–28 have coherent end-to-end alpha passes. Priority 28's final Hermes
+candidate passed 341 JUnit tests, all 59 production GameTests, the focused
+verifier, balance and profile reports, true process restart, the public-clone
+overlay diff, and an isolated production target-pack client/server run. Direct
+inspection of `visual-evidence/hermes-window-20260907T081202Z.mp4` and
+`visual-evidence/hermes-window-20260907T082239Z.mp4` found the priority-28
+checkpoint readable over the staged world. Both guarded units stopped and
+port 25575 was free. Priority 29 subsequently passed 353 JUnit tests and 62
+GameTests, matching-JAR pack and visual checks, reproducible source packaging,
+and inspected Hub media. Priority 30a is the first unfinished item.
+`AGENTS.md` also records Ian's current subagent rule: use OpenAI Codex subagents using gpt-6-luna at
+max reasoning only. If GPT-6 Luna max is unavailable, keep the work in the parent
 unless Ian explicitly approves another profile. The parent owns integration,
 documentation, and the complete verification ladder.
 

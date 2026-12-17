@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.WrittenBookContent;
@@ -20,32 +21,35 @@ import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import org.lwjgl.glfw.GLFW;
 import vectorregnum.neoforge.editor.CircleEditorClientNetworking;
 import vectorregnum.neoforge.guide.FieldManualClientApi;
 import vectorregnum.neoforge.ponder.PonderTraceClientNetworking;
 import vectorregnum.neoforge.progression.ProgressionSync;
+import vectorregnum.neoforge.presentation.ClientAmbientManaSight;
+import vectorregnum.neoforge.presentation.ClientFieldSight;
+import vectorregnum.neoforge.presentation.ClientNaturalManaHearing;
 import vectorregnum.neoforge.presentation.ClientPresentationRuntime;
 import vectorregnum.neoforge.presentation.PresentationAccessibilityScreen;
 
 /** Client-only presentation entrypoint; it never decides gameplay outcomes. */
 public final class VectorRegnumClient {
     private static final Runnable OPEN_MANUAL = FieldManualClientApi.minecraftOpener(
-            VectorRegnumClient::clientUnlocks,
+            Set::of,
             () -> PonderTraceClientNetworking.requestLatest("manual"));
 
     private static KeyMapping ponderKey;
     private static KeyMapping editorKey;
     private static KeyMapping presentationQualityKey;
+    private static KeyMapping fieldSightKey;
+    private static KeyMapping manaGogglesKey;
 
     private VectorRegnumClient() {
     }
 
-    /**
-     * Called by the client-side progression payload handler. The copy keeps
-     * handlers from retaining a mutable decode buffer or caller-owned set.
-     */
+    /** Legacy companion entrypoint. Research no longer controls the manual. */
     public static void setClientUnlocks(Set<String> unlocks) {
         ProgressionSync.setClientUnlocks(unlocks);
     }
@@ -66,6 +70,9 @@ public final class VectorRegnumClient {
             CircleEditorClientNetworking.initialize();
             PonderTraceClientNetworking.initialize();
             ClientPresentationRuntime.initialize();
+            ClientFieldSight.initialize();
+            ClientAmbientManaSight.initialize();
+            ClientNaturalManaHearing.setGogglesActive(ClientAmbientManaSight::hasActiveSample);
         }
 
         @SubscribeEvent
@@ -76,9 +83,15 @@ public final class VectorRegnumClient {
                     InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, "category.vector_regnum");
             presentationQualityKey = new KeyMapping("key.vector_regnum.presentation_quality",
                     InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, "category.vector_regnum");
+            fieldSightKey = new KeyMapping("key.vector_regnum.field_sight",
+                    InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.vector_regnum");
+            manaGogglesKey = new KeyMapping("key.vector_regnum.mana_goggles",
+                    InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.vector_regnum");
             event.register(ponderKey);
             event.register(editorKey);
             event.register(presentationQualityKey);
+            event.register(fieldSightKey);
+            event.register(manaGogglesKey);
         }
 
         @SubscribeEvent
@@ -103,6 +116,25 @@ public final class VectorRegnumClient {
             }
             while (editorKey != null && editorKey.consumeClick()) {
                 CircleEditorClientNetworking.open();
+            }
+            if (fieldSightKey != null && fieldSightKey.consumeClick()) {
+                while (fieldSightKey.consumeClick()) { /* Combine multiple key presses in the same tick. */ }
+                if (client.player != null && client.screen == null) {
+                    ClientFieldSight.clear();
+                    FieldSight.toggle();
+                }
+            }
+            if (manaGogglesKey != null && manaGogglesKey.consumeClick()) {
+                while (manaGogglesKey.consumeClick()) { /* Coalesce into one server request. */ }
+                var connection = client.getConnection();
+                if (client.player != null && client.screen == null && client.player.isAlive()
+                        && !client.player.isSpectator() && connection != null
+                        && connection.hasChannel(ManaGogglesSight.ActionPayload.TYPE)
+                        && client.player.getItemBySlot(EquipmentSlot.HEAD).is(VectorRegnumContent.MANA_GOGGLES.get())) {
+                    var action = Screen.hasShiftDown() ? ManaGogglesSight.Action.CYCLE : ManaGogglesSight.Action.TOGGLE;
+                    ClientAmbientManaSight.devFineWakeBeforeGogglesAction(connection, action);
+                    PacketDistributor.sendToServer(new ManaGogglesSight.ActionPayload(action));
+                }
             }
             while (presentationQualityKey != null && presentationQualityKey.consumeClick()) {
                 client.setScreen(new PresentationAccessibilityScreen());

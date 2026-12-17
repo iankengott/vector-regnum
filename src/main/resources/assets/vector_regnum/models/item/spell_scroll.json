@@ -1,6 +1,501 @@
 {
-  "parent": "minecraft:item/generated",
+  "gui_light": "side",
   "textures": {
-    "layer0": "minecraft:item/paper"
-  }
+    "wrap": "vector_regnum:item/spell_scroll_foundry_wrap",
+    "coil": "vector_regnum:item/spell_scroll_foundry_coil",
+    "seal": "vector_regnum:item/spell_scroll_foundry_seal",
+    "particle": "vector_regnum:item/spell_scroll_foundry_wrap"
+  },
+  "display": {
+    "gui": {
+      "rotation": [15, -29, 36],
+      "translation": [0, 0.3, 0],
+      "scale": [1, 1, 1]
+    },
+    "ground": {
+      "rotation": [2, -15, 18],
+      "translation": [0, 3, 0],
+      "scale": [0.51, 0.51, 0.51]
+    },
+    "fixed": {
+      "rotation": [0, 180, 23],
+      "translation": [0, 0.12, 0],
+      "scale": [0.91, 0.91, 0.91]
+    },
+    "head": {
+      "rotation": [0, 180, 20],
+      "translation": [0, 13, 7],
+      "scale": [0.86, 0.86, 0.86]
+    },
+    "firstperson_righthand": {
+      "rotation": [-7, -27, 32],
+      "translation": [-1.85, 3.55, 0.8],
+      "scale": [0.49, 0.49, 0.49]
+    },
+    "firstperson_lefthand": {
+      "rotation": [-7, -27, 32],
+      "translation": [-1.85, 3.55, 0.8],
+      "scale": [0.49, 0.49, 0.49]
+    },
+    "thirdperson_righthand": {
+      "rotation": [8, 66, 45],
+      "translation": [0, 3, 1],
+      "scale": [0.54, 0.54, 0.54]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [8, 66, 45],
+      "translation": [0, 3, 1],
+      "scale": [0.54, 0.54, 0.54]
+    }
+  },
+  "elements": [
+    {
+      "from": [1.6, 5.28, 6.12],
+      "to": [14.4, 5.96, 9.88],
+      "name": "Bottom rolled layer",
+      "faces": {
+        "north": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "south": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "west": {
+          "texture": "#coil",
+          "uv": [3, 13, 13, 15]
+        },
+        "east": {
+          "texture": "#coil",
+          "uv": [3, 13, 13, 15]
+        },
+        "up": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "down": {
+          "texture": "#wrap",
+          "uv": [0, 9, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [1.48, 5.96, 5.54],
+      "to": [14.52, 6.83, 10.46],
+      "name": "Lower shoulders",
+      "faces": {
+        "north": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "south": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "west": {
+          "texture": "#coil",
+          "uv": [1.5, 11, 14.5, 13]
+        },
+        "east": {
+          "texture": "#coil",
+          "uv": [1.5, 11, 14.5, 13]
+        },
+        "up": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "down": {
+          "texture": "#wrap",
+          "uv": [0, 9, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [1.33, 6.83, 5.18],
+      "to": [14.67, 9.17, 10.82],
+      "name": "Wide roll waist",
+      "faces": {
+        "north": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "south": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "west": {
+          "texture": "#coil",
+          "uv": [1, 5, 15, 11]
+        },
+        "east": {
+          "texture": "#coil",
+          "uv": [1, 5, 15, 11]
+        },
+        "up": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "down": {
+          "texture": "#wrap",
+          "uv": [0, 9, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [1.48, 9.17, 5.54],
+      "to": [14.52, 10.04, 10.46],
+      "name": "Upper shoulders",
+      "faces": {
+        "north": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "south": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "west": {
+          "texture": "#coil",
+          "uv": [1.5, 3, 14.5, 5]
+        },
+        "east": {
+          "texture": "#coil",
+          "uv": [1.5, 3, 14.5, 5]
+        },
+        "up": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "down": {
+          "texture": "#wrap",
+          "uv": [0, 9, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [1.6, 10.04, 6.12],
+      "to": [14.4, 10.72, 9.88],
+      "name": "Top rolled layer",
+      "faces": {
+        "north": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "south": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "west": {
+          "texture": "#coil",
+          "uv": [3, 1, 13, 3]
+        },
+        "east": {
+          "texture": "#coil",
+          "uv": [3, 1, 13, 3]
+        },
+        "up": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 6]
+        },
+        "down": {
+          "texture": "#wrap",
+          "uv": [0, 9, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [2.32, 6.96, 10.82],
+      "to": [14.03, 9.35, 11.1],
+      "name": "Loose folded leading edge",
+      "faces": {
+        "south": {
+          "texture": "#wrap",
+          "uv": [0, 4, 16, 11]
+        },
+        "west": {
+          "texture": "#wrap",
+          "uv": [0, 4, 16, 11]
+        },
+        "east": {
+          "texture": "#wrap",
+          "uv": [0, 4, 16, 11]
+        },
+        "up": {
+          "texture": "#wrap",
+          "uv": [0, 0, 16, 3]
+        },
+        "down": {
+          "texture": "#wrap",
+          "uv": [0, 9, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [2.32, 6.71, 10.95],
+      "to": [14.03, 7.13, 11.39],
+      "name": "Rolled lip at leading edge",
+      "faces": {
+        "north": {
+          "texture": "#wrap",
+          "uv": [0, 13, 16, 16]
+        },
+        "south": {
+          "texture": "#wrap",
+          "uv": [0, 13, 16, 16]
+        },
+        "west": {
+          "texture": "#wrap",
+          "uv": [0, 13, 16, 16]
+        },
+        "east": {
+          "texture": "#wrap",
+          "uv": [0, 13, 16, 16]
+        },
+        "up": {
+          "texture": "#wrap",
+          "uv": [0, 1, 16, 4]
+        },
+        "down": {
+          "texture": "#wrap",
+          "uv": [0, 13, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [7.11, 10.72, 5.89],
+      "to": [9.55, 11.01, 10.11],
+      "name": "Single breakable band top",
+      "faces": {
+        "north": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "south": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "west": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "east": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "up": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        }
+      }
+    },
+    {
+      "from": [7.11, 5.92, 10.82],
+      "to": [9.55, 9.66, 11.28],
+      "name": "Single breakable band front",
+      "faces": {
+        "south": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "west": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "east": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "up": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "down": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        }
+      }
+    },
+    {
+      "from": [7.11, 9.66, 9.87],
+      "to": [9.55, 10.75, 10.72],
+      "name": "Band upper front bend",
+      "faces": {
+        "south": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "west": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "east": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "up": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        }
+      }
+    },
+    {
+      "from": [7.11, 5.94, 4.88],
+      "to": [9.55, 9.69, 5.22],
+      "name": "Single breakable band back",
+      "faces": {
+        "north": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "west": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "east": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "up": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "down": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        }
+      }
+    },
+    {
+      "from": [7.11, 9.69, 5.26],
+      "to": [9.55, 10.75, 6.05],
+      "name": "Band upper rear bend",
+      "faces": {
+        "north": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "west": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "east": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "up": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        }
+      }
+    },
+    {
+      "from": [7.11, 5.26, 9.86],
+      "to": [9.55, 5.92, 11.13],
+      "name": "Band lower front bend",
+      "faces": {
+        "south": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "west": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "east": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "up": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "down": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        }
+      }
+    },
+    {
+      "from": [7.11, 5.26, 5.04],
+      "to": [9.55, 5.94, 6.16],
+      "name": "Band lower rear bend",
+      "faces": {
+        "north": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "west": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "east": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "up": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "down": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        }
+      }
+    },
+    {
+      "from": [7.11, 5.01, 6.06],
+      "to": [9.55, 5.28, 9.95],
+      "name": "Band underside",
+      "faces": {
+        "north": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "south": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        },
+        "west": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "east": {
+          "texture": "#seal",
+          "uv": [1, 0, 4, 5]
+        },
+        "down": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 4]
+        }
+      }
+    },
+    {
+      "from": [7.28, 6.77, 11.28],
+      "to": [9.4, 9.19, 11.58],
+      "name": "Stamped one-use seal",
+      "faces": {
+        "south": {
+          "texture": "#seal",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#seal",
+          "uv": [0, 3, 3, 12]
+        },
+        "east": {
+          "texture": "#seal",
+          "uv": [0, 3, 3, 12]
+        },
+        "up": {
+          "texture": "#seal",
+          "uv": [0, 3, 3, 12]
+        },
+        "down": {
+          "texture": "#seal",
+          "uv": [0, 3, 3, 12]
+        }
+      }
+    }
+  ]
 }

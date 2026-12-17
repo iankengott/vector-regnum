@@ -1,6 +1,358 @@
 {
-  "parent": "minecraft:item/generated",
+  "gui_light": "side",
   "textures": {
-    "layer0": "minecraft:item/book"
-  }
+    "cover": "vector_regnum:item/sigil_tome_foundry_cover",
+    "back": "vector_regnum:item/sigil_tome_foundry_back",
+    "trim": "vector_regnum:item/sigil_tome_foundry_trim",
+    "particle": "vector_regnum:item/sigil_tome_foundry_cover"
+  },
+  "display": {
+    "gui": {
+      "rotation": [17, -27, -5],
+      "translation": [0, 0.12, 0],
+      "scale": [0.92, 0.92, 0.92]
+    },
+    "ground": {
+      "rotation": [16, -13, -7],
+      "translation": [0, 3, 0],
+      "scale": [0.46, 0.46, 0.46]
+    },
+    "fixed": {
+      "rotation": [0, 180, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.9, 0.9, 0.9]
+    },
+    "head": {
+      "rotation": [0, 180, 0],
+      "translation": [0, 13, 7],
+      "scale": [0.83, 0.83, 0.83]
+    },
+    "firstperson_righthand": {
+      "rotation": [-7, -24, 6],
+      "translation": [-1.75, 3.55, 0.8],
+      "scale": [0.48, 0.48, 0.48]
+    },
+    "firstperson_lefthand": {
+      "rotation": [-7, -24, 6],
+      "translation": [-1.75, 3.55, 0.8],
+      "scale": [0.48, 0.48, 0.48]
+    },
+    "thirdperson_righthand": {
+      "rotation": [8, 70, 5],
+      "translation": [0, 3, 1],
+      "scale": [0.52, 0.52, 0.52]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [8, 70, 5],
+      "translation": [0, 3, 1],
+      "scale": [0.52, 0.52, 0.52]
+    }
+  },
+  "elements": [
+    {
+      "from": [2.2, 2.35, 4.9],
+      "to": [13.3, 13.7, 5.85],
+      "name": "Rigid back platen",
+      "faces": {
+        "north": {
+          "texture": "#back",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "west": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "east": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "up": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "down": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        }
+      }
+    },
+    {
+      "from": [2.9, 2.82, 5.85],
+      "to": [12.92, 13.26, 10.4],
+      "name": "Broad indexed leaves",
+      "faces": {
+        "east": {
+          "texture": "#trim",
+          "uv": [0, 0, 4, 16]
+        },
+        "up": {
+          "texture": "#trim",
+          "uv": [0, 0, 4, 16]
+        },
+        "down": {
+          "texture": "#trim",
+          "uv": [0, 0, 4, 16]
+        }
+      }
+    },
+    {
+      "from": [2.2, 2.35, 10.4],
+      "to": [13.3, 13.7, 11.52],
+      "name": "Diagram face",
+      "faces": {
+        "north": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "south": {
+          "texture": "#cover",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "east": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "up": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "down": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        }
+      }
+    },
+    {
+      "from": [1.53, 2.35, 5.1],
+      "to": [2.55, 13.7, 11.34],
+      "name": "Square folded spine",
+      "faces": {
+        "north": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "south": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "west": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "up": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        },
+        "down": {
+          "texture": "#trim",
+          "uv": [4, 0, 8, 16]
+        }
+      }
+    },
+    {
+      "from": [1.35, 2.35, 5.2],
+      "to": [1.81, 13.7, 11.22],
+      "name": "Spine bead heel",
+      "faces": {
+        "north": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 16]
+        },
+        "south": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 16]
+        },
+        "west": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 16]
+        },
+        "up": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 16]
+        },
+        "down": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 16]
+        }
+      }
+    },
+    {
+      "from": [11.88, 2.19, 10.24],
+      "to": [13.45, 3.36, 11.73],
+      "name": "Toe corner reinforcement",
+      "faces": {
+        "north": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "south": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "west": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "east": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "up": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "down": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        }
+      }
+    },
+    {
+      "from": [11.88, 12.65, 10.24],
+      "to": [13.45, 13.86, 11.73],
+      "name": "Head corner reinforcement",
+      "faces": {
+        "north": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "south": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "west": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "east": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "up": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "down": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        }
+      }
+    },
+    {
+      "from": [12.92, 9.8, 8.76],
+      "to": [14.49, 11.17, 9.28],
+      "name": "Higher index leaf",
+      "faces": {
+        "north": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "south": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "east": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "up": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "down": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        }
+      }
+    },
+    {
+      "from": [12.92, 7.46, 7.62],
+      "to": [14.21, 8.76, 8.07],
+      "name": "Middle index leaf",
+      "faces": {
+        "north": {
+          "texture": "#trim",
+          "uv": [12, 0, 16, 7]
+        },
+        "south": {
+          "texture": "#trim",
+          "uv": [12, 0, 16, 7]
+        },
+        "east": {
+          "texture": "#trim",
+          "uv": [12, 0, 16, 7]
+        },
+        "up": {
+          "texture": "#trim",
+          "uv": [12, 0, 16, 7]
+        },
+        "down": {
+          "texture": "#trim",
+          "uv": [12, 0, 16, 7]
+        }
+      }
+    },
+    {
+      "from": [12.92, 5.17, 6.62],
+      "to": [14.31, 6.44, 7.12],
+      "name": "Lower index leaf",
+      "faces": {
+        "north": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "south": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "east": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "up": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        },
+        "down": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 5]
+        }
+      }
+    },
+    {
+      "from": [4.46, 2.91, 11.52],
+      "to": [7.46, 3.63, 11.75],
+      "name": "Plain registration bar",
+      "faces": {
+        "south": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 16]
+        },
+        "west": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 16]
+        },
+        "east": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 16]
+        },
+        "up": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 16]
+        },
+        "down": {
+          "texture": "#trim",
+          "uv": [8, 0, 12, 16]
+        }
+      }
+    }
+  ]
 }

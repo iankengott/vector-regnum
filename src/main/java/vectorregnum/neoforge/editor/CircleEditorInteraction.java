@@ -99,6 +99,14 @@ public final class CircleEditorInteraction {
         return List.copyOf(values);
     }
 
+    /** Turns editor input into the same typed tokens the server accepts in commands and packets. */
+    static List<String> typedParameterTokens(SigilPalette.Entry entry, String input) {
+        return entry.parseParameters(parseParameterInput(input)).stream()
+                .map(value -> value instanceof CircleValue.TextValue text ? "text:" + text.value()
+                        : formatParameter(value))
+                .toList();
+    }
+
     /** Formats a stored value so feeding it back through the text field is lossless. */
     public static String formatParameter(CircleValue value) {
         Objects.requireNonNull(value, "value");
@@ -136,7 +144,7 @@ public final class CircleEditorInteraction {
 
     private static String formatText(String text) {
         boolean quote = text.chars().anyMatch(character -> Character.isWhitespace(character)
-                || character == ',' || character == '"' || character == '\\');
+                || character == ',' || character == '\'' || character == '"' || character == '\\');
         if (!quote) {
             return "text:" + text;
         }
@@ -147,7 +155,7 @@ public final class CircleEditorInteraction {
         Objects.requireNonNull(value, "values cannot contain null");
         boolean quote = value.isEmpty() || value.chars().anyMatch(character ->
                 Character.isWhitespace(character) || character == ','
-                        || character == '"' || character == '\\');
+                        || character == '\'' || character == '"' || character == '\\');
         if (!quote) {
             return value;
         }

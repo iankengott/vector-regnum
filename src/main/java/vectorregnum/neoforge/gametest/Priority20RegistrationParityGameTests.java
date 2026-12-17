@@ -16,6 +16,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.ConnectionProtocol;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.flag.FeatureFlags;
@@ -195,7 +196,9 @@ public final class Priority20RegistrationParityGameTests {
         CreativeModeTabs.tryRebuildTabContents(FeatureFlags.DEFAULT_FLAGS, true,
                 context.getLevel().registryAccess());
 
+        checkMagicTab(manifest, expectedTabs, failures);
         for (var entry : expectedTabs.entrySet()) {
+            if (entry.getKey().equals("vector_regnum:magic")) continue;
             ResourceLocation tabId = parseId(entry.getKey(), "creative tab", failures);
             if (tabId == null || !entry.getValue().isJsonArray()) {
                 if (tabId != null) {
@@ -217,6 +220,57 @@ public final class Priority20RegistrationParityGameTests {
                 }
             }
         }
+    }
+
+    private static void checkMagicTab(JsonObject manifest, JsonObject expectedTabs,
+            List<String> failures) {
+        String tabId = "vector_regnum:magic";
+        JsonArray tabItems = array(expectedTabs, tabId, failures);
+        CreativeModeTab tab = BuiltInRegistries.CREATIVE_MODE_TAB.get(ResourceLocation.parse(tabId));
+        if (tab == null) {
+            failures.add("missing live creative tab " + tabId);
+            return;
+        }
+
+        if (!"vector_regnum:spell_book".equals(itemId(tab.getIconItem()))) {
+            failures.add(tabId + " icon must be the Regnum spell book");
+        }
+        if (!(tab.getDisplayName().getContents() instanceof TranslatableContents title)
+                || !title.getKey().equals("itemGroup.vector_regnum.magic")) {
+            failures.add(tabId + " title must use itemGroup.vector_regnum.magic");
+        }
+        if (tabItems == null) return;
+
+        List<String> expectedOrder = new ArrayList<>();
+        for (JsonElement element : tabItems) {
+            String id = stringId(element, "Magic tab item", failures);
+            if (id != null) expectedOrder.add(id);
+        }
+        JsonObject registries = object(manifest, "registries", failures);
+        JsonArray registeredItems = registries == null ? null : array(registries, "items", failures);
+        if (registeredItems != null) {
+            Set<String> expectedItems = new HashSet<>();
+            for (JsonElement element : registeredItems) {
+                String id = stringId(element, "registered item", failures);
+                if (id != null) expectedItems.add(id);
+            }
+            if (expectedOrder.size() != expectedItems.size()
+                    || !new HashSet<>(expectedOrder).equals(expectedItems)) {
+                failures.add(tabId + " manifest must contain every registered item exactly once");
+            }
+        }
+
+        List<String> displayed = tab.getDisplayItems().stream()
+                .map(Priority20RegistrationParityGameTests::itemId).toList();
+        if (!expectedOrder.equals(displayed)) {
+            failures.add(tabId + " live item order must match exactly; expected "
+                    + expectedOrder + " but found " + displayed);
+        }
+    }
+
+    private static String itemId(ItemStack stack) {
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return id == null ? "<unregistered item>" : id.toString();
     }
 
     private static Set<String> itemIds(Collection<ItemStack> stacks) {

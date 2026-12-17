@@ -1,1 +1,40 @@
-{"parent":"vector_regnum:block/resonant_vault"}
+{
+  "parent": "vector_regnum:block/resonant_vault",
+  "display": {
+    "gui": {
+      "rotation": [32, 225, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.608, 0.608, 0.608]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.28, 0.28, 0.28]
+    },
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.57, 0.57, 0.57]
+    },
+    "firstperson_righthand": {
+      "rotation": [2, 45, 0],
+      "translation": [0, 0.5, 0],
+      "scale": [0.368, 0.368, 0.368]
+    },
+    "firstperson_lefthand": {
+      "rotation": [2, 45, 0],
+      "translation": [0, 0.5, 0],
+      "scale": [0.368, 0.368, 0.368]
+    },
+    "thirdperson_righthand": {
+      "rotation": [65, 35, 0],
+      "translation": [0, 2.1, 0],
+      "scale": [0.31279999999999997, 0.31279999999999997, 0.31279999999999997]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [65, 35, 0],
+      "translation": [0, 2.1, 0],
+      "scale": [0.31279999999999997, 0.31279999999999997, 0.31279999999999997]
+    }
+  }
+}

@@ -126,11 +126,11 @@ class CastingContractTest {
                 ReagentKind.UPKEEP, ReagentKind.INSTABILITY),
                 quote.contributions().stream().map(ReagentContribution::kind).toList());
         assertEquals(new CastCost(10, 0, 0, 0), quote.contributions().get(0).appliedDiscount());
-        assertEquals(new CastCost(0, 2, 0, 0), quote.contributions().get(1).discount());
+        assertEquals(new CastCost(0, 4, 0, 0), quote.contributions().get(1).discount());
         assertEquals(new CastCost(0, 0, 3, 0), quote.contributions().get(2).appliedDiscount());
-        assertEquals(new CastCost(0, 0, 0, .4), quote.contributions().get(3).appliedDiscount());
-        assertEquals(new CastCost(40, 28, 7, .6), quote.finalCost());
-        assertEquals(new CastCost(10, 2, 3, .4), quote.totalAppliedDiscount());
+        assertEquals(new CastCost(0, 0, 0, .6), quote.contributions().get(3).appliedDiscount());
+        assertEquals(new CastCost(40, 26, 7, .4), quote.finalCost());
+        assertEquals(new CastCost(10, 4, 3, .6), quote.totalAppliedDiscount());
         assertTrue(quote.hasDiscount());
         assertThrows(UnsupportedOperationException.class,
                 () -> quote.contributions().clear());
@@ -231,7 +231,7 @@ class CastingContractTest {
     @Test
     void spellbookSettlementConsumesReagentsButNeverAHandheldScroll() {
         CastQuote quote = POLICY.quote(CastingMethod.SPELLBOOK,
-                new CastCost(12, 4, 2, .4),
+                new CastCost(12, 5, 2, .4),
                 ReagentLoadout.of(ReagentKind.MANA, 1, POLICY));
         ResourceEscrow settled = ResourceEscrow.reserve(quote).settle(ResourceEscrow.Outcome.SUCCESS);
         assertTrue(settled.isConsumed());

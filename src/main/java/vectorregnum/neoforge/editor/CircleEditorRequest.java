@@ -11,7 +11,7 @@ public sealed interface CircleEditorRequest permits CircleEditorRequest.Select,
         CircleEditorRequest.Move, CircleEditorRequest.Remove,
         CircleEditorRequest.UpdateParameters, CircleEditorRequest.Undo,
         CircleEditorRequest.Compile, CircleEditorRequest.CaptureFaceAnchor,
-        CircleEditorRequest.ClearAnchor, CircleEditorRequest.Bind {
+        CircleEditorRequest.ClearAnchor, CircleEditorRequest.CopyHeld, CircleEditorRequest.Bind {
 
     record Select(CircleCoordinate coordinate) implements CircleEditorRequest {
         public Select { Objects.requireNonNull(coordinate, "coordinate"); }
@@ -53,6 +53,8 @@ public sealed interface CircleEditorRequest permits CircleEditorRequest.Select,
     /** Requests a fresh server raycast; it carries no client-authored coordinates. */
     record CaptureFaceAnchor() implements CircleEditorRequest { }
     record ClearAnchor() implements CircleEditorRequest { }
+    /** Copy only the medium the server currently sees in the main hand. */
+    record CopyHeld() implements CircleEditorRequest { }
 
     record Bind(SpellMedium medium) implements CircleEditorRequest {
         public Bind { Objects.requireNonNull(medium, "medium"); }

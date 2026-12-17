@@ -29,10 +29,16 @@ public final class VmPresentationBridge implements ExecutionEventSink {
     private final ServerPlayer player;
     private final PresentationProgram program;
     private final long instanceId;
+    private final boolean genericBroadcast;
     private final List<ExecutionEvent> events = new ArrayList<>();
 
     public VmPresentationBridge(ServerPlayer player, PresentationProgram program) {
+        this(player, program, true);
+    }
+
+    VmPresentationBridge(ServerPlayer player, PresentationProgram program, boolean genericBroadcast) {
         this.player = player;
+        this.genericBroadcast = genericBroadcast;
         this.program = program;
         this.instanceId = NEXT_INSTANCE.getAndIncrement() & Long.MAX_VALUE;
     }
@@ -43,6 +49,7 @@ public final class VmPresentationBridge implements ExecutionEventSink {
             return;
         }
         events.add(event);
+        if (!genericBroadcast) return;
         try {
             if (event instanceof ExecutionEvent.Started) {
                 broadcastStart();

@@ -1,6 +1,7 @@
 package vectorregnum.neoforge;
 
 import net.neoforged.api.distmarker.Dist;
+import vectorregnum.neoforge.master.MasterPage;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -34,14 +35,21 @@ public final class NeoForgeNetworking {
         CircleEditorNetworking.register(registrar);
         PonderTraceNetworking.register(registrar);
         ProgressionSync.register(registrar);
+        FieldSight.register(registrar);
+        ManaGogglesSight.register(registrar);
+        if (ReciprocalFineWakeTransport.registrationEnabled()) ReciprocalFineWakeTransport.register(registrar);
+        NaturalManaHearing.register(registrar);
 
         if (FMLEnvironment.dist == Dist.CLIENT) {
+            registrar.playToClient(MasterPage.TYPE, MasterPage.CODEC,
+                    (page, context) -> vectorregnum.neoforge.master.MasterScreen.open(page));
             // Keep these references behind the physical-side branch; they are
             // never initialized by a dedicated-server registration pass.
             CircleEditorClientNetworking.register(registrar);
             PonderTraceClientNetworking.register(registrar);
             ClientPresentationRuntime.register(registrar);
         } else {
+            registrar.playToClient(MasterPage.TYPE, MasterPage.CODEC, (page, context) -> {});
             PresentationNetworking.register(registrar);
         }
     }

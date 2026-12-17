@@ -27,6 +27,15 @@ public final class PresentationCompiler {
     private PresentationCompiler() { }
 
     public static PresentationProgram compile(String spellId, long seed, Program program) {
+        return compile(spellId, seed, program, false);
+    }
+
+    /** Current clients use compact invocation and actual later receipts for resolved impacts. */
+    public static PresentationProgram compileMeasured(String spellId, long seed, Program program) {
+        return compile(spellId, seed, program, true);
+    }
+
+    private static PresentationProgram compile(String spellId, long seed, Program program, boolean measured) {
         if (program == null) throw new NullPointerException("program");
         String id = normalizedId(spellId);
         List<SemanticInstruction> semantics = program.instructions().stream()
@@ -34,13 +43,14 @@ public final class PresentationCompiler {
                 .map(Instruction::semantic).toList();
         Style style = Style.from(semantics);
         List<PresentationInstruction> cues = new ArrayList<>();
-        addPrelude(cues, style);
+        if (measured) addMeasuredInvocation(cues, style);
+        else addPrelude(cues, style);
         if (semantics.isEmpty()) {
             addVmCues(cues, program, style);
         } else {
-            addSemanticCues(cues, semantics, style);
+            addSemanticCues(cues, semantics, style, measured);
         }
-        addEnding(cues, style);
+        addEnding(cues, style, measured);
         return new PresentationProgram("vector_regnum:" + id, seed, bounded(cues),
                 PresentationBudget.DEFAULT);
     }
@@ -87,9 +97,29 @@ public final class PresentationCompiler {
                 PresentationBinding.CAST_ORIGIN, 0, 1, .42, false, parameters, SOUND));
     }
 
+    private static void addMeasuredInvocation(List<PresentationInstruction> cues, Style style) {
+        // The VM begins after the paid wind-up. No world geometry has yet been
+        // released at this generic eye-origin event, so do not put a particle
+        // volume or planar overlay in front of whatever actually resolves.
+        cues.add(cue(PresentationTrigger.cast(), PresentationPhase.INVOCATION,
+                PresentationCueKind.SPATIAL_SOUND, "sound/invocation",
+                PresentationBinding.CAST_ORIGIN, 0, 1, .18, false, style.parameters(), SOUND));
+    }
+
     private static void addSemanticCues(List<PresentationInstruction> cues,
-            List<SemanticInstruction> semantics, Style style) {
+            List<SemanticInstruction> semantics, Style style, boolean measured) {
         for (SemanticInstruction step : semantics) {
+            // These semantic VM events still carry the caster's eye, not
+            // authorized targets, area or a committed hit. The old overlays
+            // asserted geometry there even when no effect could be observed.
+            // Real impact receipts, targeting and Minecraft status effects
+            // remain independently resolved; don't assume a receipt will exist.
+            if (measured && switch (step.opcode()) {
+                case RAYCAST_BLOCK, RAYCAST_ENTITY, SELECT_NEARBY_ENTITIES,
+                        FILTER_HOSTILE, FILTER_LIVING, FILTER_ORE, SHAPE_PROJECTILE, SHAPE_AURA,
+                        APPLY_DAMAGE, APPLY_EXPLOSION, APPLY_SLOW -> true;
+                default -> false;
+            }) continue;
             PresentationTrigger trigger = PresentationTrigger.semantic(step.opcode());
             Map<String, Double> parameters = style.parametersWith(step);
             switch (step.opcode()) {
@@ -255,14 +285,16 @@ public final class PresentationCompiler {
         }
     }
 
-    private static void addEnding(List<PresentationInstruction> cues, Style style) {
+    private static void addEnding(List<PresentationInstruction> cues, Style style, boolean measured) {
         Map<String, Double> parameters = style.parameters();
-        cues.add(cue(PresentationTrigger.halt(), PresentationPhase.DECAY,
-                PresentationCueKind.AFTERMATH, "aftermath/residue",
-                PresentationBinding.CAST_ORIGIN, 0, 36, .28, false, parameters, MICRO));
-        cues.add(cue(PresentationTrigger.halt(), PresentationPhase.DECAY,
-                PresentationCueKind.SPATIAL_SOUND, "sound/resonant_tail",
-                PresentationBinding.CAST_ORIGIN, 0, 1, .34, false, parameters, SOUND));
+        if (!measured) {
+            cues.add(cue(PresentationTrigger.halt(), PresentationPhase.DECAY,
+                    PresentationCueKind.AFTERMATH, "aftermath/residue",
+                    PresentationBinding.CAST_ORIGIN, 0, 36, .28, false, parameters, MICRO));
+            cues.add(cue(PresentationTrigger.halt(), PresentationPhase.DECAY,
+                    PresentationCueKind.SPATIAL_SOUND, "sound/resonant_tail",
+                    PresentationBinding.CAST_ORIGIN, 0, 1, .34, false, parameters, SOUND));
+        }
         cues.add(cue(PresentationTrigger.fault(), PresentationPhase.IMPACT,
                 PresentationCueKind.RUNES, "truth/fractured_program",
                 PresentationBinding.CAST_ORIGIN, 0, 24, .78, true, parameters, GESTURE));

@@ -56,6 +56,19 @@ public final class ClientPresentationRuntime {
 
     private ClientPresentationRuntime() { }
 
+    static ParticleOptions truthParticle(ParticleOptions particle,
+            PresentationAccessibility settings) {
+        // Keep the same truth geometry and timing without large animated sprites
+        // in accessible mode, including when Veil is absent or has failed.
+        if (settings.quality() == PresentationQuality.MINIMAL
+                || settings.reducedMotion() || settings.photosensitive()
+                || (OptionalPresentationBackend.veilActive()
+                    && !VanillaParticleAllowlist.mayEmit(particle))) {
+            return ParticleTypes.ENCHANT;
+        }
+        return particle;
+    }
+
     /** Registers every client-bound presentation payload. */
     public static void register(PayloadRegistrar registrar) {
         registrar.playToClient(PresentationStartPayload.TYPE, PresentationStartPayload.CODEC,
@@ -66,6 +79,9 @@ public final class ClientPresentationRuntime {
                         ClientPresentationRuntime::handleTracePayload)
                 .playToClient(CirclePreviewPayload.TYPE, CirclePreviewPayload.CODEC,
                         ClientPresentationRuntime::handleCirclePreviewPayload);
+        registrar.optional().versioned(SettledImpactPayload.VERSION)
+                .playToClient(SettledImpactPayload.TYPE, SettledImpactPayload.CODEC,
+                        (payload, context) -> context.enqueueWork(() -> ClientSettledImpact.start(payload)));
     }
 
     public static void initialize() {
@@ -74,6 +90,9 @@ public final class ClientPresentationRuntime {
         loadAccessibility();
         OptionalPresentationBackend.initialize();
         NeoForge.EVENT_BUS.addListener(ClientPresentationRuntime::onClientTick);
+        NeoForge.EVENT_BUS.addListener(ClientHeatFlows::render);
+        NeoForge.EVENT_BUS.addListener(ClientMotionTrails::render);
+        NeoForge.EVENT_BUS.addListener(ClientOpticalBeams::render);
         NeoForge.EVENT_BUS.addListener(ClientPresentationRuntime::onRenderGui);
         NeoForge.EVENT_BUS.addListener(ClientPresentationRuntime::onClientLoggingOut);
     }
@@ -89,6 +108,22 @@ public final class ClientPresentationRuntime {
     private static void handleTracePayload(PresentationTracePayload payload,
             IPayloadContext ignored) {
         try {
+            if (payload.kind() == vectorregnum.core.presentation.PresentationTraceKind.OPTICAL) {
+                ClientOpticalBeams.start(payload);
+                return;
+            }
+            if (payload.kind() == vectorregnum.core.presentation.PresentationTraceKind.MOTION) {
+                ClientMotionTrails.start(payload);
+                return;
+            }
+            if (payload.kind() == vectorregnum.core.presentation.PresentationTraceKind.THERMAL_DIAL) {
+                ClientHeatFlows.startDial(payload);
+                return;
+            }
+            if (payload.kind() == vectorregnum.core.presentation.PresentationTraceKind.HEAT_FLOW) {
+                ClientHeatFlows.start(payload);
+                return;
+            }
             for (TraceCueFactory.SynthesizedCue cue : TraceCueFactory.synthesize(payload)) {
                 spawnSynthesizedCue(cue);
             }
@@ -231,6 +266,9 @@ public final class ClientPresentationRuntime {
         ACTIVE_CUES.forEach(ActiveCue::endBackend);
         ACTIVE_CUES.clear();
         ClientCirclePreviews.clear();
+        ClientHeatFlows.clear();
+        ClientMotionTrails.clear();
+        ClientOpticalBeams.clear();
         OptionalPresentationBackend.clear();
     }
 
@@ -388,12 +426,7 @@ public final class ClientPresentationRuntime {
             PresentationElement element = PresentationElement.fromParameter(parameter("element", 0));
             PresentationParticleStyle style = style();
             ParticleOptions primary = particle(style, element);
-            if (instruction.truthLayer() && OptionalPresentationBackend.veilActive()
-                    && !VanillaParticleAllowlist.mayEmit(primary)) {
-                // Active Veil owns expressive particles, but truth must remain visible at
-                // minimal LOD and in photosensitive/reduced-motion modes.
-                primary = ParticleTypes.ENCHANT;
-            }
+            if (instruction.truthLayer()) primary = truthParticle(primary, accessibility);
             if (accessibility.reducedMotion() && !instruction.truthLayer()) return;
             double radius = Math.clamp(parameter("radius", 2), .5, 32);
             double progress = (localAge + 1.0) / duration;
@@ -413,9 +446,12 @@ public final class ClientPresentationRuntime {
                 line(client, instance.origin, instance.origin.add(instance.direction.scale(length)),
                         primary, Math.max(4, count * 3));
             } else if (renderer.contains("fractured")) {
+                ParticleOptions debris = instruction.truthLayer()
+                        ? truthParticle(ParticleTypes.LARGE_SMOKE, accessibility)
+                        : ParticleTypes.LARGE_SMOKE;
                 for (int index = 0; index < count * 2; index++) {
                     Vec3 offset = randomOffset(.7 + progress);
-                    add(client, ParticleTypes.LARGE_SMOKE, point.add(offset), 0, .01, 0);
+                    add(client, debris, point.add(offset), 0, .01, 0);
                 }
             } else if (renderer.contains("trace/burst")) {
                 int burstCount = Math.clamp((int) parameter("count", count), 1, 24);
@@ -430,6 +466,7 @@ public final class ClientPresentationRuntime {
                     Vec3 offset = randomOffset(Math.min(radius, .4 + radius * progress));
                     ParticleOptions effect = renderer.contains("dust")
                             || renderer.contains("material") ? ParticleTypes.CLOUD : primary;
+                    if (instruction.truthLayer()) effect = truthParticle(effect, accessibility);
                     add(client, effect, point.add(offset), -offset.x * .015,
                             .005 + random.nextDouble() * .015, -offset.z * .015);
                 }

@@ -14,7 +14,12 @@ public enum PresentationTraceKind {
     /** Horizontal ring that grows into its radius. */
     RING,
     /** Straight segment from the primary point to the optional target point. */
-    BEAM;
+    BEAM,
+    /** Directed heat transfer with one control point. */
+    HEAT_FLOW,
+    THERMAL_DIAL,
+    MOTION,
+    OPTICAL;
 
     private static final PresentationTraceKind[] VALUES = values();
 

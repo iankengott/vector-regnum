@@ -27,6 +27,8 @@ public final class PresentationNetworking {
                         PresentationNetworking::ignoreTrace)
                 .playToClient(CirclePreviewPayload.TYPE, CirclePreviewPayload.CODEC,
                         PresentationNetworking::ignoreCirclePreview);
+        registrar.optional().versioned(SettledImpactPayload.VERSION).playToClient(
+                SettledImpactPayload.TYPE, SettledImpactPayload.CODEC, (payload, context) -> {});
     }
 
     /** Retained for callers from the pre-port lifecycle bootstrap. */

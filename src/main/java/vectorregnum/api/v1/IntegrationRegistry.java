@@ -91,9 +91,10 @@ public final class IntegrationRegistry {
                 ApiValidation.clampFactor(instability));
     }
 
-    /** Delivers an immutable event to sorted listeners, isolating each callback failure. */
+    /** Delivers an immutable event to sorted listeners, except the retired research kind. */
     public void publishStoryEvent(StoryEvent event) {
         Objects.requireNonNull(event, "event");
+        if (event.kind().equals("vector_regnum:progression")) return;
         List<StoryEventListener> listeners = snapshot(storyListeners);
         for (StoryEventListener listener : listeners) {
             try {

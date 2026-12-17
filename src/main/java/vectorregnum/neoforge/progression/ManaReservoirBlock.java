@@ -3,6 +3,7 @@ package vectorregnum.neoforge.progression;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -87,12 +88,20 @@ public final class ManaReservoirBlock extends BaseEntityBlock {
         if (level.isClientSide()) {
             return ItemInteractionResult.SUCCESS;
         }
-        BlockEntity entity = level.getBlockEntity(pos);
-        if (!(entity instanceof ManaReservoirBlockEntity reservoir) || !reservoir.canRetune()) {
+        var reservoir = loadedReservoir(level, pos);
+        if (!(player instanceof ServerPlayer serverPlayer)
+                || !ManaDeviceAccess.direct(serverPlayer, level, pos, state, reservoir)) {
+            return ItemInteractionResult.FAIL;
+        }
+        if (!reservoir.canRetune()) {
             player.displayClientMessage(Component.translatable("message.vector_regnum.cell_tune_requires_empty"), true);
             return ItemInteractionResult.FAIL;
         }
-        level.setBlock(pos, state.setValue(AFFINITY, affinity), Block.UPDATE_ALL);
+        var tuned = state.setValue(AFFINITY, affinity);
+        if (tuned != state && (!level.setBlock(pos, tuned, Block.UPDATE_ALL)
+                || !ManaDeviceAccess.direct(serverPlayer, level, pos, tuned, reservoir))) {
+            return ItemInteractionResult.FAIL;
+        }
         reservoir.setAffinity(affinity);
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
@@ -108,15 +117,19 @@ public final class ManaReservoirBlock extends BaseEntityBlock {
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        if (!(player instanceof ServerPlayer serverPlayer)
-                || !(level.getBlockEntity(pos) instanceof ManaReservoirBlockEntity reservoir)) {
-            return InteractionResult.FAIL;
-        }
-        if (!serverPlayer.isShiftKeyDown()) {
-            reservoir.reportStatus(serverPlayer);
-            return InteractionResult.SUCCESS;
-        }
-        return reservoir.drawTo(serverPlayer) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.FAIL;
+        var reservoir = loadedReservoir(level, pos);
+        if (reservoir == null || reservoir.getBlockState() != state) return InteractionResult.FAIL;
+        boolean handled = serverPlayer.isShiftKeyDown()
+                ? reservoir.drawTo(serverPlayer) : reservoir.sendAuthorizedStatus(serverPlayer);
+        return handled ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+    }
+
+    private static ManaReservoirBlockEntity loadedReservoir(Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel server) || !server.getServer().isSameThread()) return null;
+        var chunk = server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        return chunk != null && chunk.getBlockEntity(pos) instanceof ManaReservoirBlockEntity reservoir
+                ? reservoir : null;
     }
 
     @Override

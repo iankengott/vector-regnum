@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import vectorregnum.core.automation.AutomationDataFrame;
 import vectorregnum.neoforge.VectorRegnumMod;
+import vectorregnum.neoforge.ThermalStorage;
 
 /** Bounded extension bridge; registrations may be concurrent, snapshots are server-tick-owned. */
 public final class AutomationDataBridges {
@@ -31,6 +32,12 @@ public final class AutomationDataBridges {
     static AutomationDataFrame snapshot(ServerLevel world, BlockPos position, int redstonePower) {
         LinkedHashMap<String, Long> channels = new LinkedHashMap<>();
         channels.put("redstone.power", (long) redstonePower);
+        var support = position.below();
+        if (world.hasChunkAt(support)) {
+            var cell = ThermalStorage.get(world)
+                    .read(support, world.getBlockState(support), world.getGameTime());
+            channels.put("thermal.heat", (long) cell.heat());
+        }
         outer:
         for (NamedBridge named : BRIDGES) {
             try {

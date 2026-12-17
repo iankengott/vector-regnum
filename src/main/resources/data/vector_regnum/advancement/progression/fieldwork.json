@@ -1,0 +1,46 @@
+{
+  "parent": "vector_regnum:progression/mana_draw",
+  "display": {
+    "icon": {
+      "id": "vector_regnum:mana_meter"
+    },
+    "title": {
+      "translate": "advancements.vector_regnum.progression.fieldwork.title"
+    },
+    "description": {
+      "translate": "advancements.vector_regnum.progression.fieldwork.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "heat": {
+      "trigger": "minecraft:impossible"
+    },
+    "flow": {
+      "trigger": "minecraft:impossible"
+    },
+    "light": {
+      "trigger": "minecraft:impossible"
+    },
+    "motion": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "heat"
+    ],
+    [
+      "flow"
+    ],
+    [
+      "light"
+    ],
+    [
+      "motion"
+    ]
+  ]
+}

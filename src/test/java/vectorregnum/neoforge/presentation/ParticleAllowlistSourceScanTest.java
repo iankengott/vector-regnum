@@ -33,7 +33,7 @@ class ParticleAllowlistSourceScanTest {
     @Test
     void everyEmissionFlowsThroughTheGuardedChokePoint() throws IOException {
         Pattern emission = Pattern.compile(
-                "\\bsendParticles\\s*\\(|\\baddParticle\\s*\\(|ClientboundLevelParticlesPacket");
+                "\\bsendParticles\\s*\\(|\\baddParticle\\s*\\(|\\bcreateParticle\\s*\\(|ClientboundLevelParticlesPacket");
         List<String> violations = new ArrayList<>();
         forEachMainSource(path -> {
             String relative = relativePath(path);

@@ -51,5 +51,6 @@ public enum SemanticOpcode {
     TELEPORT_CASTER,
     // Priority 26 recovered mechanics. Appended to preserve persisted ordinals.
     RENDER,
-    FORCE_ATTENTION
+    FORCE_ATTENTION,
+    ENERGY
 }

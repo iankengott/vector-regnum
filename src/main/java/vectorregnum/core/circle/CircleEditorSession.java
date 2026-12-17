@@ -112,6 +112,16 @@ public final class CircleEditorSession {
         }
     }
 
+    /** Replaces the complete draft as one edit; Undo restores the prior layout and identity. */
+    public EditResult replaceDraft(MagicCircle replacement) {
+        Objects.requireNonNull(replacement, "replacement");
+        if (current.equals(replacement)) {
+            return new EditResult(false, current, lastDiagnostics);
+        }
+        apply(replacement);
+        return success();
+    }
+
     public EditResult undo() {
         if (undo.isEmpty()) {
             return new EditResult(false, current, List.of(new CircleDiagnostic(
@@ -128,12 +138,16 @@ public final class CircleEditorSession {
     }
 
     private void apply(List<PlacedSigil> changed) {
+        apply(new MagicCircle(current.schemaVersion(), current.id(), current.name(),
+                current.ringCount(), current.slotsPerRing(), changed));
+    }
+
+    private void apply(MagicCircle replacement) {
         if (undo.size() == MAX_UNDO) {
             undo.removeFirst();
         }
         undo.addLast(current);
-        current = new MagicCircle(current.schemaVersion(), current.id(), current.name(),
-                current.ringCount(), current.slotsPerRing(), changed);
+        current = replacement;
     }
 
     private PlacedSigil find(CircleCoordinate coordinate) {

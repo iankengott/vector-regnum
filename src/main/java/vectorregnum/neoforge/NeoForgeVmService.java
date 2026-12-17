@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import vectorregnum.core.circle.GeometryControlFlow;
 import vectorregnum.core.vm2.Instruction;
 import vectorregnum.core.Element;
 import vectorregnum.core.EffectCommand;
@@ -53,10 +54,12 @@ import vectorregnum.neoforge.ponder.PonderTimelineBuilder;
 import vectorregnum.neoforge.ponder.PonderTraceNetworking;
 import vectorregnum.neoforge.multiplayer.CastAbuseGuard;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
+import vectorregnum.neoforge.presentation.SettledImpactPayload;
 import vectorregnum.neoforge.multiplayer.SpellLeasePolicy;
 import vectorregnum.neoforge.api.v1.VectorRegnumApi;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -67,6 +70,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
+import vectorregnum.neoforge.automation.AutomationRelayBlockEntity;
 
 /** Executes vm2 once per server tick and is the only adapter allowed to mutate entities. */
 public final class NeoForgeVmService {
@@ -80,8 +85,14 @@ public final class NeoForgeVmService {
     private static final List<ActiveVm> PENDING_VMS = new ArrayList<>();
     private static final CastAbuseGuard ABUSE_GUARD = new CastAbuseGuard();
     private static final Set<UUID> CANCELLED_OWNERS = new HashSet<>();
+    private static final Set<ActiveVm> CANCELLED_CASTS = new HashSet<>();
     private static final java.util.Map<UUID, ResourceEscrow.Outcome> CANCELLATION_OUTCOMES = new HashMap<>();
     private static final java.util.Map<UUID, String> CANCELLATION_REASONS = new HashMap<>();
+    /** Hard cap for one world entity-query candidate snapshot. */
+    static final int MAX_ENTITY_QUERY_CANDIDATES = 256;
+    /** SpellVm's compiled selection ceiling; an overfull adapter result faults closed. */
+    private static final int MAX_VM_SELECTION_RESULTS = 128;
+    private static long nextCastOrder;
     private static boolean tickingVms;
     private static boolean initialized;
 
@@ -94,19 +105,23 @@ public final class NeoForgeVmService {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        MotionCast.tick();
         tick(event.getServer());
     }
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
+        MotionCast.clear();
         settleAll(ResourceEscrow.Outcome.SHUTDOWN);
         CastingResourceService.refundAll(event.getServer(), ResourceEscrow.Outcome.SHUTDOWN);
         ACTIVE_VMS.clear();
         PENDING_VMS.clear();
         ABUSE_GUARD.clear();
         CANCELLED_OWNERS.clear();
+        CANCELLED_CASTS.clear();
         CANCELLATION_OUTCOMES.clear();
         CANCELLATION_REASONS.clear();
+        nextCastOrder = 0L;
         tickingVms = false;
         initialized = false;
     }
@@ -163,12 +178,35 @@ public final class NeoForgeVmService {
             Vm2CircleCompilation compilation, boolean chargeMana, String label,
             CastingMethod method, boolean useStaged, ItemStack mediumStack,
             Consumer<ResourceEscrow.Outcome> terminal) {
-        if (compilation.hasErrors() || compilation.compiledProgram().isEmpty()) {
+        return startAuthored(player, compilation, chargeMana, label, method, useStaged, mediumStack, terminal, null);
+    }
+
+    static boolean startAuthored(ServerPlayer player,
+            Vm2CircleCompilation compilation, boolean chargeMana, String label,
+            CastingMethod method, boolean useStaged, ItemStack mediumStack,
+            Consumer<ResourceEscrow.Outcome> terminal, BlockPos anchor) {
+        if (compilation.hasErrors() || compilation.compiledProgram().isEmpty()) return false;
+        Predicate<ServerPlayer> installedAuthority = null;
+        if (anchor != null) {
+            var chunk = player.serverLevel().getChunkSource().getChunkNow(anchor.getX() >> 4, anchor.getZ() >> 4);
+            if (chunk == null) return false;
+            var source = chunk.getBlockEntity(anchor);
+            if (source instanceof SpellTabletBlockEntity) {
+                var installation = SpellTabletBlockEntity.captureInstalled(player, anchor);
+                if (installation == null) return false;
+                installedAuthority = owner -> installation.mayContinue(owner)
+                        && owner.canInteractWithBlock(anchor, 0);
+            } else if (source instanceof AutomationRelayBlockEntity && method == CastingMethod.INSTALLED_CIRCLE) {
+                var relay = AutomationRelayBlockEntity.captureInstalled(player, anchor);
+                if (relay == null) return false;
+                installedAuthority = relay::mayContinue;
+            } else return false;
+        } else if (method == CastingMethod.ENGRAVING || method == CastingMethod.INSTALLED_CIRCLE) {
             return false;
         }
         return start(player, compilation, chargeMana, label,
-                (owner, steps, effects) -> SemanticSpellExecutor.execute(owner, steps, false, effects),
-                method, useStaged, mediumStack, terminal);
+                (owner, steps, effects) -> SemanticSpellExecutor.execute(owner, steps, false, effects, anchor),
+                method, useStaged, mediumStack, terminal, null, null, null, installedAuthority);
     }
 
     /** Starts one VM copy against its exact slice of the centrally funded ritual quote. */
@@ -312,7 +350,90 @@ public final class NeoForgeVmService {
             CastingResourceService.Reservation prepaidReservation,
             Consumer<CooperativeCopyResult> cooperativeTerminal,
             UUID cooperativeEffectId) {
+        return start(player, compilation, chargeMana, label, semanticExecutor, method, useStaged, mediumStack,
+                terminal, prepaidReservation, cooperativeTerminal, cooperativeEffectId, null);
+    }
+
+    private static boolean start(ServerPlayer player, Vm2CircleCompilation compilation,
+            boolean chargeMana, String label,
+            SemanticExecution semanticExecutor,
+            CastingMethod method, boolean useStaged, ItemStack mediumStack,
+            Consumer<ResourceEscrow.Outcome> terminal,
+            CastingResourceService.Reservation prepaidReservation,
+            Consumer<CooperativeCopyResult> cooperativeTerminal,
+            UUID cooperativeEffectId, Predicate<ServerPlayer> installedAuthority) {
         Program program = compilation.compiledProgram().orElseThrow();
+        // Committed programs and old media can predate the authoring guard. Keep their
+        // data readable, but refuse permanent matter before admission or any debit.
+        if (program.instructions().stream().anyMatch(i -> i.semantic() != null
+                && SemanticCreationExecutor.permanentForm(i.semantic()))) {
+            player.displayClientMessage(Component.literal("A mana-only form must be temporary.")
+                    .withStyle(ChatFormatting.YELLOW), true);
+            return false;
+        }
+        // A pooled cancellation can undo tracked effects but cannot recover heat spent by a later cast.
+        boolean thermal = program.instructions().stream().anyMatch(i -> i.semantic() != null
+                && i.semantic().opcode() == vectorregnum.core.semantic.SemanticOpcode.ENERGY);
+        boolean manaCoupled = thermal
+                && vectorregnum.core.circle.Vm2CircleCompiler.manaCouplingIndex(program.instructions()) >= 0;
+        if (thermal) {
+            if (!chargeMana) return false;
+            if (manaCoupled && (method != CastingMethod.BARE || installedAuthority != null
+                    || prepaidReservation != null || semanticExecutor == null
+                    || !vectorregnum.core.circle.Vm2CircleCompiler.validManaCouplingProgram(program.instructions()))) {
+                player.displayClientMessage(Component.literal(
+                        "Mana Coupling needs one newly paid bare Heat, Link and Conduct route.")
+                        .withStyle(ChatFormatting.YELLOW), true);
+                return false;
+            }
+            if (vectorregnum.core.circle.Vm2CircleCompiler.pulseIndex(program.instructions()) >= 0
+                    && (method.installationRequired() || installedAuthority != null || prepaidReservation != null
+                            || !vectorregnum.core.circle.Vm2CircleCompiler.validPulseProgram(program.instructions()))) {
+                player.displayClientMessage(Component.literal(
+                        "Pulse needs one newly paid personal cast with straight-line thermal preparation.")
+                        .withStyle(ChatFormatting.YELLOW), true);
+                return false;
+            }
+            if (vectorregnum.core.circle.Vm2CircleCompiler.counterfieldIndex(program.instructions()) >= 0
+                    && (method.installationRequired() || installedAuthority != null || prepaidReservation != null
+                            || !vectorregnum.core.circle.Vm2CircleCompiler.validCounterfieldProgram(program.instructions()))) {
+                player.displayClientMessage(Component.literal(
+                        "Counterfield needs one newly paid personal cast without an installation.")
+                        .withStyle(ChatFormatting.YELLOW), true);
+                return false;
+            }
+            if (vectorregnum.core.circle.Vm2CircleCompiler.exposedLinkIndex(program.instructions()) >= 0
+                    && !vectorregnum.core.circle.Vm2CircleCompiler.validExposedLinkProgram(program.instructions())) {
+                player.displayClientMessage(Component.literal(
+                        "Exposed Link needs one straight, paid, purely thermal transfer.")
+                        .withStyle(ChatFormatting.YELLOW), true);
+                return false;
+            }
+            // Native physics publishes during VM ticks, before the energy route can
+            // validate. Never let an unfunded, invalid or refunded route leave a push.
+            boolean eager = program.instructions().stream().anyMatch(i -> switch (i.opcode()) {
+                case IMPULSE, ACCELERATION, DAMPING, FOLLOW_PATH, MOVE_TOWARD, KEEP_DISTANCE -> true;
+                default -> false;
+            });
+            if (GeometryControlFlow.firstUnsafeEdge(program.instructions()) >= 0) {
+                player.displayClientMessage(Component.literal(
+                        "A branch cannot skip or repeat the circle's geometry.")
+                        .withStyle(ChatFormatting.YELLOW), true);
+                return false;
+            }
+            if (eager || !SemanticSpellExecutor.isolatedEnergyPlan(program.instructions().stream()
+                    .map(i -> i.semantic()).filter(java.util.Objects::nonNull).toList())) {
+                player.displayClientMessage(Component.literal(
+                        "Use energy Force or Drive inside a circuit, not a separate world mutation.")
+                        .withStyle(ChatFormatting.YELLOW), true);
+                return false;
+            }
+        }
+        long jumps = vectorregnum.core.casting.SpatialCost.jumps(program);
+        // There is no pooled spatial quote yet. Never run a jump on a free or prepaid path.
+        if (jumps > 1 || (jumps == 1 && (!chargeMana || prepaidReservation != null))) return false;
+        double spatial = jumps == 0 ? 0 : SemanticSpellExecutor.teleportSurcharge(player);
+        if (!Double.isFinite(spatial)) return false;
         CastAbuseGuard.Admission admission = ABUSE_GUARD.acquire(
                 player.getUUID(), player.serverLevel().getGameTime());
         if (!admission.accepted()) {
@@ -327,7 +448,7 @@ public final class NeoForgeVmService {
             return false;
         }
         Optional<CastingResourceService.Reservation> reserved;
-        Element spellElement = spellElement(compilation);
+        Element spellElement = CircleAuthoringService.spellElement(compilation.executionOrder());
         if (prepaidReservation != null) {
             reserved = Optional.of(prepaidReservation);
         } else {
@@ -339,7 +460,7 @@ public final class NeoForgeVmService {
                     program.instructions().size(), adjustedUpkeep,
                     ManaData.instability(player, spellElement));
             reserved = CastingResourceService.begin(
-                    player, method, baseline, chargeMana, useStaged, mediumStack);
+                    player, method, baseline, chargeMana, useStaged, mediumStack, spatial, thermal);
         }
         if (reserved.isEmpty()) {
             ABUSE_GUARD.release(player.getUUID());
@@ -349,27 +470,35 @@ public final class NeoForgeVmService {
         long presentationSeed = player.getUUID().getMostSignificantBits()
                 ^ player.serverLevel().getGameTime() ^ program.instructions().hashCode();
         UUID storyEventId = CastingResourceService.storyEventId(reservation);
-        VmPresentationBridge presentation = new VmPresentationBridge(player,
-                PresentationCompiler.compile(label, presentationSeed, program));
+        boolean measuredPresentation = chargeMana && reservation.funded() && semanticExecutor != null
+                && player.connection != null && player.connection.hasChannel(SettledImpactPayload.TYPE);
+        VmPresentationBridge presentation = new VmPresentationBridge(player, measuredPresentation
+                ? PresentationCompiler.compileMeasured(label, presentationSeed, program)
+                : PresentationCompiler.compile(label, presentationSeed, program));
         PersistentEffectService.Batch persistentEffects = cooperativeEffectId == null
                 ? PersistentEffectService.begin(player, program, reservation, presentationSeed)
                 : PersistentEffectService.beginCooperative(
                         player, program, reservation, presentationSeed, cooperativeEffectId);
+        if (measuredPresentation) persistentEffects.enableSettledPresentation();
+        if (manaCoupled && reservation.funded()) persistentEffects.enablePaidManaCoupling();
         ActiveVm active = new ActiveVm(player.getUUID(), player.serverLevel(),
                 new SpellVm(program, new MinecraftWorldAccess(player), presentation), label,
                 chargeMana,
-                presentation, compilation, new ArrayList<>(), semanticExecutor,
-                new ArrayList<>(), persistentEffects, storyEventId, spellElement);
+                presentation, compilation, new ArrayList<>(),
+                semanticExecutor == null ? null : (owner, steps, effects) -> {
+                    SemanticSpellExecutor.verifySpatialBudget(owner, steps, spatial);
+                    semanticExecutor.accept(owner, steps, effects);
+                },
+                new ArrayList<>(), persistentEffects, storyEventId, spellElement,
+                nextCastOrder++);
         active.reservation = reservation;
+        active.installedAuthority = installedAuthority;
         active.remainingCastTicks = reservation.castingTicks();
         active.terminal = terminal;
         active.cooperativeTerminal = cooperativeTerminal;
         (tickingVms ? PENDING_VMS : ACTIVE_VMS).add(active);
         VectorRegnumApi.publishSpellStartEvent(player, storyEventId, label, spellElement);
         publishLiveTrace(player, active);
-        player.displayClientMessage(Component.literal(String.format(
-                        "%s queued in vm2 • %.2f μ • tick-resumable",
-                        label, reservation.quote().finalCost().mana())).withStyle(ChatFormatting.AQUA), true);
         return true;
     }
 
@@ -381,11 +510,20 @@ public final class NeoForgeVmService {
             while (vmIterator.hasNext()) {
                 ActiveVm active = vmIterator.next();
                 ServerPlayer currentOwner = server.getPlayerList().getPlayer(active.owner);
-                if (CANCELLED_OWNERS.contains(active.owner) || !validLifecycle(currentOwner, active)) {
-                    ResourceEscrow.Outcome cancellation = CANCELLATION_OUTCOMES.getOrDefault(
-                            active.owner, ResourceEscrow.Outcome.OWNER_LIFECYCLE);
-                    String reason = CANCELLATION_REASONS.getOrDefault(active.owner,
-                            "owner lifecycle ended");
+                if (CANCELLED_OWNERS.contains(active.owner)
+                        || CANCELLED_CASTS.contains(active) || !validLifecycle(currentOwner, active)) {
+                    boolean ownerCancelled = CANCELLED_OWNERS.contains(active.owner);
+                    ResourceEscrow.Outcome cancellation = ownerCancelled
+                            ? CANCELLATION_OUTCOMES.getOrDefault(active.owner,
+                                    ResourceEscrow.Outcome.OWNER_LIFECYCLE)
+                            : CANCELLED_CASTS.contains(active)
+                                    ? ResourceEscrow.Outcome.GENUINE_SPELL_FAULT
+                                    : ResourceEscrow.Outcome.OWNER_LIFECYCLE;
+                    String reason = ownerCancelled
+                            ? CANCELLATION_REASONS.getOrDefault(active.owner,
+                                    "owner lifecycle ended")
+                            : CANCELLED_CASTS.contains(active)
+                                    ? active.cancellationReason : "owner lifecycle ended";
                     active.persistentEffects.rollback();
                     if (cancellation == ResourceEscrow.Outcome.GENUINE_SPELL_FAULT
                             && currentOwner != null) {
@@ -402,6 +540,16 @@ public final class NeoForgeVmService {
                                 .withStyle(ChatFormatting.LIGHT_PURPLE));
                     }
                     settle(active, cancellation);
+                    ABUSE_GUARD.release(active.owner);
+                    CANCELLED_CASTS.remove(active);
+                    vmIterator.remove();
+                    continue;
+                }
+                // Revalidate the exact controller and, for a relay, its original
+                // programmed generation before pending effects or any VM step.
+                if (active.installedAuthority != null && !active.installedAuthority.test(currentOwner)) {
+                    active.persistentEffects.rollback();
+                    settle(active, ResourceEscrow.Outcome.POLICY_REJECTED);
                     ABUSE_GUARD.release(active.owner);
                     vmIterator.remove();
                     continue;
@@ -514,7 +662,8 @@ public final class NeoForgeVmService {
                         } catch (SemanticSpellExecutor.ExecutionRejection rejection) {
                             outcome = rejection.outcome();
                             active.persistentEffects.rollback();
-                            owner.sendSystemMessage(Component.literal("Semantic execution stopped safely: "
+                            if (!active.reservation.thermal() || active.reservation.quote().method() != CastingMethod.INSTALLED_CIRCLE)
+                                owner.sendSystemMessage(Component.literal("Semantic execution stopped safely: "
                                             + outcome.name().toLowerCase(java.util.Locale.ROOT))
                                     .withStyle(ChatFormatting.YELLOW));
                         } catch (RuntimeException exception) {
@@ -570,6 +719,7 @@ public final class NeoForgeVmService {
     }
 
     public static void cancelOwner(UUID owner, String reason) {
+        MotionCast.cancel(owner);
         long pending = java.util.stream.Stream.concat(ACTIVE_VMS.stream(), PENDING_VMS.stream())
                 .filter(active -> active.owner.equals(owner)).count();
         CANCELLED_OWNERS.add(owner);
@@ -590,12 +740,19 @@ public final class NeoForgeVmService {
 
     /** Requests one bounded reverse-unwriting cancellation on the authoritative tick. */
     public static boolean disruptOwner(UUID owner, String reason) {
-        if (owner == null || !hasActiveSpell(owner) || CANCELLED_OWNERS.contains(owner)) return false;
-        CANCELLED_OWNERS.add(owner);
-        CANCELLATION_OUTCOMES.put(owner, ResourceEscrow.Outcome.GENUINE_SPELL_FAULT);
-        CANCELLATION_REASONS.put(owner, reason == null || reason.isBlank()
-                ? "spell disrupted" : reason);
+        if (owner == null || CANCELLED_OWNERS.contains(owner)) return false;
+        ActiveVm oldest = oldestUncancelledCast(owner);
+        if (oldest == null) return false;
+        oldest.cancellationReason = reason == null || reason.isBlank()
+                ? "spell disrupted" : reason;
+        CANCELLED_CASTS.add(oldest);
         return true;
+    }
+
+    private static ActiveVm oldestUncancelledCast(UUID owner) {
+        return java.util.stream.Stream.concat(ACTIVE_VMS.stream(), PENDING_VMS.stream())
+                .filter(active -> active.owner.equals(owner) && !CANCELLED_CASTS.contains(active))
+                .min(Comparator.comparingLong(active -> active.castOrder)).orElse(null);
     }
 
     /** Cancels only VMs carrying one exact cooperative ritual label. */
@@ -617,6 +774,7 @@ public final class NeoForgeVmService {
             active.persistentEffects.rollback();
             settle(active, ResourceEscrow.Outcome.ENGINE_FAILURE);
             ABUSE_GUARD.release(active.owner);
+            CANCELLED_CASTS.remove(active);
             iterator.remove();
             cancelled++;
         }
@@ -624,11 +782,18 @@ public final class NeoForgeVmService {
     }
 
     private static void settle(ActiveVm active, ResourceEscrow.Outcome outcome) {
-        CastingResourceService.settle(active.reservation, outcome);
+        var settlement = CastingResourceService.settleVm(active.reservation, outcome,
+                active.semanticExecutor == null ? List.of() : active.semanticSteps,
+                active.persistentEffects.lessonEvidence());
         if (active.terminalNotified) return;
         active.terminalNotified = true;
         ServerPlayer actor = active.world.getServer().getPlayerList().getPlayer(active.owner);
+        var realizedCues = active.persistentEffects.takeSettledPresentation();
         if (actor != null) {
+            if (outcome == ResourceEscrow.Outcome.SUCCESS && settlement.changed()
+                    && settlement.state() == ResourceEscrow.State.CONSUMED) {
+                for (var cue : realizedCues) SettledCastPresentation.publish(actor, cue);
+            }
             VectorRegnumApi.publishSpellTerminalEvent(actor, active.storyEventId,
                     active.label, active.storyElement,
                     outcome.name().toLowerCase(java.util.Locale.ROOT));
@@ -657,6 +822,7 @@ public final class NeoForgeVmService {
             active.persistentEffects.rollback();
             settle(active, outcome);
             ABUSE_GUARD.release(active.owner);
+            CANCELLED_CASTS.remove(active);
         }
     }
 
@@ -759,16 +925,7 @@ public final class NeoForgeVmService {
         Entity entity = find(world, effect.entityId());
         if (entity == null || !SpellSecurityPolicy.canAffectEntity(owner, entity)) return;
         switch (effect) {
-            case WorldEffect.Impulse impulse -> {
-                Vec3 change = clamped(toMinecraft(impulse.impulse()), 4.0);
-                entity.setDeltaMovement(entity.getDeltaMovement().add(change));
-                entity.hasImpulse = true;
-                ServerTraces.burst(world,
-                        new Vec3(entity.getX(), entity.getY() + entity.getBbHeight() * 0.5,
-                                entity.getZ()),
-                        PresentationParticleStyle.SPARK, PresentationElement.ARCANE,
-                        0.9F, 1.0F, 12);
-            }
+            case WorldEffect.Impulse impulse -> applyImpulse(world, entity, impulse.impulse());
             default -> {
                 if (effect.durationTicks() > 1) {
                     persistentEffects.applyForce(effect);
@@ -778,6 +935,48 @@ public final class NeoForgeVmService {
                 }
             }
         }
+    }
+
+    /**
+     * A bounded semantic impulse is one action of the already admitted parent VM.
+     * Resolve the entire list before applying any velocity; no detached casts can
+     * consume additional active slots or settle after the parent reports success.
+     */
+    static Optional<ResourceEscrow.Outcome> applySemanticImpulses(ServerPlayer owner,
+            List<WorldEffect.Impulse> impulses) {
+        ServerLevel world = owner.serverLevel();
+        if (!world.getServer().isSameThread() || owner.isRemoved() || !owner.isAlive()
+                || owner.isSpectator() || world.getServer().getPlayerList().getPlayer(owner.getUUID()) != owner) {
+            return Optional.of(ResourceEscrow.Outcome.OWNER_LIFECYCLE);
+        }
+        if (impulses.isEmpty() || impulses.size() > 16) {
+            return Optional.of(ResourceEscrow.Outcome.POLICY_REJECTED);
+        }
+        List<Entity> targets = new ArrayList<>(impulses.size());
+        java.util.HashSet<String> unique = new java.util.HashSet<>();
+        for (WorldEffect.Impulse impulse : impulses) {
+            if (impulse.durationTicks() != 1 || !unique.add(impulse.entityId())) {
+                return Optional.of(ResourceEscrow.Outcome.POLICY_REJECTED);
+            }
+            Entity target = find(world, impulse.entityId());
+            if (target == null || !target.isAlive()) return Optional.of(ResourceEscrow.Outcome.UNLOADED_TARGET);
+            if (!SpellSecurityPolicy.canAffectEntity(owner, target)) {
+                return Optional.of(ResourceEscrow.Outcome.POLICY_REJECTED);
+            }
+            targets.add(target);
+        }
+        for (int i = 0; i < targets.size(); i++) {
+            applyImpulse(world, targets.get(i), impulses.get(i).impulse());
+        }
+        return Optional.empty();
+    }
+
+    private static void applyImpulse(ServerLevel world, Entity entity, Vector3 impulse) {
+        Vec3 change = clamped(toMinecraft(impulse), 4.0);
+        entity.setDeltaMovement(entity.getDeltaMovement().add(change));
+        entity.hasImpulse = true;
+        ServerTraces.burst(world, new Vec3(entity.getX(), entity.getY() + entity.getBbHeight() * 0.5,
+                entity.getZ()), PresentationParticleStyle.SPARK, PresentationElement.ARCANE, 0.9F, 1.0F, 12);
     }
 
     private static boolean applyTimed(ServerPlayer owner, ActiveForce active) {
@@ -897,17 +1096,6 @@ public final class NeoForgeVmService {
         return new Vm2CircleCompilation(order, program, List.of());
     }
 
-    private static Element spellElement(Vm2CircleCompilation compilation) {
-        return compilation.executionOrder().stream()
-                .map(PlacedSigil::type)
-                .filter(type -> type.startsWith("ELEMENT_"))
-                .map(type -> type.substring("ELEMENT_".length()))
-                .map(Element::fromId)
-                .flatMap(Optional::stream)
-                .findFirst()
-                .orElse(Element.ARCANE);
-    }
-
     public record PerceptionReport(
             TickResult.Status status, int entityCount, ManaCostModel.Breakdown cost) {
     }
@@ -947,10 +1135,13 @@ public final class NeoForgeVmService {
         private final UUID storyEventId;
         private final Element storyElement;
         private final Set<Long> deliveredMessageSequences = new HashSet<>();
+        private final long castOrder;
+        private String cancellationReason = "spell disrupted";
         private CastingResourceService.Reservation reservation;
         private Consumer<ResourceEscrow.Outcome> terminal;
         private Consumer<CooperativeCopyResult> cooperativeTerminal;
         private boolean terminalNotified;
+        private Predicate<ServerPlayer> installedAuthority;
         private int remainingCastTicks;
 
         private ActiveVm(UUID owner, ServerLevel world, SpellVm vm, String label,
@@ -958,8 +1149,8 @@ public final class NeoForgeVmService {
                 Vm2CircleCompilation compilation, List<TickResult> trace,
                 SemanticExecution semanticExecutor,
                 List<SemanticInstruction> semanticSteps,
-                PersistentEffectService.Batch persistentEffects,
-                UUID storyEventId, Element storyElement) {
+                PersistentEffectService.Batch persistentEffects, UUID storyEventId,
+                Element storyElement, long castOrder) {
             this.owner = owner;
             this.world = world;
             this.vm = vm;
@@ -973,6 +1164,7 @@ public final class NeoForgeVmService {
             this.persistentEffects = persistentEffects;
             this.storyEventId = storyEventId;
             this.storyElement = storyElement;
+            this.castOrder = castOrder;
         }
     }
 
@@ -1029,11 +1221,34 @@ public final class NeoForgeVmService {
         public List<EntitySnapshot> select(
                 Vector3 center, double radius, SelectionFilter filter) {
             Vec3 point = toMinecraft(center);
-            return world.getEntities(filter.includeCaster() ? null : caster,
-                            new AABB(point, point).inflate(radius), entity ->
-                                    entity.distanceToSqr(point) <= radius * radius
-                                            && matches(entity, filter))
-                    .stream().map(this::snapshot).toList();
+            List<Entity> queried = new ArrayList<>(MAX_ENTITY_QUERY_CANDIDATES + 1);
+            world.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Entity.class),
+                    new AABB(point, point).inflate(radius), entity -> true,
+                    queried, MAX_ENTITY_QUERY_CANDIDATES + 1);
+            BoundedCandidates<Entity> bounded = boundedCandidates(queried);
+            List<Entity> candidates = bounded.values();
+            if (bounded.truncated()) {
+                // Return one more than SpellVm's hard result ceiling so it faults closed.
+                candidates = candidates.subList(0,
+                        Math.min(MAX_VM_SELECTION_RESULTS + 1, candidates.size()));
+                return candidates.stream().map(this::snapshot).toList();
+            }
+            return candidates.stream()
+                    .filter(entity -> (filter.includeCaster() || entity != caster)
+                            && entity.distanceToSqr(point) <= radius * radius && matches(entity, filter))
+                    .map(this::snapshot).toList();
+        }
+
+        private static BoundedCandidates<Entity> boundedCandidates(Iterable<Entity> candidates) {
+            List<Entity> bounded = new ArrayList<>(MAX_ENTITY_QUERY_CANDIDATES);
+            Iterator<Entity> iterator = candidates.iterator();
+            while (iterator.hasNext() && bounded.size() < MAX_ENTITY_QUERY_CANDIDATES) {
+                bounded.add(iterator.next());
+            }
+            return new BoundedCandidates<>(List.copyOf(bounded), iterator.hasNext());
+        }
+
+        private record BoundedCandidates<T>(List<T> values, boolean truncated) {
         }
 
         @Override

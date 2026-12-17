@@ -15,6 +15,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 /** Persistent cell state plus its bounded, server-authoritative pull tick. */
 public final class ManaReservoirBlockEntity extends BlockEntity {
@@ -33,6 +34,8 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
     private int pendingInput;
     private ManaAffinity pendingAffinity = ManaAffinity.ARCANE;
     private int pendingDistance;
+    // Evidence only: never saved or used as a mana source after this tick.
+    private Publication publishedTransport;
 
     public ManaReservoirBlockEntity(BlockPos pos, BlockState state) {
         super(ProgressionContent.MANA_RESERVOIR_ENTITY.get(), pos, state);
@@ -60,7 +63,7 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
         return reservoir.affinity();
     }
 
-    public void setAffinity(ManaAffinity affinity) {
+    void setAffinity(ManaAffinity affinity) {
         reservoir = new ManaReservoir(reservoir.tier(), affinity.canonical(), reservoir.stored());
         setChanged();
     }
@@ -85,13 +88,17 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
+        cell.publishedTransport = null;
         ManaTransportRules.ConduitTier conduit = cell.conduitTier(state);
+        FreshRoute freshRoute = null;
         if (cell.pendingInput == 0) {
-            Optional<ManaNetworkSearch.Found<BlockPos>> found = findSource(serverLevel, pos, conduit);
-            if (found.isEmpty()) {
+            var traced = findSourceTraced(serverLevel, pos, conduit);
+            if (traced.isEmpty()) {
                 return;
             }
-            BlockPos sourcePos = found.get().position();
+            var route = traced.orElseThrow();
+            var found = route.found();
+            BlockPos sourcePos = found.position();
             BlockState sourceState = serverLevel.getBlockState(sourcePos);
             if (!sourceState.is(ProgressionContent.MANA_CRYSTAL_NODE.get())
                     || sourceState.getValue(ManaCrystalNodeBlock.CHARGE) <= 0) {
@@ -99,22 +106,27 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
             }
             ManaAffinity sourceAffinity = sourceState.getValue(ManaCrystalNodeBlock.AFFINITY);
             int eventualDelivery = expectedDelivery(INPUT_PER_PULL, sourceAffinity,
-                    cell.affinity(), found.get().conduitDistance(), conduit);
+                    cell.affinity(), found.conduitDistance(), conduit);
             if (eventualDelivery <= 0 || cell.reservoir.space() < eventualDelivery) {
                 return;
             }
+            var depleted = sourceState.setValue(ManaCrystalNodeBlock.CHARGE,
+                    sourceState.getValue(ManaCrystalNodeBlock.CHARGE) - 1);
+            freshRoute = FreshRoute.capture(serverLevel, cell, state, route.path(), conduit, sourceState, depleted);
             cell.pendingInput = INPUT_PER_PULL;
             cell.pendingAffinity = sourceAffinity;
-            cell.pendingDistance = found.get().conduitDistance();
-            serverLevel.setBlock(sourcePos, sourceState.setValue(ManaCrystalNodeBlock.CHARGE,
-                    sourceState.getValue(ManaCrystalNodeBlock.CHARGE) - 1), Block.UPDATE_ALL);
+            cell.pendingDistance = found.conduitDistance();
+            boolean debited = serverLevel.setBlock(sourcePos, depleted, Block.UPDATE_ALL);
+            if (!debited) freshRoute = null; // Do not invent a transport witness on a refused debit.
             serverLevel.updateNeighbourForOutputSignal(sourcePos,
                     ProgressionContent.MANA_CRYSTAL_NODE.get());
         }
         ManaReservoir source = new ManaReservoir(ManaReservoir.Tier.CRYSTAL_VIAL,
                 cell.pendingAffinity, cell.pendingInput);
+        int asked = cell.pendingInput;
+        var before = cell.reservoir;
         ManaTransportRules.TransferResult result = ManaTransportRules.transfer(source,
-                cell.reservoir, cell.pendingInput, cell.pendingDistance, conduit);
+                before, asked, cell.pendingDistance, conduit);
         if (result.extracted() <= 0) {
             return;
         }
@@ -122,6 +134,88 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
         cell.pendingInput = result.source().stored();
         serverLevel.updateNeighbourForOutputSignal(pos, state.getBlock());
         cell.setChanged();
+        if (freshRoute != null && result.delivered() > 0 && asked == INPUT_PER_PULL
+                && before == freshRoute.receiverBefore() && cell.reservoir == result.destination()
+                && cell.pendingInput == result.source().stored() && freshRoute.stillValid(serverLevel, cell)) {
+            var route = freshRoute.path();
+            BlockPos receiver = route.getLast();
+            BlockPos previous = route.get(route.size() - 2);
+            var entry = Direction.fromDelta(receiver.getX() - previous.getX(), receiver.getY() - previous.getY(),
+                    receiver.getZ() - previous.getZ());
+            if (entry != null) {
+                var receipt = new CommittedManaTransport(serverLevel.getGameTime(), route, entry,
+                        asked, result.extracted(), result.delivered(), result.dissipated());
+                cell.publishedTransport = new Publication(receipt, freshRoute);
+            }
+        }
+    }
+
+    /** Current loaded delivery evidence only, not a permission to observe it or a later buffer route. */
+    Optional<CommittedManaTransport> committedTransport() {
+        if (!(level instanceof ServerLevel world) || !world.getServer().isSameThread() || publishedTransport == null)
+            return Optional.empty();
+        var current = publishedTransport;
+        return current.receipt.tick() == world.getGameTime() && current.route.stillValid(world, this)
+                ? Optional.of(current.receipt) : Optional.empty();
+    }
+
+    private record Publication(CommittedManaTransport receipt, FreshRoute route) { }
+
+    /** Exact before/after loaded state, at most 64 conduits and the two endpoints. */
+    private record FreshRoute(List<BlockPos> path, List<BlockState> afterStates,
+                              ManaCrystalNodeBlockEntity sourceEntity, ManaReservoir receiverBefore) {
+        static FreshRoute capture(ServerLevel world, ManaReservoirBlockEntity receiver, BlockState receiverState,
+                List<BlockPos> path, ManaTransportRules.ConduitTier tier, BlockState source, BlockState depleted) {
+            if (path.size() < 2 || path.size() - 2 > tier.maximumDistance()
+                    || !receiver.worldPosition.equals(path.getLast()) || receiver.level != world
+                    || receiver.isRemoved()) return null;
+            ManaCrystalNodeBlockEntity liveSource = null;
+            var after = new ArrayList<BlockState>(path.size());
+            for (int i = 0; i < path.size(); i++) {
+                var pos = path.get(i);
+                var chunk = loadedChunk(world, pos);
+                if (chunk == null) return null;
+                var state = chunk.getBlockState(pos);
+                if (i == 0) {
+                    if (state != source || !(chunk.getBlockEntities().get(pos) instanceof ManaCrystalNodeBlockEntity node)
+                            || node.isRemoved()) return null;
+                    liveSource = node;
+                    after.add(depleted);
+                } else if (i == path.size() - 1) {
+                    if (state != receiverState || chunk.getBlockEntities().get(pos) != receiver) return null;
+                    after.add(state);
+                } else {
+                    if (!isConduit(state, tier)) return null;
+                    after.add(state);
+                }
+            }
+            return new FreshRoute(path, List.copyOf(after), liveSource, receiver.reservoir);
+        }
+
+        boolean stillValid(ServerLevel world, ManaReservoirBlockEntity receiver) {
+            if (receiver.level != world || receiver.isRemoved() || sourceEntity.isRemoved()) return false;
+            for (int i = 0; i < path.size(); i++) {
+                var pos = path.get(i);
+                var chunk = loadedChunk(world, pos);
+                if (chunk == null || chunk.getBlockState(pos) != afterStates.get(i)
+                        || i == 0 && chunk.getBlockEntities().get(pos) != sourceEntity
+                        || i == path.size() - 1 && chunk.getBlockEntities().get(pos) != receiver) return false;
+            }
+            return true;
+        }
+
+        private static LevelChunk loadedChunk(ServerLevel world, BlockPos pos) {
+            return world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        }
+    }
+
+    private static Optional<ManaNetworkSearch.Traced<BlockPos>> findSourceTraced(ServerLevel level,
+            BlockPos origin, ManaTransportRules.ConduitTier conduitTier) {
+        return ManaNetworkSearch.findTraced(origin,
+                conduitTier.maximumDistance(), MAX_VISITED_BLOCKS,
+                current -> loadedNeighbors(level, current),
+                candidate -> isConduit(level.getBlockState(candidate), conduitTier),
+                candidate -> level.getBlockState(candidate).is(ProgressionContent.MANA_CRYSTAL_NODE.get()));
     }
 
     static Optional<ManaNetworkSearch.Found<BlockPos>> findSource(ServerLevel level,
@@ -149,15 +243,22 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
     }
 
     public void reportStatus(ServerPlayer player) {
+        sendAuthorizedStatus(player);
+    }
+
+    boolean sendAuthorizedStatus(ServerPlayer player) {
+        if (!ManaDeviceAccess.direct(player, level, worldPosition, getBlockState(), this)) return false;
         Optional<ManaNetworkSearch.Found<BlockPos>> source = findSource(
                 player.serverLevel(), worldPosition, conduitTier(getBlockState()));
         player.sendSystemMessage(Component.translatable("message.vector_regnum.cell_status", stored(), capacity(),
                 affinity().getSerializedName(), source.isPresent()
                         ? Integer.toString(source.get().conduitDistance())
                         : Component.translatable("message.vector_regnum.cell_no_source")), true);
+        return true;
     }
 
     public boolean drawTo(ServerPlayer player) {
+        if (!ManaDeviceAccess.direct(player, level, worldPosition, getBlockState(), this)) return false;
         int offered = Math.min(stored(), ManaDrawRules.offeredMana(INPUT_PER_PULL, 1.0,
                 affinity(), ProgressionContent.manaBridge().requestedAffinity(player)));
         if (offered <= 0 || !ProgressionContent.manaBridge().tryAcceptStoredExact(
@@ -170,7 +271,6 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
         if (level != null) {
             level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
         }
-        ProgressionData.unlock(player, ProgressionUnlock.MANA_STORAGE);
         player.sendSystemMessage(Component.translatable("message.vector_regnum.cell_drew", offered), true);
         return true;
     }
@@ -178,6 +278,7 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        publishedTransport = null;
         ManaAffinity affinity = parseAffinity(tag.getString(AFFINITY_KEY));
         int stored = Math.max(0, Math.min(ManaReservoir.Tier.RESONANT_VAULT.capacity(),
                 tag.getInt(STORED_KEY)));

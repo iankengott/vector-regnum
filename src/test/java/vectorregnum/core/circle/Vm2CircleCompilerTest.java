@@ -10,6 +10,9 @@ import vectorregnum.core.vm2.Opcode;
 import vectorregnum.core.vm2.Vector3;
 import vectorregnum.core.semantic.CreationForm;
 import vectorregnum.core.semantic.CreationMaterial;
+import vectorregnum.core.semantic.CreationSpec;
+import vectorregnum.core.semantic.SemanticInstruction;
+import vectorregnum.core.vm2.SourceLocation;
 import vectorregnum.core.vm2.SpellVm;
 import vectorregnum.core.vm2.WorldAccess;
 import vectorregnum.core.vm2.WorldEffect;
@@ -88,6 +91,68 @@ class Vm2CircleCompilerTest {
                         new CircleValue.BooleanValue(false)), sigil(0, 1, "EXECUTE")));
         assertEquals("INVALID_CREATION_FORM",
                 Vm2CircleCompiler.compile(invalid, CONTEXT).diagnostics().getFirst().code());
+    }
+
+    @Test
+    void nativePermanentCreationIsRetiredWithoutInvalidatingLegacySemanticData() {
+        CircleCoordinate slot = new CircleCoordinate(0, 1);
+        MagicCircle permanent = new MagicCircle(1, "permanent", "Old stone form", 1, 4, List.of(
+                sigil(0, 1, "VM_CREATE_FORM", new CircleValue.TextValue("stone"),
+                        new CircleValue.TextValue("barrier"), number("4"), number("120"),
+                        new CircleValue.BooleanValue(true)), sigil(0, 2, "EXECUTE")));
+        var rejected = Vm2CircleCompiler.compile(permanent, CONTEXT);
+        assertTrue(rejected.hasErrors(), () -> rejected.diagnostics().toString());
+        assertTrue(rejected.compiledProgram().isEmpty());
+        assertTrue(rejected.diagnostics().stream().anyMatch(d ->
+                d.code().equals("PERMANENT_CREATION_DISABLED") && d.coordinate().equals(slot)),
+                () -> rejected.diagnostics().toString());
+
+        // Legacy loader-neutral payloads remain valid, typed and conservatively priced.
+        var old = new CreationSpec(CreationMaterial.STONE, CreationForm.BARRIER, 4, 120, true);
+        var temporary = new CreationSpec(CreationMaterial.STONE, CreationForm.BARRIER, 4, 120, false);
+        var oldSemantic = SemanticInstruction.creation(old, SourceLocation.at(0, "OLD_CREATE_FORM"));
+        assertEquals(old, oldSemantic.creationSpec());
+        assertTrue(old.declaredCost().physicalWork() > temporary.declaredCost().physicalWork());
+
+        var bounded = new MagicCircle(1, "temporary", "Temporary stone form", 1, 4, List.of(
+                sigil(0, 1, "VM_CREATE_FORM", new CircleValue.TextValue("stone"),
+                        new CircleValue.TextValue("barrier"), number("4"), number("120"),
+                        new CircleValue.BooleanValue(false)), sigil(0, 2, "EXECUTE")));
+        var allowed = Vm2CircleCompiler.compile(bounded, CONTEXT);
+        assertFalse(allowed.hasErrors(), () -> allowed.diagnostics().toString());
+        assertEquals(temporary, allowed.compiledProgram().orElseThrow().instructions().getFirst()
+                .semantic().creationSpec());
+    }
+
+    @Test
+    void fieldRadiusCostsWorkAndRequiresOneAnchoredSustainedFinalStep() {
+        var one = field("ANCHOR", "FIELD_RADIUS", "GRAVITY");
+        var eight = field("ANCHOR", "FIELD_RADIUS:8", "GRAVITY");
+        assertFalse(one.hasErrors(), () -> one.diagnostics().toString());
+        assertFalse(eight.hasErrors(), () -> eight.diagnostics().toString());
+        // Energy pricing flows through the linear term, not the square-root mechanical work term.
+        assertEquals(63.0, eight.compiledProgram().orElseThrow().manaCost().total()
+                - one.compiledProgram().orElseThrow().manaCost().total(), 1e-9);
+        assertFalse(field("ANCHOR", "FIELD_RADIUS:3", "AXIS:2", "THRUST:20").hasErrors());
+        assertFalse(field("GRAVITY").hasErrors()); // unshaped legacy fields still work
+        assertTrue(field("FIELD_RADIUS", "GRAVITY").hasErrors());
+        assertTrue(field("ANCHOR", "FIELD_RADIUS:0", "THRUST").hasErrors());
+        assertTrue(field("ANCHOR", "FIELD_RADIUS:9", "GRAVITY").hasErrors());
+        assertTrue(field("ANCHOR", "FIELD_RADIUS", "FIELD_RADIUS", "THRUST").hasErrors());
+        assertTrue(field("ANCHOR", "FIELD_RADIUS", "FORCE").hasErrors());
+        assertTrue(field("ANCHOR", "FIELD_RADIUS", "THRUST", "HEAT").hasErrors());
+        assertTrue(field("ANCHOR", "BELOW", "FIELD_RADIUS", "GRAVITY").hasErrors());
+        assertTrue(field("ANCHOR", "FIELD_RADIUS", "ABOVE", "THRUST").hasErrors());
+    }
+
+    private static Vm2CircleCompilation field(String... ops) {
+        var sigils = new java.util.ArrayList<PlacedSigil>();
+        for (String op : ops) {
+            var pair = op.split(":");
+            sigils.add(sigil(0, sigils.size(), "VM_" + pair[0], number(pair.length == 1 ? "1" : pair[1])));
+        }
+        sigils.add(sigil(0, sigils.size(), "EXECUTE"));
+        return Vm2CircleCompiler.compile(new MagicCircle(1, "field-test", "Field", 1, 8, sigils), CONTEXT);
     }
 
     private static CircleValue number(String value) {

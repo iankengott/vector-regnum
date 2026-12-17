@@ -53,6 +53,11 @@ public final class SemanticSchema {
             case BREAK_BLOCKS -> text(opcode, operands, "mode", Set.of("safe", "mature_crops"));
             case TRANSMUTE_BLOCK -> text(opcode, operands, "into", Set.of());
             case EMIT_PARTICLES -> text(opcode, operands, "style", Set.of("outline", "vein_trace"));
+            case ENERGY -> {
+                exact(opcode, operands, Set.of("operation", "amount"));
+                var operation = vectorregnum.core.physics.Energy.Op.valueOf(text(operands, "operation"));
+                boundedInteger(opcode, operands, "amount", 1, operation.max);
+            }
             case CREATE_FORM -> exact(opcode, operands, Set.of("spec"));
             default -> throw new IllegalStateException("No semantic schema for " + opcode);
         }

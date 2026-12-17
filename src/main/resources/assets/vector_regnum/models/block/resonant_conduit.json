@@ -1,1 +1,731 @@
-{"parent":"minecraft:block/cube_all","textures":{"all":"minecraft:block/amethyst_block"}}
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "resonant_chassis": "vector_regnum:block/foundry_resonant_chassis",
+    "resonant_collar": "vector_regnum:block/foundry_resonant_collar",
+    "resonant_socket": "vector_regnum:block/foundry_resonant_socket",
+    "particle": "vector_regnum:block/foundry_resonant_chassis"
+  },
+  "elements": [
+    {
+      "from": [1.25, 1.25, 1.25],
+      "to": [14.75, 14.75, 14.75],
+      "faces": {
+        "down": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "up": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [0, 0, 0],
+      "to": [16, 0.625, 16],
+      "faces": {
+        "up": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 15, 16, 16]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 15, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 15, 16, 16]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 15, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [0, 0, 0],
+      "to": [16, 0.625, 4.85],
+      "faces": {
+        "down": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 11.15, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [0, 0, 11.15],
+      "to": [16, 0.625, 16],
+      "faces": {
+        "down": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 4.85]
+        }
+      }
+    },
+    {
+      "from": [0, 0, 4.85],
+      "to": [4.85, 0.625, 11.15],
+      "faces": {
+        "down": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 4.85, 4.85, 11.15]
+        }
+      }
+    },
+    {
+      "from": [11.15, 0, 4.85],
+      "to": [16, 0.625, 11.15],
+      "faces": {
+        "down": {
+          "texture": "#resonant_chassis",
+          "uv": [11.15, 4.85, 16, 11.15]
+        }
+      }
+    },
+    {
+      "from": [4.85, 0, 4.85],
+      "to": [11.15, 0.625, 11.15],
+      "faces": {
+        "down": {
+          "texture": "#resonant_socket",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [2.75, 14.75, 2.75],
+      "to": [13.25, 15.2, 13.25],
+      "faces": {
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        }
+      }
+    },
+    {
+      "from": [4, 15.2, 4],
+      "to": [12, 15.675, 12],
+      "faces": {
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        }
+      }
+    },
+    {
+      "from": [4.85, 15.675, 4.85],
+      "to": [11.15, 16, 11.15],
+      "faces": {
+        "up": {
+          "texture": "#resonant_socket",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        }
+      }
+    },
+    {
+      "from": [2.75, 2.75, 0.8],
+      "to": [13.25, 13.25, 1.25],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        }
+      }
+    },
+    {
+      "from": [4, 4, 0.325],
+      "to": [12, 12, 0.8],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        }
+      }
+    },
+    {
+      "from": [4.85, 4.85, 0],
+      "to": [11.15, 11.15, 0.325],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "north": {
+          "texture": "#resonant_socket",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        }
+      }
+    },
+    {
+      "from": [2.75, 2.75, 14.75],
+      "to": [13.25, 13.25, 15.2],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        }
+      }
+    },
+    {
+      "from": [4, 4, 15.2],
+      "to": [12, 12, 15.675],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        }
+      }
+    },
+    {
+      "from": [4.85, 4.85, 15.675],
+      "to": [11.15, 11.15, 16],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_socket",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        }
+      }
+    },
+    {
+      "from": [0.8, 2.75, 2.75],
+      "to": [1.25, 13.25, 13.25],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [0.325, 4, 4],
+      "to": [0.8, 12, 12],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "west": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [0, 4.85, 4.85],
+      "to": [0.325, 11.15, 11.15],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "west": {
+          "texture": "#resonant_socket",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [14.75, 2.75, 2.75],
+      "to": [15.2, 13.25, 13.25],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [15.2, 4, 4],
+      "to": [15.675, 12, 12],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [15.675, 4.85, 4.85],
+      "to": [16, 11.15, 11.15],
+      "faces": {
+        "down": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "north": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "south": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 3]
+        },
+        "east": {
+          "texture": "#resonant_socket",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [0, 0.625, 0],
+      "to": [3, 3, 3],
+      "faces": {
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [0, 0.625, 13],
+      "to": [3, 3, 16],
+      "faces": {
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [0, 13, 0],
+      "to": [3, 16, 3],
+      "faces": {
+        "down": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [0, 13, 13],
+      "to": [3, 16, 16],
+      "faces": {
+        "down": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [13, 0.625, 0],
+      "to": [16, 3, 3],
+      "faces": {
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [13, 0.625, 13],
+      "to": [16, 3, 16],
+      "faces": {
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [13, 13, 0],
+      "to": [16, 16, 3],
+      "faces": {
+        "down": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [13, 13, 13],
+      "to": [16, 16, 16],
+      "faces": {
+        "down": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "up": {
+          "texture": "#resonant_collar",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#resonant_chassis",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    }
+  ]
+}

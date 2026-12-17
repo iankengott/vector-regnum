@@ -14,7 +14,7 @@ contract and add only repository-specific boundaries and invariants.
 3. **Subagent collaboration** — a named ordered ladder, not an open choice.
    Here that is the temporary free ox-alpha (`opencode/x-preview-f-free`) first
    while it is still offered, opencode deepseekflash
-   (`opencode/deepseek-v4-flash-free`, `--variant max`) second, Luna max third,
+   (`opencode/deepseek-v4-flash-free`, `--variant max`) second, GPT-6 Luna max third,
    Sol xhigh or Opus 5 medium only when
    extremely necessary. Bounded non-overlapping files; the parent owns
    integration, documentation, and the full verification ladder, and verifies

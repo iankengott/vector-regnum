@@ -13,9 +13,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -28,7 +32,10 @@ import vectorregnum.core.casting.ReagentContribution;
 import vectorregnum.core.casting.ReagentKind;
 import vectorregnum.core.casting.ReagentLoadout;
 import vectorregnum.core.casting.ResourceEscrow;
+import vectorregnum.core.physics.Energy;
+import vectorregnum.core.physics.LocalManaExchange;
 import vectorregnum.core.ritual.CooperativeRitual;
+import vectorregnum.core.semantic.SemanticInstruction;
 import vectorregnum.core.Element;
 import vectorregnum.neoforge.api.v1.VectorRegnumApi;
 import vectorregnum.neoforge.ritual.RitualEscrowStore;
@@ -200,22 +207,46 @@ public final class CastingResourceService {
 
     public static CastQuote quoteAndReport(ServerPlayer player, CastingMethod method,
             CastCost baseline, boolean useStaged) {
-        CastQuote quote = quote(player, method, baseline, useStaged);
+        return quoteAndReport(player, method, baseline, useStaged, 0);
+    }
+
+    static CastQuote quoteAndReport(ServerPlayer player, CastingMethod method,
+            CastCost baseline, boolean useStaged, double spatialSurcharge) {
+        CastQuote quote = addSpatialAfterDiscounts(player, method, baseline, useStaged, spatialSurcharge);
         sendQuote(player, quote);
         return quote;
     }
 
+    private static CastQuote addSpatialAfterDiscounts(ServerPlayer player, CastingMethod method,
+            CastCost baseline, boolean useStaged, double spatialSurcharge) {
+        return vectorregnum.core.casting.SpatialCost.add(
+                quote(player, method, baseline, useStaged), spatialSurcharge);
+    }
+
     public static Optional<Reservation> begin(ServerPlayer player, CastingMethod method,
             CastCost baseline, boolean chargeMana, boolean useStaged, ItemStack mediumStack) {
+        return begin(player, method, baseline, chargeMana, useStaged, mediumStack, 0);
+    }
+
+    static Optional<Reservation> begin(ServerPlayer player, CastingMethod method,
+            CastCost baseline, boolean chargeMana, boolean useStaged, ItemStack mediumStack,
+            double spatialSurcharge) {
+        return begin(player, method, baseline, chargeMana, useStaged, mediumStack, spatialSurcharge, false);
+    }
+
+    static Optional<Reservation> begin(ServerPlayer player, CastingMethod method,
+            CastCost baseline, boolean chargeMana, boolean useStaged, ItemStack mediumStack,
+            double spatialSurcharge, boolean thermal) {
+        if (ACTIVE.values().stream().anyMatch(active -> active.payer == player && active.atomicDeciding))
+            return Optional.empty();
         CastQuote quote;
         try {
-            quote = quote(player, method, baseline, useStaged);
+            quote = addSpatialAfterDiscounts(player, method, baseline, useStaged, spatialSurcharge);
         } catch (IllegalArgumentException exception) {
             player.sendSystemMessage(Component.literal(exception.getMessage())
                     .withStyle(ChatFormatting.RED), false);
             return Optional.empty();
         }
-        sendQuote(player, quote);
         int castingTicks = Math.max(1, (int) Math.ceil(quote.finalCost().castingTime()));
         if (!chargeMana) {
             // Internal semantic follow-ups and visual showcases are already inside an
@@ -235,7 +266,7 @@ public final class CastingResourceService {
         }
         if (!ManaData.ensureAvailable(player, commitment)
                 || !ManaData.trySpend(player, commitment)) {
-            player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
+            if (!thermal || method != CastingMethod.INSTALLED_CIRCLE) player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
                             "%s needs %.2f μ plus %.2f μ prepaid upkeep; only %.2f μ is available",
                             method.stableLabel(), mana, upkeep, ManaData.available(player)))
                     .withStyle(ChatFormatting.RED), true);
@@ -256,12 +287,13 @@ public final class CastingResourceService {
             }
             ResourceEscrow escrow = ResourceEscrow.reserve(quote, method == CastingMethod.SCROLL);
             UUID id = UUID.randomUUID();
-            ACTIVE.put(id, new ActiveReservation(player, escrow, scrollRefund, upkeep));
-            player.sendSystemMessage(Component.literal("Escrow reserved • " + id.toString().substring(0, 8)
+            var issued = new Reservation(id, quote, castingTicks, true, thermal);
+            ACTIVE.put(id, new ActiveReservation(player, issued, escrow, scrollRefund, upkeep));
+            if (!thermal) player.sendSystemMessage(Component.literal("Escrow reserved • " + id.toString().substring(0, 8)
                             + " • " + quote.loadout().totalUnits() + " reagent unit(s) • "
                             + format(upkeep) + " μ upkeep prepaid")
                     .withStyle(ChatFormatting.GOLD), false);
-            return Optional.of(new Reservation(id, quote, castingTicks, true));
+            return Optional.of(issued);
         } catch (RuntimeException exception) {
             if (!ManaData.tryCreditExact(player, commitment)) {
                 VectorRegnumMod.LOGGER.error("Could not roll back failed escrow mana reservation for {}",
@@ -270,6 +302,53 @@ public final class CastingResourceService {
             if (!scrollRefund.isEmpty()) player.getInventory().placeItemBackInInventory(scrollRefund);
             throw exception;
         }
+    }
+
+    /**
+     * Private reciprocal experiment: reserve only the already observed purse.
+     * Never calls the ordinary auto-top-up branch, companion modifier callbacks,
+     * staged reagent/scroll mutation, UI, or a VM. Route custody remains separate.
+     */
+    static Optional<Reservation> beginCapturedAtomicBare(ServerPlayer owner,
+            ReciprocalCopperPublication.Authored authored, long exactOpeningQ10) {
+        if (owner == null || authored == null || !authored.currentFor(owner)
+                || ManaData.isChannelLocked(owner) || activeCount(owner.getUUID()) != 0)
+            return Optional.empty();
+        var purse = exactPurse(owner);
+        if (purse == null || exactOpeningQ10 < 0
+                || purse.available * LocalManaExchange.QUANTA_PER_MANA != exactOpeningQ10)
+            return Optional.empty();
+        var current = policy();
+        // There is no continuing effect in this prototype. Only this fixed,
+        // reversible stock-policy floor can be returned by its atomic terminal.
+        if (current.floors().upkeep() != 0.25) return Optional.empty();
+        final CastQuote quote;
+        try {
+            quote = current.quote(CastingMethod.BARE, authored.baseline(), ReagentLoadout.empty());
+            if (!quote.equals(authored.quote()) || !RitualEscrowStore.decode(purse.rituals, current).escrows().isEmpty())
+                return Optional.empty();
+        } catch (IllegalArgumentException invalidTerms) {
+            return Optional.empty();
+        }
+        double base = quote.finalCost().mana(), floor = quote.finalCost().upkeep();
+        double commitment = base + floor;
+        if (quote.method() != CastingMethod.BARE || !quote.contributions().isEmpty()
+                || quote.loadout().totalUnits() != 0 || quote.loadout().offeringUnits() != 0
+                || !boundedExact(base) || base <= 0 || floor != 0.25 || !boundedExact(commitment)
+                || purse.available < commitment || !boundedExact(purse.available - commitment))
+            return Optional.empty();
+
+        // Allocate every value before the single debit. No calls to listeners
+        // occur between purse validation, trySpend's unsynced MANA attachment
+        // write and insertion of the private exact active hold.
+        var id = UUID.randomUUID();
+        if (ACTIVE.containsKey(id)) return Optional.empty();
+        var issued = new Reservation(id, quote, Math.max(1, (int) Math.ceil(quote.finalCost().castingTime())), true, true);
+        var active = new ActiveReservation(owner, issued, ResourceEscrow.reserve(quote, false), ItemStack.EMPTY, floor, true);
+        var admitted = Optional.of(issued);
+        if (!ManaData.trySpend(owner, commitment)) return Optional.empty();
+        ACTIVE.put(id, active);
+        return admitted;
     }
 
     /** Exact already-funded slice used by one cooperative VM copy. */
@@ -283,6 +362,17 @@ public final class CastingResourceService {
 
     public static Settlement settle(ServerPlayer player, Reservation reservation,
             ResourceEscrow.Outcome outcome) {
+        return settle(player, reservation, outcome, List.of(), TeachingLessons.Evidence.NONE);
+    }
+
+    private static Settlement settle(ServerPlayer player, Reservation reservation,
+            ResourceEscrow.Outcome outcome, List<SemanticInstruction> executed, TeachingLessons.Evidence evidence) {
+        return settle(player, reservation, outcome, executed, evidence, null);
+    }
+
+    private static Settlement settle(ServerPlayer player, Reservation reservation,
+            ResourceEscrow.Outcome outcome, List<SemanticInstruction> executed, TeachingLessons.Evidence evidence,
+            Consumer<PaidCastReceipt> observer) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(reservation, "reservation");
         Objects.requireNonNull(outcome, "outcome");
@@ -290,11 +380,9 @@ public final class CastingResourceService {
             return new Settlement(outcome, outcome.consumesResources()
                     ? ResourceEscrow.State.CONSUMED : ResourceEscrow.State.REFUNDED, false);
         }
-        ActiveReservation active = ACTIVE.remove(reservation.id());
-        if (active == null) {
-            return new Settlement(outcome, outcome.consumesResources()
-                    ? ResourceEscrow.State.CONSUMED : ResourceEscrow.State.REFUNDED, false);
-        }
+        ActiveReservation active = ACTIVE.get(reservation.id());
+        if (active == null || active.atomicDeciding) return unchanged(outcome);
+        ACTIVE.remove(reservation.id());
         if (!active.owner().equals(player.getUUID())) {
             ACTIVE.put(reservation.id(), active);
             throw new IllegalArgumentException("escrow owner mismatch");
@@ -303,7 +391,17 @@ public final class CastingResourceService {
         double upkeepRefund = active.upkeepClaimed ? 0.0 : active.upkeepReserved;
         if (terminal.isRefunded() || upkeepRefund > 0.0) {
             double refund = terminal.manaRefunded() + upkeepRefund;
-            if (!ManaData.tryCreditExact(player, refund)) {
+            boolean credited;
+            try {
+                credited = ManaData.tryCreditExact(player, refund);
+            } catch (RuntimeException failedCleanup) {
+                // If an atomic candidate explicitly left a hold pending,
+                // malformed additional accounting must not erase that hold
+                // during an ordinary logout/clone/dimension/shutdown retry.
+                if (active.capturedAtomically || active.atomicPayment != null) ACTIVE.put(reservation.id(), active);
+                throw failedCleanup;
+            }
+            if (!credited) {
                 ACTIVE.put(reservation.id(), active);
                 throw new IllegalStateException("reserved mana no longer fits its payer capacity");
             }
@@ -314,14 +412,48 @@ public final class CastingResourceService {
                 player.getInventory().placeItemBackInInventory(active.scrollRefund().copy());
             }
         }
-        player.sendSystemMessage(Component.literal("Escrow "
+        reportTerminal(player, reservation, outcome, terminal, executed, evidence);
+        var result = new Settlement(outcome, terminal.state(), true);
+        if (observer != null && result.changed() && outcome == ResourceEscrow.Outcome.SUCCESS
+                && result.state() == ResourceEscrow.State.CONSUMED && active.issued == reservation
+                && currentPayer(player, active.level)) {
+            double claimed = active.upkeepClaimed ? active.upkeepReserved : 0.0;
+            if (terminal.manaConsumed() > 0 || claimed > 0) {
+                try {
+                    observer.accept(new PaidCastReceipt(player, active.level, reservation, active.level.getGameTime(),
+                            terminal.manaConsumed(), claimed, upkeepRefund));
+                } catch (RuntimeException | AssertionError | LinkageError failedObserver) {
+                    // This callback cannot turn a completed monetary settlement into a refund.
+                    VectorRegnumMod.LOGGER.warn("Paid cast observer failed after settlement", failedObserver);
+                }
+            }
+        }
+        return result;
+    }
+
+    private static void reportTerminal(ServerPlayer player, Reservation reservation, ResourceEscrow.Outcome outcome,
+            ResourceEscrow terminal, List<SemanticInstruction> executed, TeachingLessons.Evidence evidence) {
+        // Count the authoritative paid reservation once, never the caller's copy, a relay,
+        // a visual follow-up, or a fault that consumed its reagents without a successful cast.
+        CastingMethod method = terminal.quote().method();
+        if (outcome == ResourceEscrow.Outcome.SUCCESS && terminal.isConsumed()
+                && (method == CastingMethod.BARE || method == CastingMethod.SPELLBOOK
+                        || method == CastingMethod.SCROLL)) {
+            FieldSight.earned(player);
+            if (!executed.isEmpty()) TeachingLessons.recordExperiment(player, executed, evidence);
+        }
+        if (!reservation.thermal()) player.sendSystemMessage(Component.literal("Escrow "
                         + (terminal.isConsumed() ? "consumed" : "refunded") + " • "
                         + outcome.name().toLowerCase(Locale.ROOT))
                 .withStyle(terminal.isConsumed() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GREEN), false);
-        return new Settlement(outcome, terminal.state(), true);
     }
 
     public static Settlement settle(Reservation reservation, ResourceEscrow.Outcome outcome) {
+        return settleVm(reservation, outcome, List.of(), TeachingLessons.Evidence.NONE);
+    }
+
+    static Settlement settleVm(Reservation reservation, ResourceEscrow.Outcome outcome,
+            List<SemanticInstruction> executed, TeachingLessons.Evidence evidence) {
         Objects.requireNonNull(reservation, "reservation");
         if (!reservation.funded()) {
             return new Settlement(outcome, outcome.consumesResources()
@@ -332,7 +464,321 @@ public final class CastingResourceService {
             return new Settlement(outcome, outcome.consumesResources()
                     ? ResourceEscrow.State.CONSUMED : ResourceEscrow.State.REFUNDED, false);
         }
-        return settle(active.payer(), reservation, outcome);
+        return settle(active.payer(), reservation, outcome, executed, evidence);
+    }
+
+    /** Read-only retention check for a private terminal; the original connection may now be invalid. */
+    static boolean isExactReservationHeld(ServerPlayer payer, Reservation exact) {
+        if (payer == null || exact == null || !exact.funded()
+                || !payer.serverLevel().getServer().isSameThread()) return false;
+        var active = ACTIVE.get(exact.id());
+        return active != null && active.issued == exact && active.payer() == payer && active.escrow().isReserved()
+                && active.level.getServer() == payer.serverLevel().getServer();
+    }
+
+    /** Read-only exact active-handle gate for optional transaction preflight. */
+    static boolean isLiveExactReservation(ServerPlayer player, Reservation reservation) {
+        if (player == null || reservation == null || !reservation.funded()
+                || !currentPayer(player, player.serverLevel())) return false;
+        var active = ACTIVE.get(reservation.id());
+        return active != null && !active.atomicDeciding && active.issued == reservation && active.payer() == player
+                && active.level == player.serverLevel() && active.escrow().isReserved();
+    }
+
+    /**
+     * Optional server-local monetary proof for an explicitly participating world transaction.
+     * A public Reservation record can be copied, so the exact issued object and original
+     * live payer/world must match before entering ordinary terminal settlement. Non-participating
+     * VMs and lifecycle refund paths continue to use their existing entry points.
+     */
+    static Settlement settleVmObserved(ServerPlayer player, Reservation reservation, ResourceEscrow.Outcome outcome,
+            List<SemanticInstruction> executed, TeachingLessons.Evidence evidence, Consumer<PaidCastReceipt> observer) {
+        Objects.requireNonNull(reservation, "reservation");
+        Objects.requireNonNull(outcome, "outcome");
+        Objects.requireNonNull(observer, "observer");
+        if (!isLiveExactReservation(player, reservation)) return unchanged(outcome);
+        return settle(player, reservation, outcome, executed, evidence, observer);
+    }
+
+    private static Settlement unchanged(ResourceEscrow.Outcome outcome) {
+        return new Settlement(outcome, outcome.consumesResources()
+                ? ResourceEscrow.State.CONSUMED : ResourceEscrow.State.REFUNDED, false);
+    }
+
+    private static boolean currentPayer(ServerPlayer player, ServerLevel level) {
+        var server = level.getServer();
+        return server.isSameThread() && player.serverLevel() == level
+                && server.getPlayerList().getPlayer(player.getUUID()) == player
+                && player.connection != null && !player.hasDisconnected()
+                && player.isAlive() && !player.isRemoved() && !player.isSpectator();
+    }
+
+    /** Immutable, same-tick monetary proof, not evidence that any particular heat route ran. */
+    static final class PaidCastReceipt {
+        private final ServerPlayer payer;
+        private final ServerLevel level;
+        private final Reservation issued;
+        private final long tick;
+        private final double baseMana, upkeepClaimed, upkeepReturned;
+
+        private PaidCastReceipt(ServerPlayer payer, ServerLevel level, Reservation issued, long tick,
+                double baseMana, double upkeepClaimed, double upkeepReturned) {
+            this.payer = payer;
+            this.level = level;
+            this.issued = issued;
+            this.tick = tick;
+            this.baseMana = baseMana;
+            this.upkeepClaimed = upkeepClaimed;
+            this.upkeepReturned = upkeepReturned;
+        }
+
+        boolean currentFor(ServerPlayer player, Reservation exactIssued) {
+            return payer == player && issued == exactIssued && currentPayer(player, level) && level.getGameTime() == tick;
+        }
+
+        double baseMana() { return baseMana; }
+        double upkeepClaimed() { return upkeepClaimed; }
+        double upkeepReturned() { return upkeepReturned; }
+    }
+
+    /** A trusted server coordinator supplies the exact paired proposal; this is not a wire entry point. */
+    record CopperStage(BlockPos focus, Energy.Cell focusBefore, Energy.Cell focusAfter,
+                       BlockPos receiver, Energy.Cell receiverBefore, Energy.Cell receiverAfter) {
+        CopperStage {
+            focus = Objects.requireNonNull(focus).immutable();
+            receiver = Objects.requireNonNull(receiver).immutable();
+            Objects.requireNonNull(focusBefore);
+            Objects.requireNonNull(focusAfter);
+            Objects.requireNonNull(receiverBefore);
+            Objects.requireNonNull(receiverAfter);
+        }
+
+        private boolean boundedPlainHeat() {
+            int added = focusAfter.heat() + receiverAfter.heat() - focusBefore.heat() - receiverBefore.heat();
+            return focus.distManhattan(receiver) == 1 && added > 0 && added <= Energy.Op.HEAT.max
+                    && plain(focusBefore) && plain(focusAfter) && plain(receiverBefore) && plain(receiverAfter);
+        }
+
+        private static boolean plain(Energy.Cell cell) {
+            return cell.insulatedUntil() == 0 && cell.heat() >= Energy.AMBIENT && cell.heat() < Energy.CONTACT_THRESHOLD;
+        }
+    }
+
+    static final class AtomicBarePayment {
+        private final ActiveReservation active;
+        private final long tick;
+        private final ExactPurse before;
+        private boolean terminal;
+
+        private AtomicBarePayment(ActiveReservation active, long tick, ExactPurse before) {
+            this.active = active;
+            this.tick = tick;
+            this.before = before;
+        }
+    }
+
+    /** Same-tick terminal handoff; claiming this is not a lesson, receipt broadcast or route proof. */
+    static final class DeferredBareTerminal {
+        private final PaidCastReceipt payment;
+        private boolean claimed;
+
+        private DeferredBareTerminal(PaidCastReceipt payment) { this.payment = payment; }
+
+        // The final trusted coordinator may claim this only after its actual
+        // matching immutable physical revision has been installed.
+        Optional<PaidCastReceipt> claimForCoordinator(ServerPlayer owner, Reservation exact) {
+            if (!payment.currentFor(owner, exact) || claimed) return Optional.empty();
+            claimed = true;
+            return Optional.of(payment);
+        }
+    }
+
+    static final class AtomicBareResult {
+        private final Settlement settlement;
+        private final PaidCastReceipt payment;
+        private final DeferredBareTerminal terminal;
+        private final boolean refundPending;
+
+        private AtomicBareResult(Settlement settlement, PaidCastReceipt payment, boolean refundPending) {
+            this.settlement = settlement;
+            this.payment = payment;
+            this.terminal = payment == null ? null : new DeferredBareTerminal(payment);
+            this.refundPending = refundPending;
+        }
+
+        Settlement settlement() { return settlement; }
+        Optional<PaidCastReceipt> payment() { return Optional.ofNullable(payment); }
+        Optional<DeferredBareTerminal> deferredTerminal() { return Optional.ofNullable(terminal); }
+        boolean refundPending() { return refundPending; }
+    }
+
+    private record ExactPurse(double available, double capacity, String rituals) { }
+
+    /** Create one same-tick decision capability for an already-held, exact plain thermal BARE escrow. */
+    static Optional<AtomicBarePayment> prepareAtomicBarePayment(ServerPlayer owner, Reservation exact) {
+        if (!isLiveExactReservation(owner, exact) || owner.isCreative()) return Optional.empty();
+        var active = ACTIVE.get(exact.id());
+        var quote = active.escrow().quote();
+        if (active.atomicPayment != null || !exact.thermal() || quote.method() != CastingMethod.BARE
+                || quote.loadout().totalUnits() != 0 || quote.loadout().offeringUnits() != 0
+                || !quote.contributions().isEmpty() || active.upkeepClaimed || !active.scrollRefund().isEmpty()
+                || active.upkeepReserved != policy().floors().upkeep()) return Optional.empty();
+        double base = active.escrow().reservedMana();
+        var purse = exactPurse(owner);
+        if (purse == null || !boundedExact(base) || base <= 0 || !boundedExact(active.upkeepReserved)
+                || activeCount(owner.getUUID()) != 1
+                || purse.available + base + active.upkeepReserved > purse.capacity) return Optional.empty();
+        // Separate from a durable cooperative hold; no concurrent settlement or reseeding.
+        try {
+            if (!RitualEscrowStore.decode(purse.rituals, policy()).escrows().isEmpty()) return Optional.empty();
+        } catch (IllegalArgumentException invalidRitualState) {
+            return Optional.empty();
+        }
+        var token = new AtomicBarePayment(active, active.level.getGameTime(), purse);
+        active.atomicPayment = token;
+        return Optional.of(token);
+    }
+
+    /**
+     * The only callback is a trusted, read-only decision while both copper
+     * readings are private. It may reject/throw, but must not mutate player/world,
+     * invoke gameplay, dispatch a packet/event, or publish a lattice. ThermalStorage
+     * owns the reversible writes. This primitive never runs ordinary success
+     * hooks: a future coordinator must first install its matching physical
+     * ledger revision, then explicitly claim the private terminal handoff.
+     */
+    static AtomicBareResult settleAtomicBareCopper(AtomicBarePayment token, CopperStage copper,
+            BooleanSupplier approveStagedHeat) {
+        if (token == null || !token.active.level.getServer().isSameThread() || token.terminal)
+            return unchangedAtomic();
+        var active = token.active;
+        // A recursive invocation while this exact token is in its private decision
+        // must not consume the outer transaction or release its still-held escrow.
+        if (active.atomicDeciding) return unchangedAtomic();
+        token.terminal = true;
+        if (active.atomicPayment != token) return unchangedAtomic();
+        if (!atomicCurrent(token, token.before.available)) return refundAtomic(active);
+
+        var owner = active.payer();
+        var exact = active.issued;
+        if (copper == null || approveStagedHeat == null || !copper.boundedPlainHeat())
+            return refundAtomic(active);
+
+        double successBalance = token.before.available + active.upkeepReserved;
+        boolean[] provisionallyCredited = {false};
+        boolean copperCommitted = false;
+        boolean walletStillOwned = true;
+        active.atomicDeciding = true;
+        try {
+            copperCommitted = ThermalStorage.get(active.level).compareAndStageCopper(owner, token.tick,
+                    copper.focus, copper.focusBefore, copper.focusAfter,
+                    copper.receiver, copper.receiverBefore, copper.receiverAfter, () -> {
+                        if (!atomicCurrent(token, token.before.available) || !approveStagedHeat.getAsBoolean()
+                                || !atomicCurrent(token, token.before.available)) return false;
+                        // MANA has no attachment sync handler. This is only the already
+                        // validated, reversible return of the existing mandatory floor.
+                        owner.setData(PlayerAttachmentContent.MANA, successBalance);
+                        provisionallyCredited[0] = true;
+                        return true;
+                    });
+        } catch (RuntimeException | AssertionError | LinkageError rejected) {
+            // ThermalStorage already restored both sites while unwinding.
+            VectorRegnumMod.LOGGER.warn("Rejected private copper settlement before publication", rejected);
+        } finally {
+            try {
+                if (!copperCommitted && provisionallyCredited[0]) {
+                    var current = exactPurse(owner);
+                    // Do not erase an unrelated or unauthorized balance change.
+                    if (current == null || current.available != successBalance) {
+                        walletStillOwned = false;
+                        VectorRegnumMod.LOGGER.warn("Atomic copper rejection cannot identify the staged wallet; exact hold retained");
+                    } else {
+                        owner.setData(PlayerAttachmentContent.MANA, token.before.available);
+                    }
+                }
+            } finally {
+                active.atomicDeciding = false;
+            }
+        }
+        if (!copperCommitted) return walletStillOwned ? refundAtomic(active) : pendingAtomicRefund(active);
+
+        // The deterministic thermal helper has completed its final site/actor
+        // checks; the only wallet write was already verified privately. No
+        // user hooks, calls out, new funds or fallible settlement callbacks here.
+        ACTIVE.remove(exact.id());
+        var terminal = active.escrow().settle(ResourceEscrow.Outcome.SUCCESS);
+        var settlement = new Settlement(ResourceEscrow.Outcome.SUCCESS, terminal.state(), true);
+        var receipt = new PaidCastReceipt(owner, active.level, exact, token.tick,
+                terminal.manaConsumed(), 0, active.upkeepReserved);
+        return new AtomicBareResult(settlement, receipt, false);
+    }
+
+    private static AtomicBareResult refundAtomic(ActiveReservation active) {
+        var payer = active.payer();
+        var exact = active.issued;
+        // An expired candidate can still refund its exact live original payer.
+        // Detached, separately claimed or insolvent holds remain available to
+        // existing lifecycle cleanup, explicitly visible in the private result.
+        if (ACTIVE.get(exact.id()) != active) return unchangedAtomic();
+        var purse = exactPurse(payer);
+        if (!currentPayer(payer, payer.serverLevel()) || payer.serverLevel().getServer() != active.level.getServer()
+                || active.upkeepClaimed || active.atomicDeciding || purse == null)
+            return pendingAtomicRefund(active);
+        var outcome = ResourceEscrow.Outcome.POLICY_REJECTED;
+        var terminal = active.escrow().settle(outcome);
+        double refunded = purse.available + terminal.manaRefunded() + active.upkeepReserved;
+        double otherHolds = ACTIVE.values().stream()
+                .filter(other -> other != active && other.owner().equals(active.owner()))
+                .mapToDouble(other -> other.escrow().reservedMana() + (other.upkeepClaimed ? 0 : other.upkeepReserved))
+                .sum();
+        double ritualHolds;
+        try {
+            ritualHolds = RitualEscrowStore.decode(purse.rituals, policy()).escrows().values().stream()
+                    .mapToDouble(RitualEscrowStore.Escrow::totalMana).sum();
+        } catch (IllegalArgumentException corruptRitualHold) {
+            VectorRegnumMod.LOGGER.warn("Atomic copper rejection has invalid ritual accounting; exact hold retained", corruptRitualHold);
+            return pendingAtomicRefund(active);
+        }
+        if (!(refunded + otherHolds + ritualHolds <= purse.capacity)) return pendingAtomicRefund(active);
+        // This exact branch has no reagents, scroll, lease or terminal UI to
+        // refund. Do the same finite base-plus-floor refund quietly, without
+        // removing the hold before the prevalidated attachment update.
+        payer.setData(PlayerAttachmentContent.MANA, refunded);
+        ACTIVE.remove(exact.id());
+        return new AtomicBareResult(new Settlement(outcome, terminal.state(), true), null, false);
+    }
+
+    private static AtomicBareResult pendingAtomicRefund(ActiveReservation active) {
+        return new AtomicBareResult(unchanged(ResourceEscrow.Outcome.POLICY_REJECTED), null,
+                ACTIVE.get(active.issued.id()) == active);
+    }
+
+    private static AtomicBareResult unchangedAtomic() {
+        return new AtomicBareResult(unchanged(ResourceEscrow.Outcome.POLICY_REJECTED), null, false);
+    }
+
+    private static boolean atomicCurrent(AtomicBarePayment token, double balance) {
+        var active = token.active;
+        var payer = active.payer();
+        if (!currentPayer(payer, active.level) || payer.isCreative() || active.level.getGameTime() != token.tick
+                || ACTIVE.get(active.issued.id()) != active || active.upkeepClaimed || activeCount(payer.getUUID()) != 1
+                || active.upkeepReserved != policy().floors().upkeep()) return false;
+        var current = exactPurse(payer);
+        return current != null && current.available == balance && current.capacity == token.before.capacity
+                && current.rituals.equals(token.before.rituals);
+    }
+
+    private static ExactPurse exactPurse(ServerPlayer payer) {
+        double available = payer.getExistingData(PlayerAttachmentContent.MANA).orElse(ManaData.STARTING_MANA);
+        double capacity = payer.getExistingData(PlayerAttachmentContent.MANA_CAPACITY).orElse(ManaData.STARTING_CAPACITY);
+        return boundedExact(available) && boundedExact(capacity) && available <= capacity
+                ? new ExactPurse(available, capacity, payer.getExistingData(PlayerAttachmentContent.RITUAL_ESCROWS).orElse(""))
+                : null;
+    }
+
+    private static boolean boundedExact(double mana) {
+        double quanta = mana * LocalManaExchange.QUANTA_PER_MANA;
+        return Double.isFinite(mana) && mana >= 0 && mana <= ManaData.MAX_CAPACITY && quanta == Math.rint(quanta);
     }
 
     /**
@@ -349,7 +795,7 @@ public final class CastingResourceService {
             return reservation.quote().finalCost().upkeep();
         }
         ActiveReservation active = ACTIVE.get(reservation.id());
-        if (active == null || active.upkeepClaimed) return 0.0;
+        if (active == null || active.atomicDeciding || active.upkeepClaimed) return 0.0;
         active.upkeepClaimed = true;
         return active.upkeepReserved;
     }
@@ -359,11 +805,24 @@ public final class CastingResourceService {
         Objects.requireNonNull(reservation, "reservation");
         if (!reservation.funded()) return;
         ActiveReservation active = ACTIVE.get(reservation.id());
-        if (active != null) active.upkeepClaimed = false;
+        if (active != null && !active.atomicDeciding) active.upkeepClaimed = false;
     }
 
     public static int refundOwner(ServerPlayer player, ResourceEscrow.Outcome outcome) {
-        return refundOwner(player.getUUID(), outcome);
+        Objects.requireNonNull(player, "player");
+        if (outcome.consumesResources()) throw new IllegalArgumentException("refund outcome required");
+        List<UUID> ids = ACTIVE.entrySet().stream()
+                .filter(entry -> entry.getValue().owner().equals(player.getUUID()))
+                .map(Map.Entry::getKey).toList();
+        int refunded = 0;
+        for (UUID id : ids) {
+            ActiveReservation active = ACTIVE.get(id);
+            if (active == null) continue;
+            Reservation reservation = new Reservation(id, active.escrow().quote(),
+                    Math.max(1, (int) Math.ceil(active.escrow().quote().finalCost().castingTime())), true);
+            if (settle(player, reservation, outcome).changed()) refunded++;
+        }
+        return refunded;
     }
 
     public static int refundOwner(UUID owner, ResourceEscrow.Outcome outcome) {
@@ -674,7 +1133,10 @@ public final class CastingResourceService {
         }
     }
 
-    public record Reservation(UUID id, CastQuote quote, int castingTicks, boolean funded) {
+    public record Reservation(UUID id, CastQuote quote, int castingTicks, boolean funded, boolean thermal) {
+        public Reservation(UUID id, CastQuote quote, int castingTicks, boolean funded) {
+            this(id, quote, castingTicks, funded, false);
+        }
         public Reservation {
             Objects.requireNonNull(quote, "quote");
             if (castingTicks < 1) throw new IllegalArgumentException("casting ticks must be positive");
@@ -688,14 +1150,27 @@ public final class CastingResourceService {
 
     private static final class ActiveReservation {
         private final ServerPlayer payer;
+        private final ServerLevel level;
+        private final Reservation issued;
         private final ResourceEscrow escrow;
         private final ItemStack scrollRefund;
         private final double upkeepReserved;
+        private final boolean capturedAtomically;
         private boolean upkeepClaimed;
+        private boolean atomicDeciding;
+        private AtomicBarePayment atomicPayment;
 
-        private ActiveReservation(ServerPlayer payer, ResourceEscrow escrow,
+        private ActiveReservation(ServerPlayer payer, Reservation issued, ResourceEscrow escrow,
                 ItemStack scrollRefund, double upkeepReserved) {
+            this(payer, issued, escrow, scrollRefund, upkeepReserved, false);
+        }
+
+        private ActiveReservation(ServerPlayer payer, Reservation issued, ResourceEscrow escrow,
+                ItemStack scrollRefund, double upkeepReserved, boolean capturedAtomically) {
+            this.capturedAtomically = capturedAtomically;
             this.payer = Objects.requireNonNull(payer, "payer");
+            level = payer.serverLevel();
+            this.issued = Objects.requireNonNull(issued, "issued");
             this.escrow = Objects.requireNonNull(escrow, "escrow");
             this.scrollRefund = Objects.requireNonNull(scrollRefund, "scrollRefund");
             if (!Double.isFinite(upkeepReserved) || upkeepReserved < 0.0) {

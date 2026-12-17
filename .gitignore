@@ -8,3 +8,5 @@
 .vscode/
 *.log
 hs_err_pid*
+__pycache__/
+*.pyc

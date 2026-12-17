@@ -1,14 +1,19 @@
 package vectorregnum.neoforge.editor;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import vectorregnum.core.circle.CirclePersistence;
 import vectorregnum.core.circle.SpellMedium;
 import vectorregnum.neoforge.CircleAuthoringService;
+import vectorregnum.neoforge.multiplayer.PlayerRequestRateLimiter;
 
 /** Server-authoritative gateway for the graphical editor request protocol. */
 public final class CircleEditorNetworking {
+    private static final PlayerRequestRateLimiter REQUEST_LIMITER =
+            PlayerRequestRateLimiter.INSTANCE;
+
     private CircleEditorNetworking() {
     }
 
@@ -21,11 +26,27 @@ public final class CircleEditorNetworking {
     /** Handles requests on NeoForge's main server thread (the registrar default). */
     public static void handlePayload(CircleEditorPayload payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
+            if (!REQUEST_LIMITER.tryAcquire(player.getUUID(),
+                    PlayerRequestRateLimiter.Channel.EDITOR,
+                    player.serverLevel().getGameTime()).accepted()) {
+                return;
+            }
             handle(player, payload);
         }
     }
 
+    /** Clears retained request admission state when the authenticated player disconnects. */
+    public static void onDisconnect(ServerPlayer player) {
+        if (player != null) {
+            REQUEST_LIMITER.clear(player.getUUID());
+        }
+    }
+
     private static void handle(ServerPlayer player, CircleEditorPayload payload) {
+        if (payload.action().equals("copy_held")) {
+            handleCopyHeld(player, payload);
+            return;
+        }
         String status;
         boolean bindable = false;
         try {
@@ -92,6 +113,25 @@ public final class CircleEditorNetworking {
             status = "Rejected: " + safeMessage(exception);
         }
         send(player, status, bindable);
+    }
+
+    private static void handleCopyHeld(ServerPlayer player, CircleEditorPayload payload) {
+        if (!payload.data().isEmpty()) {
+            player.sendSystemMessage(Component.literal("Copy held takes no client data."), true);
+            return;
+        }
+        try {
+            var result = CircleAuthoringService.copyHeldArtifactResult(player);
+            if (result == CircleAuthoringService.CopyHeldResult.EDITOR_UNAVAILABLE) {
+                // Ineligible actors do not open or materialize a server editor session.
+                player.sendSystemMessage(Component.literal(result.message()), true);
+                return;
+            }
+            send(player, result.message(), false);
+        } catch (RuntimeException exception) {
+            player.sendSystemMessage(Component.literal(
+                    "The copy could not be confirmed. Reopen the editor to check your draft."), true);
+        }
     }
 
     public static void send(ServerPlayer player, String status, boolean bindable) {

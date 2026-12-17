@@ -1,0 +1,187 @@
+package vectorregnum.neoforge.master;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import vectorregnum.core.Element;
+import vectorregnum.core.casting.CastCost;
+import vectorregnum.core.casting.CastingMethod;
+import vectorregnum.core.casting.CastingPolicy;
+import vectorregnum.core.casting.ReagentKind;
+import vectorregnum.core.casting.ReagentLoadout;
+import vectorregnum.core.physics.Energy;
+import vectorregnum.core.vm2.VmFault;
+import vectorregnum.neoforge.LibraryEditableCircles;
+import vectorregnum.neoforge.editor.CircleEditorInteraction;
+import vectorregnum.neoforge.editor.SigilPalette;
+import vectorregnum.neoforge.progression.ProgressionSpellLibrary;
+
+class MasterBookTest {
+    @Test void coversRegisteredVocabularyAndFitsThePageCodec() {
+        var pages = MasterBook.reference();
+        for (var entry : SigilPalette.defaults().entries())
+            assertTrue(pages.stream().anyMatch(p -> p.title().equals(entry.id())), entry.id());
+        for (var spell : ProgressionSpellLibrary.ALL)
+            assertTrue(pages.stream().anyMatch(p -> p.title().equals(spell.title())
+                    && p.body().contains("EXECUTE")), spell.id());
+        for (var e : Element.values())
+            assertTrue(pages.stream().anyMatch(p -> p.title().equals("Affinity / " + e.id())));
+        for (var page : pages) {
+            assertTrue(page.title().length() <= 128 && page.body().length() <= 8192, page.title());
+        }
+    }
+
+    @Test void coversEveryPackagedCraftingRecipeExactlyOnce() throws IOException {
+        List<String> expected;
+        Path root = locateRecipeRoot();
+        try (var files = Files.walk(root)) {
+            expected = files.filter(Files::isRegularFile)
+                    .map(root::relativize)
+                    .map(path -> path.toString().replace(path.getFileSystem().getSeparator(), "/"))
+                    .filter(name -> name.endsWith(".json"))
+                    .map(name -> "Recipe / " + name.substring(0, name.length() - ".json".length()))
+                    .sorted().toList();
+        }
+        assertFalse(expected.isEmpty(), "missing packaged crafting recipes");
+        var actual = MasterBook.reference().stream().map(MasterBook.Page::title)
+                .filter(title -> title.startsWith("Recipe / ")).sorted().toList();
+        assertEquals(expected, actual);
+    }
+
+    private static Path locateRecipeRoot() {
+        for (Path directory = Path.of("").toAbsolutePath(); directory != null; directory = directory.getParent()) {
+            Path root = directory.resolve("src/main/resources/data/vector_regnum/recipe");
+            if (Files.isDirectory(root)) return root;
+        }
+        throw new IllegalStateException("could not locate Vector-Regnum recipe resources");
+    }
+
+    @Test void searchIncludesBodyAndLiveSettings() {
+        assertTrue(MasterBook.reference().stream().anyMatch(p -> p.matches("SPATIAL DISTORTION")
+                && p.matches("3100")));
+        assertTrue(MasterBook.policy(CastingPolicy.canonical()).matches("quartz"));
+    }
+
+    @Test void everyLibraryReferenceListsItsActualEditableSigilsInOrder() {
+        var pages = MasterBook.reference();
+        var palette = SigilPalette.defaults();
+        for (var spell : ProgressionSpellLibrary.ALL) {
+            var page = pages.stream().filter(candidate -> candidate.title().equals(spell.title()))
+                    .findFirst().orElseThrow();
+            var lines = page.body().lines().filter(line -> line.matches("[0-9]+,[0-9]+  .*")).toList();
+            var order = LibraryEditableCircles.copy(spell).executionOrder();
+            assertEquals(order.size(), lines.size(), spell.id());
+            for (int index = 0; index < order.size(); index++) {
+                var sigil = order.get(index);
+                String label = sigil.coordinate().ring() + "," + sigil.coordinate().clockwiseSlot()
+                        + "  " + sigil.type();
+                String line = lines.get(index);
+                assertTrue(line.equals(label) || line.startsWith(label + " "), spell.id() + ": " + label);
+                var tokens = CircleEditorInteraction.parseParameterInput(line.substring(label.length()).strip());
+                assertEquals(sigil.parameters(), palette.entry(sigil.type()).orElseThrow().parseParameters(tokens),
+                        spell.id() + " exact typed parameters for " + label);
+            }
+        }
+    }
+
+    @Test void everyLibraryPageExplainsTheLiveEffectGuardAndNormalDraftPath() {
+        var expected = Map.ofEntries(
+                Map.entry("ember_lance", List.of("one fire-element magic hit", "no visible target")),
+                Map.entry("chain_ice", List.of("to each of up to 4", "caster-centered 7-block search", "160 ticks", "no eligible hostile")),
+                Map.entry("gravity_slam", List.of("one downward impulse", "caster-centered 5-block search", "protected")),
+                Map.entry("fireball", List.of("outward knockback", "6 eligible living targets in a 3-block impact box", "does not ignite or break blocks")),
+                Map.entry("storm_arc", List.of("immediate lightning-element", "6 nearby permitted hostile", "8-block search")),
+                Map.entry("tidal_prison", List.of("slowness iii for 120 ticks", "6 nearby permitted hostile", "no damage")),
+                Map.entry("aegis_shell", List.of("resistance ii and absorption ii", "120 ticks", "not set a shared shield")),
+                Map.entry("kinetic_ward", List.of("one outward impulse", "4-block search", "80-tick duration setting is not a repeating push field")),
+                Map.entry("stone_aegis", List.of("resistance ii and absorption ii", "160 ticks", "not set a shared shield")),
+                Map.entry("vector_step", List.of("one impulse on the caster", "no target block is required", "not teleportation")),
+                Map.entry("featherfall", List.of("slow falling i to the caster for 200 ticks", "does not retroactively heal")),
+                Map.entry("teleport", List.of("cell outside its struck face", "collision-free", "reserved spatial cost is refused")),
+                Map.entry("mage_light", List.of("empty, permitted cell", "1200 ticks", "not permission to overwrite")),
+                Map.entry("excavate", List.of("visible loaded block", "one block in each direction", "all block entities")),
+                Map.entry("stoneweave", List.of("one visible target to ordinary stone", "protected cells are not replaced", "not creation")),
+                Map.entry("life_sense", List.of("private outline", "within 16 blocks", "invisible actors, spectators, unloaded sightlines")),
+                Map.entry("ore_resonance", List.of("up to 32", "12 blocks", "can mark through walls", "skips unloaded or protected cells")),
+                Map.entry("sentry_pulse", List.of("one arcane magic hit each", "up to 3 nearby permitted hostile", "12-block search", "no persistent sentry")),
+                Map.entry("harvest_cycle", List.of("aiming skyward", "100-tick wait", "6 blocks horizontally", "up to 8 passes", "32 crops", "4,096 examined cells", "does not replant")),
+                Map.entry("redstone_oracle", List.of("at most 32 nearby hostile candidates", "8 blocks", "occluded or protected", "15-strength", "100 ticks", "no eligible hostile or outlet")));
+        var pages = MasterBook.reference();
+        assertEquals(ProgressionSpellLibrary.BY_ID.keySet(), expected.keySet());
+        for (var spell : ProgressionSpellLibrary.ALL) {
+            var matches = pages.stream().filter(page -> page.title().equals(spell.title())).toList();
+            assertEquals(1, matches.size(), spell.id());
+            var page = matches.getFirst();
+            var effect = page.body().lines().filter(line -> line.startsWith("Effect and limits: "))
+                    .findFirst().orElseThrow().toLowerCase(java.util.Locale.ROOT);
+            for (String phrase : expected.get(spell.id()))
+                assertTrue(effect.contains(phrase), spell.id() + " effect should explain " + phrase);
+            assertTrue(page.matches(spell.id() + " effect limits"), spell.id());
+            assertTrue(page.body().contains("/vectorregnum library cast " + spell.id())
+                    && page.body().contains("only if ordered sigils and typed values match")
+                    && page.body().contains("/vectorregnum circle cast uses your actual draft")
+                    && page.body().contains("Operator players can load"), spell.id());
+        }
+    }
+
+    @Test void everyEnergyOperationHasOneDetailedAndSearchableReference() {
+        var pages = MasterBook.reference();
+        var opPages = pages.stream().filter(page -> page.title().startsWith("Energy opcode / ")).toList();
+        assertEquals(Energy.Op.values().length, opPages.size());
+        for (var op : Energy.Op.values()) {
+            var id = "VM_" + op.name();
+            var matches = opPages.stream().filter(page -> page.title().equals("Energy opcode / " + id)).toList();
+            assertEquals(1, matches.size(), id);
+            var page = matches.getFirst();
+            assertTrue(page.body().startsWith("Required: integer 1.." + op.max + "\n\n"), id);
+            assertTrue(page.matches(id + " required"), id);
+            assertTrue(page.body().contains("See ") && page.body().length() > 120, id);
+            assertFalse(page.body().endsWith(op.hint), id + " needs more than the palette hint");
+            assertTrue(page.title().length() <= 128 && page.body().length() <= 8192, id);
+        }
+    }
+
+    @Test void workedMediaPricesUseLiveFloorsAndActualMethodTiming() {
+        var canonical = MasterBook.policy(CastingPolicy.canonical());
+        var floors = new CastCost(84, 24.25, 9, 1.5);
+        var raised = new CastingPolicy(floors, CastCost.ZERO, 0, 0, 3);
+        var livePage = MasterBook.policy(raised);
+        for (var method : List.of(CastingMethod.BARE, CastingMethod.ENGRAVING,
+                CastingMethod.SPELLBOOK, CastingMethod.SCROLL, CastingMethod.RITUAL)) {
+            var expected = new CastCost(84, Math.max(24.25, method.baseCastingTicks(5)), 9, 1.5);
+            var row = livePage.body().lines().filter(line -> line.startsWith(method.stableId() + " / "))
+                    .findFirst().orElseThrow();
+            assertTrue(row.startsWith(method.stableId() + " / " + MasterBook.cost(expected)));
+            assertTrue(row.contains((int) Math.ceil(expected.castingTime()) + " whole wind-up ticks"));
+            assertTrue(row.contains("93.00 μ initial reserve"));
+            assertTrue(canonical.body().lines().anyMatch(line -> line.startsWith(method.stableId() + " / ")));
+            assertEquals(method.requiresOffering(), row.contains("1 staged quartz"));
+            assertEquals(method.singleUse(), row.contains("1 physical scroll"));
+        }
+        var noOfferings = new CastingPolicy(floors, CastCost.ZERO, 0, 0, 0);
+        assertTrue(MasterBook.policy(noOfferings).body().contains("ritual / no offering allowed by this policy"));
+        assertTrue(livePage.body().length() <= 8192);
+    }
+
+    @Test void diagnosticsAndWorkedQuoteUseCurrentDefinitions() {
+        var pages = MasterBook.reference();
+        for (var fault : VmFault.Code.values()) {
+            assertTrue(pages.stream().anyMatch(page -> page.matches(fault.name() + " diagnosis")), fault.name());
+        }
+        assertFalse(pages.stream().anyMatch(page -> page.matches("spell nonexistentlookup")));
+
+        var policy = new CastingPolicy(new CastCost(51, 23, 3, 2), new CastCost(12, 0, 0, 0),
+                1, 1, 0, Map.of(ReagentKind.MANA, new CastCost(7, 0, 0, 0)));
+        var loadout = ReagentLoadout.of(ReagentKind.MANA, 1, policy);
+        var expected = policy.quote(CastingMethod.BARE, policy.floors(), loadout).finalCost();
+        var live = MasterBook.policy(policy);
+        assertTrue(live.body().contains("Allowed amethyst units: 1"));
+        assertTrue(live.body().contains("Final quote: " + MasterBook.cost(expected)));
+        assertFalse(MasterBook.policy(CastingPolicy.canonical()).body().contains("Final quote: " + MasterBook.cost(expected)));
+    }
+}

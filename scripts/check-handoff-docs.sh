@@ -28,8 +28,20 @@ grep -Fq '26. [x] **Recovered-mechanic security and accessibility hardening.**' 
     ROADMAP.md || die 'ROADMAP.md does not mark priority 26 complete'
 grep -Fq '27. [x] **Versioned SMP integration API.**' \
     ROADMAP.md || die 'ROADMAP.md does not mark priority 27 complete'
-grep -Fq '"version": 14' src/main/resources/assets/vector_regnum/guide/field_manual.json \
-    || die 'Field Manual is not at the current priority-27 version'
+grep -Fq '28. [x] **Configuration, balance, profiling, abuse, and compatibility.**' \
+    ROADMAP.md || die 'ROADMAP.md does not mark priority 28 complete'
+grep -Fq '29. [x] Release packaging:' ROADMAP.md \
+    || die 'ROADMAP.md does not mark priority 29 complete'
+grep -Fq '30. [x] Create a public showcase' ROADMAP.md \
+    || die 'ROADMAP.md does not mark priority 30 complete'
+for guide in field_manual field_manual_es_es; do
+    grep -Fq '"version": 16' "src/main/resources/assets/vector_regnum/guide/$guide.json" \
+        || die "Field Manual $guide does not match the development guide version"
+done
+grep -Fq '353 passing JUnit tests and' AGENTS.md \
+    || die 'AGENTS.md does not record the current priority-29 test totals'
+grep -Fq 'Priority 30a (Modrinth publication) is the first unfinished canonical item.' AGENTS.md \
+    || die 'AGENTS.md does not identify priority 30a as the next work'
 
 grep -Fq '**Execution-host policy (Ian, 2026-08-27):** Hermes is the default' \
     AGENTS.md || die 'AGENTS.md lost the Hermes-first, approval-gated NixOS policy'
@@ -46,6 +58,14 @@ grep -Fq 'Use OpenAI Codex subagents only' AGENTS.md \
     || die 'priority-25 verifier is missing or not executable'
 [[ -x scripts/verify-priority27.sh ]] \
     || die 'priority-27 verifier is missing or not executable'
+[[ -x scripts/verify-priority28.sh ]] \
+    || die 'priority-28 verifier is missing or not executable'
+[[ -x scripts/report-priority28-balance.sh ]] \
+    || die 'priority-28 balance reporter is missing or not executable'
+[[ -x scripts/profile-priority28.sh ]] \
+    || die 'priority-28 profiler is missing or not executable'
+[[ -x scripts/priority28-pack-gate.sh ]] \
+    || die 'priority-28 target-pack gate is missing or not executable'
 grep -Fq '"$remote_dir/scripts/hermes-reset-test-world.sh"' scripts/hermes-client.sh \
     || die 'Hermes client startup no longer resets generated test-world state'
 grep -Fq 'the test world'"'"'s generated/world state while preserving playerdata,' \
@@ -106,6 +126,12 @@ readonly -a STALE_CLAIMS=(
     'priority 27 is the first unfinished'
     'priority 27 remains unfinished'
     'priority 27 is next'
+    'priority 28 is the first unfinished'
+    'priority 28 remains unfinished'
+    'priority 28 is next'
+    'priority 29 is the first unfinished'
+    'priority 29 remains active'
+    'priority 29 is next'
     'captured hermes frame still needs'
     'awaiting only direct inspection'
     'field manual v11 with exact crystal/media/infrastructure recipes and commands'
@@ -123,12 +149,12 @@ readonly -a STALE_CLAIMS=(
 )
 
 for stale_claim in "${STALE_CLAIMS[@]}"; do
-    if matches="$(rg -n -i -F -- "$stale_claim" "${LIVE_HANDOFF_DOCS[@]}" || true)" && \
+    if matches="$(grep -n -i -F -- "$stale_claim" "${LIVE_HANDOFF_DOCS[@]}" || true)" && \
             [[ -n "$matches" ]]; then
         printf '%s\n' "$matches" >&2
         die "found stale claim: $stale_claim"
     fi
 done
 
-printf 'HANDOFF_DOCS_OK priority20a=complete priority21=complete priority22=complete priority23=complete priority24=complete priority25=complete priority26=complete priority27=complete priority28=next hermes_first=true luna_max=true checked_files=%d\n' \
+printf 'HANDOFF_DOCS_OK priority20a=complete priority21=complete priority22=complete priority23=complete priority24=complete priority25=complete priority26=complete priority27=complete priority28=complete priority29=complete priority30=complete priority30a=next hermes_first=true luna_max=true checked_files=%d\n' \
     "${#LIVE_HANDOFF_DOCS[@]}"

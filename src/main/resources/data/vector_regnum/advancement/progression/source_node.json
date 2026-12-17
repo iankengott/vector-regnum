@@ -1,20 +1,38 @@
 {
-  "parent": "vector_regnum:progression/crystal_harvest",
+  "parent": "vector_regnum:progression/crystal_discovery",
   "display": {
     "icon": { "id": "vector_regnum:mana_crystal_node" },
-    "title": "A Font, Not a Flask",
-    "description": "Place an immovable mana source and build your magic around it",
+    "title": {
+      "translate": "advancements.vector_regnum.progression.source_node.title"
+    },
+    "description": {
+      "translate": "advancements.vector_regnum.progression.source_node.description"
+    },
     "frame": "goal",
     "show_toast": true,
     "announce_to_chat": false,
     "hidden": false
   },
   "criteria": {
-    "obtain_source": {
-      "trigger": "minecraft:inventory_changed",
+    "place_source": {
+      "trigger": "minecraft:placed_block",
       "conditions": {
-        "items": [
-          { "items": "vector_regnum:mana_crystal_node" }
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "block": {
+                "blocks": ["vector_regnum:mana_crystal_node"],
+                "state": { "natural": "false" }
+              }
+            }
+          },
+          {
+            "condition": "minecraft:match_tool",
+            "predicate": {
+              "items": ["vector_regnum:mana_crystal_node"]
+            }
+          }
         ]
       }
     }

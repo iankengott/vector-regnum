@@ -1,6 +1,152 @@
 {
-  "parent": "minecraft:item/generated",
+  "parent": "minecraft:block/block",
   "textures": {
-    "layer0": "minecraft:item/amethyst_shard"
-  }
+    "particle": "vector_regnum:item/foundry_mana_crystal_shard",
+    "surface": "vector_regnum:item/foundry_mana_crystal_shard"
+  },
+  "elements": [
+    {
+      "from": [6, 2, 6],
+      "to": [10, 13, 10],
+      "rotation": {
+        "origin": [8, 7.5, 8],
+        "axis": "z",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {
+          "texture": "#surface",
+          "uv": [8, 0, 16, 8]
+        },
+        "east": {
+          "texture": "#surface",
+          "uv": [0, 0, 8, 8]
+        },
+        "south": {
+          "texture": "#surface",
+          "uv": [0, 0, 8, 8]
+        },
+        "west": {
+          "texture": "#surface",
+          "uv": [8, 0, 16, 8]
+        },
+        "up": {
+          "texture": "#surface",
+          "uv": [0, 0, 8, 8]
+        },
+        "down": {
+          "texture": "#surface",
+          "uv": [0, 8, 8, 16]
+        }
+      }
+    },
+    {
+      "from": [7, 1.5, 6],
+      "to": [11, 5.5, 11],
+      "rotation": {
+        "origin": [9, 3.5, 8.5],
+        "axis": "y",
+        "angle": 22.5
+      },
+      "faces": {
+        "north": {
+          "texture": "#surface",
+          "uv": [0, 8, 8, 16]
+        },
+        "east": {
+          "texture": "#surface",
+          "uv": [0, 0, 8, 8]
+        },
+        "south": {
+          "texture": "#surface",
+          "uv": [0, 0, 8, 8]
+        },
+        "west": {
+          "texture": "#surface",
+          "uv": [8, 0, 16, 8]
+        },
+        "up": {
+          "texture": "#surface",
+          "uv": [0, 0, 8, 8]
+        },
+        "down": {
+          "texture": "#surface",
+          "uv": [0, 8, 8, 16]
+        }
+      }
+    },
+    {
+      "from": [8.8, 7.7, 6.6],
+      "to": [12.1, 12.1, 10],
+      "rotation": {
+        "origin": [10.45, 9.9, 8.3],
+        "axis": "z",
+        "angle": 45
+      },
+      "faces": {
+        "north": {
+          "texture": "#surface",
+          "uv": [8, 0, 16, 8]
+        },
+        "east": {
+          "texture": "#surface",
+          "uv": [0, 0, 8, 8]
+        },
+        "south": {
+          "texture": "#surface",
+          "uv": [0, 0, 8, 8]
+        },
+        "west": {
+          "texture": "#surface",
+          "uv": [8, 0, 16, 8]
+        },
+        "up": {
+          "texture": "#surface",
+          "uv": [8, 8, 16, 16]
+        },
+        "down": {
+          "texture": "#surface",
+          "uv": [0, 0, 8, 8]
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [9, 218, -8],
+      "translation": [0, 0, 0],
+      "scale": [0.92, 0.92, 0.92]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.28, 0.28, 0.28]
+    },
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.57, 0.57, 0.57]
+    },
+    "firstperson_righthand": {
+      "rotation": [5, 45, -8],
+      "translation": [0, 0.5, 0],
+      "scale": [0.68, 0.68, 0.68]
+    },
+    "firstperson_lefthand": {
+      "rotation": [5, 45, -8],
+      "translation": [0, 0.5, 0],
+      "scale": [0.68, 0.68, 0.68]
+    },
+    "thirdperson_righthand": {
+      "rotation": [65, 35, 0],
+      "translation": [0, 2.1, 0],
+      "scale": [0.5780000000000001, 0.5780000000000001, 0.5780000000000001]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [65, 35, 0],
+      "translation": [0, 2.1, 0],
+      "scale": [0.5780000000000001, 0.5780000000000001, 0.5780000000000001]
+    }
+  },
+  "gui_light": "front"
 }

@@ -3,10 +3,7 @@ package vectorregnum.neoforge;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import vectorregnum.neoforge.progression.ProgressionData;
 import vectorregnum.neoforge.progression.ProgressionSpellLibrary;
-import vectorregnum.neoforge.progression.ProgressionState;
-import vectorregnum.neoforge.progression.ProgressionUnlock;
 import vectorregnum.neoforge.progression.SpellDefinition;
 import vectorregnum.core.Element;
 import vectorregnum.core.casting.CastingMethod;
@@ -52,7 +49,7 @@ public final class LibrarySpellService {
     }
 
     private static boolean cast(
-            ServerPlayer player, String id, boolean chargeMana, boolean ignoreUnlock) {
+            ServerPlayer player, String id, boolean chargeMana, boolean showcase) {
         // Old saved commands remain accepted, but the legacy spelling is not
         // part of the canonical library listing.
         if ("chain_frost".equals(id)) id = "chain_ice";
@@ -68,15 +65,14 @@ public final class LibrarySpellService {
                     .withStyle(ChatFormatting.RED), true);
             return false;
         }
-        ProgressionState progression = ProgressionData.get(player);
-        if (!ignoreUnlock && !spell.isUnlocked(progression)) {
-            player.sendSystemMessage(Component.literal("Locked: research " + spell.requiredUnlocks().stream()
-                            .map(ProgressionUnlock::id).sorted().toList())
-                    .withStyle(ChatFormatting.RED), false);
+        var semantic = LibrarySemanticAdapter.adapt(spell);
+        try {
+            if (!SemanticSpellExecutor.preflight(player, semantic.instructions())) return false;
+        } catch (SemanticSpellExecutor.ExecutionRejection rejection) {
+            player.sendSystemMessage(Component.literal(rejection.getMessage())
+                    .withStyle(ChatFormatting.YELLOW), true);
             return false;
         }
-        var semantic = LibrarySemanticAdapter.adapt(spell);
-        if (!SemanticSpellExecutor.preflight(player, semantic.instructions())) return false;
         var program = SemanticVmLowerer.lowerChecked(semantic,
                 new LoweringContext(id, player.getUUID().getLeastSignificantBits(), java.util.Map.of()));
         // startSemantic owns admission, source draw, and the atomic spend in
@@ -85,62 +81,41 @@ public final class LibrarySpellService {
         boolean applied = NeoForgeVmService.startSemanticTracked(player, program, chargeMana,
                 spell.title(),
                 (owner, steps, effects) -> SemanticSpellExecutor.execute(
-                        owner, steps, ignoreUnlock, effects),
+                        owner, steps, showcase, effects),
                 vectorregnum.core.casting.CastingMethod.BARE, true,
                 net.minecraft.world.item.ItemStack.EMPTY, ignored -> { });
-        if (!applied) return false;
-        player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                        "%s woven • %.1f μ remaining",
-                        spell.title(), ManaData.available(player)))
-                .withStyle(ChatFormatting.AQUA), true);
-        return true;
+        return applied;
     }
 
     public static void list(ServerPlayer player) {
-        ProgressionState state = ProgressionData.get(player);
         player.sendSystemMessage(Component.literal("VECTOR-REGNUM SPELL LIBRARY • "
                         + ProgressionSpellLibrary.ALL.size() + " bounded programs")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
         for (SpellDefinition spell : ProgressionSpellLibrary.ALL) {
-            boolean unlocked = spell.isUnlocked(state);
             SemanticProgram semantic = LibrarySemanticAdapter.adapt(spell);
             var program = SemanticVmLowerer.lowerChecked(semantic,
                     new LoweringContext(spell.id(), 0L, java.util.Map.of()));
             Element element = spellElement(semantic);
-            double quoted = CastingResourceService.integratedBaseline(player, spell.title(),
+            var baseline = CastingResourceService.integratedBaseline(player, spell.title(),
                     element, CastingMethod.BARE,
                     ManaData.adjustedCost(player, program.manaCost().total(), element),
                     program.instructions().size(),
                     ManaData.adjustedUpkeep(player, program.manaCost().duration(), element),
-                    ManaData.instability(player, element)).mana();
+                    ManaData.instability(player, element));
+            double quoted = CastingResourceService.quote(player, CastingMethod.BARE, baseline, true)
+                    .finalCost().mana();
+            String suffix = "";
+            if (vectorregnum.core.casting.SpatialCost.jumps(program) > 0) {
+                double spatial = SemanticSpellExecutor.teleportSurcharge(player);
+                quoted += Double.isFinite(spatial) ? spatial : vectorregnum.core.casting.SpatialCost.OPENING;
+                suffix = Double.isFinite(spatial) ? " at current aim" : " minimum + distance";
+            }
             player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                            "%s %-18s  T%d  %.0f μ  [%s]",
-                            unlocked ? "✓" : "◇", spell.id(), spell.tier(), quoted,
-                            spell.category().name().toLowerCase(Locale.ROOT)))
-                    .withStyle(unlocked ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY), false);
+                            "%-18s  T%d  %.0f μ  [%s]",
+                            spell.id(), spell.tier(), quoted,
+                            spell.category().name().toLowerCase(Locale.ROOT)) + suffix)
+                    .withStyle(ChatFormatting.AQUA), false);
         }
-    }
-
-    public static boolean research(ServerPlayer player, ProgressionUnlock unlock) {
-        if (ProgressionData.get(player).has(unlock)) {
-            player.sendSystemMessage(Component.literal("Already researched: " + unlock.id())
-                    .withStyle(ChatFormatting.GRAY), false);
-            return true;
-        }
-        if (unlock != ProgressionUnlock.CRYSTAL_HARVEST
-                && !ProgressionData.get(player).has(ProgressionUnlock.MANA_STORAGE)) {
-            player.sendSystemMessage(Component.literal("Draw from a crystal source before researching spell schools")
-                    .withStyle(ChatFormatting.RED), false);
-            return false;
-        }
-        double cost = unlock == ProgressionUnlock.CRYSTAL_HARVEST ? 0.0 : 25.0;
-        if (!ManaData.ensureAvailable(player, cost) || !ManaData.trySpend(player, cost)) {
-            player.sendSystemMessage(Component.literal("Research needs " + cost + " μ")
-                    .withStyle(ChatFormatting.RED), false);
-            return false;
-        }
-        ProgressionData.unlock(player, unlock);
-        return true;
     }
 
     private static Element spellElement(SemanticProgram semantic) {

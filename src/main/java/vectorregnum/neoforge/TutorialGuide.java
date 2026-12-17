@@ -13,11 +13,11 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 import java.util.List;
 
-/** Gives each player a persistent first-join field manual and starter tome. */
+/** First join gives a field note. The full player manual remains available on request. */
 public final class TutorialGuide {
     public static final String FIELD_MANUAL_TITLE_PREFIX = "Vector-Regnum Field Manual v";
-    public static final String FIELD_MANUAL_TITLE = FIELD_MANUAL_TITLE_PREFIX + "13";
-    private static final int CURRENT_GUIDE_VERSION = 13;
+    private static final int CURRENT_GUIDE_VERSION = 16;
+    public static final String FIELD_MANUAL_TITLE = FIELD_MANUAL_TITLE_PREFIX + CURRENT_GUIDE_VERSION;
     private TutorialGuide() {
     }
 
@@ -26,13 +26,24 @@ public final class TutorialGuide {
             if (!(event.getEntity() instanceof ServerPlayer player)) {
                 return;
             }
-            if (!player.getData(PlayerAttachmentContent.RECEIVED_TUTORIAL_GUIDE)
-                    || player.getData(PlayerAttachmentContent.TUTORIAL_GUIDE_VERSION)
-                    < CURRENT_GUIDE_VERSION) {
-                give(player);
-                giveStarterTomeIfMissing(player);
-            }
+            giveIfNeeded(player);
         });
+    }
+
+    public static void giveIfNeeded(ServerPlayer player) {
+        if (player.getData(PlayerAttachmentContent.RECEIVED_TUTORIAL_GUIDE)) return;
+
+        ItemStack note = new ItemStack(Items.WRITTEN_BOOK);
+        note.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
+                Filterable.passThrough("Field Notes"), "The Realm of Direction", 0,
+                List.of(Filterable.passThrough(Component.translatable("book.vector_regnum.first_steps")),
+                        Filterable.passThrough(Component.translatable("book.vector_regnum.controls",
+                                Component.keybind("key.vector_regnum.circle_editor"),
+                                Component.keybind("key.vector_regnum.ponder"),
+                                Component.keybind("key.vector_regnum.presentation_quality")))), true));
+        player.getInventory().placeItemBackInInventory(note);
+        giveStarterTomeIfMissing(player);
+        player.setData(PlayerAttachmentContent.RECEIVED_TUTORIAL_GUIDE, true);
     }
 
     public static void give(ServerPlayer player) {
@@ -115,7 +126,7 @@ public final class TutorialGuide {
                         + "Unloaded chunks pause reconciliation until loaded; offline owners cannot drive world mutations. Natural conclusions clean exactly once. Unpaid or non-concluding magic collapses into bounded deterministic Wild Magic, then cleans."),
                 page("THE TICKED VM\n\n"
                         + "The new runtime has typed numbers, booleans, points, vectors, entities, and lists; Push/Pop memory; delay/duration; branches; and bounded loops.\n\n"
-                        + "Load an editable typed example with /vectorregnum circle vm_starter. Use circle params for comma-separated vector/list/control parameters. VM_CREATE_FORM adds bounded material forms. It yields safely at per-tick limits."),
+                        + "Load an editable typed example with /vectorregnum circle vm_starter. Use circle params for comma-separated vector/list/control parameters. VM_CREATE_FORM makes only temporary forms: its last boolean must be false; true is refused. VM_SEM_CREATE_FORM is always temporary. The VM yields safely at per-tick limits."),
                 page("SHARED CONTROL\n\n"
                         + "Advanced programs can store typed variables, walk lists one item per tick, test entity/point collisions, and publish bounded watcher signals or owner output.\n\n"
                         + "Logical branches share Push/Pop memory. They advance in stable server-tick order; every shared operation is atomic and traced. Work, lifetime, branches, messages, and stack depth remain hard-capped. Try /vectorregnum vm control_demo."),
@@ -123,8 +134,8 @@ public final class TutorialGuide {
                         + "The VM can select and raycast entities, then emit validated impulse, acceleration, damping, path, move-toward, and keep-distance effects.\n\n"
                         + "Typed sigils use the VM_ prefix and EXECUTE ends the program. Cost names physical work, range, duration, rarity, memory, perception, and control flow."),
                 page("SPELL LIBRARY\n\n"
-                        + "Use /vectorregnum library list for 20 spells across combat, defense, movement, utility, detection, and automation. The newest programs are Fireball, Storm Arc, Tidal Prison, Stone Aegis, and Teleport.\n\n"
-                        + "After drawing crystal mana, spend 25 μ to research a school, for example /vectorregnum research combat_weaving."),
+                        + "Study a shared circle instead of casting from a name. Hold an intact bound spellbook or unused scroll and choose Copy held in the circle editor. You can also study a shared journal.\n\n"
+                        + "Revise the copy and use /vectorregnum circle quote before casting. No research purchase is needed."),
                 page("WILD MAGIC\n\n"
                         + "Compiler faults are physical. Depending on how far the spell progressed, failure may detonate internally, burst as an unstructured element, or become a violent miscast.\n\n"
                         + "Use /vectorregnum guide if you need another manual. Admins can use /vectorregnum devkit in a test world."));

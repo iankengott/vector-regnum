@@ -1,0 +1,110 @@
+{
+  "parent": "vector_regnum:progression/spell_media",
+  "display": {
+    "icon": { "id": "vector_regnum:runed_mana_cell" },
+    "title": {
+      "translate": "advancements.vector_regnum.progression.mana_infrastructure.title"
+    },
+    "description": {
+      "translate": "advancements.vector_regnum.progression.mana_infrastructure.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "requirements": [["vial_placed", "cell_placed", "vault_placed"],
+                    ["raw_conduit_placed", "runed_conduit_placed", "resonant_conduit_placed"]],
+  "criteria": {
+    "vial_placed": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": { "block": { "blocks": ["vector_regnum:crystal_vial"] } }
+          },
+          {
+            "condition": "minecraft:match_tool",
+            "predicate": { "items": ["vector_regnum:crystal_vial"] }
+          }
+        ]
+      }
+    },
+    "cell_placed": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": { "block": { "blocks": ["vector_regnum:runed_mana_cell"] } }
+          },
+          {
+            "condition": "minecraft:match_tool",
+            "predicate": { "items": ["vector_regnum:runed_mana_cell"] }
+          }
+        ]
+      }
+    },
+    "vault_placed": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": { "block": { "blocks": ["vector_regnum:resonant_vault"] } }
+          },
+          {
+            "condition": "minecraft:match_tool",
+            "predicate": { "items": ["vector_regnum:resonant_vault"] }
+          }
+        ]
+      }
+    },
+    "raw_conduit_placed": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": { "block": { "blocks": ["vector_regnum:raw_crystal_conduit"] } }
+          },
+          {
+            "condition": "minecraft:match_tool",
+            "predicate": { "items": ["vector_regnum:raw_crystal_conduit"] }
+          }
+        ]
+      }
+    },
+    "runed_conduit_placed": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": { "block": { "blocks": ["vector_regnum:runed_conduit"] } }
+          },
+          {
+            "condition": "minecraft:match_tool",
+            "predicate": { "items": ["vector_regnum:runed_conduit"] }
+          }
+        ]
+      }
+    },
+    "resonant_conduit_placed": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": { "block": { "blocks": ["vector_regnum:resonant_conduit"] } }
+          },
+          {
+            "condition": "minecraft:match_tool",
+            "predicate": { "items": ["vector_regnum:resonant_conduit"] }
+          }
+        ]
+      }
+    }
+  }
+}

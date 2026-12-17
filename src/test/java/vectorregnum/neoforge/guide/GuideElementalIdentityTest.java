@@ -10,7 +10,7 @@ class GuideElementalIdentityTest {
     @Test
     void manualV14TeachesPermanentIdentityAndMutableAttunement() throws IOException {
         GuideBook book = GuideDataLoader.loadDefault(getClass().getClassLoader());
-        assertEquals(14, book.version());
+        assertEquals(16, book.version());
         GuidePage page = book.page("elemental_identity").orElseThrow();
         assertTrue(page.body().contains("permanent natural element"));
         assertTrue(page.body().contains("mutable"));

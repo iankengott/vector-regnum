@@ -38,7 +38,7 @@ The wizard does not open, focus, type into, or close Minecraft. It preflights
 the isolated launcher, gives the human an explicit in-game checklist, and then
 verifies permanent natural identity versus mutable channel attunement, Ice
 terminology and visuals, the then-current Field Manual v7 (the repository now
-ships v12), authored/library casts, resource
+ships v15), authored/library casts, resource
 reload, accessible low LOD, the IPv4 endpoint, owned-unit cleanup, and free
 port after the human closes Minecraft normally. It writes the ignored evidence
 record `visual-evidence/main-pc-priority21-visual-attestation.txt` only after
@@ -321,9 +321,161 @@ readable over the staged structure. The earlier
 `hermes-window-20260831T233304Z.mp4` began after the chat faded and is retained
 only as negative timing evidence, not as the acceptance artifact.
 
+## Priority 28 balance, abuse, and pack gates
+
+After guarded sync, run these on Hermes with Java 21:
+
+```bash
+scripts/verify-priority28.sh
+scripts/report-priority28-balance.sh
+scripts/profile-priority28.sh
+scripts/hermes-diff-check.sh
+```
+
+The reports are under `build/minecraft-junit/build/reports/`. The balance and
+logical-work TSVs use fixed inputs and stable results. The separate
+`priority28-timings.tsv` reports observed median and p95 compile times for all
+20 spells after warmup. Timing is not a correctness threshold or a claim about
+loaded multiplayer tick performance.
+
+For the real process-restart check, first run the ordinary guarded client from
+a reset world and wait for `VISUAL_CHECKPOINT_READY milestone=priority_28`.
+Record `persistence_claim=created` and the player schema. Stop
+both units, then use `VR_TEST_WORLD_MODE=preserve scripts/hermes-client.sh start`.
+The second server must report `persistence_claim=restored`. Priority 31 retired
+the research grant counter. The original 65-case run is a historical
+checkpoint; use the current required count in the GameTest section below.
+The spatial tests cover a short jump, insufficient mana and a farther
+destination during wind-up. The Master Book permission test checks a normal
+player, an elevated source acting as a non-operator, and console fallback.
+For the operator visual check, use the isolated Dev character at level 2,
+open `/vectorregnum master`, search for spatial and check the price and
+Teleport program. Restore the original operator list after stopping the units.
+This explicit mode preserves world SavedData as well as player data. Normal
+launches still reset the generated world. Capture and directly inspect the
+checkpoint, then stop both units.
+
+The target-pack gate reads the Main-PC Prism mods and its exact AutoModpack
+overlay, verifies available manifest hashes, and copies a named snapshot into
+isolated Hermes directories. It does not change the live pack or production
+server. From the Main-PC source checkout:
+
+```bash
+scripts/priority28-pack-gate.sh start
+scripts/priority28-pack-gate.sh check
+scripts/hermes-record-video.sh 12
+scripts/priority28-pack-gate.sh stop
+```
+
+`start` stages the snapshot and installs production NeoForge 21.1.248 client
+and server runtimes. The client uses a fixed offline test identity against the
+isolated server on `127.0.0.1:25575`. Both runtimes load the built candidate JAR.
+The pack's own renderer dependencies remain present. Development launch
+workarounds and JAR exclusions are not used. The isolated server disables
+AutoModpack distribution because the complete snapshot is already staged and
+hashed; `runtime-overrides.tsv` records that test-only setting. `snapshot.tsv`,
+`snapshot.properties`, `missing-manifest-artifacts.tsv`, and `candidate.sha256`
+name the actual installed snapshot; a missing manifest row must be disclosed
+instead of treating that artifact as tested. `check` verifies copied JAR hashes,
+the candidate on both sides, successful server startup, client connection and
+the priority-28 checkpoint. Direct inspection is still required.
+
+Use the pack profile when controlling these production processes directly:
+`VR_TEST_PROFILE=priority28-pack VR_TEST_WORLD_MODE=preserve scripts/hermes-client.sh ACTION`.
+Its ownership check requires the exact installed Java argument files. The
+ordinary profile only controls Gradle development processes. Both profiles
+use the same two exclusive development unit names and loopback port.
+
+The accepted 2026-09-07 candidate passed 341 JUnit tests, all 59 GameTests,
+`PRIORITY28_VERIFY_OK`, both reports, and `HERMES_DIFF_CHECK_OK`. The reset run
+logged `persistence_claim=created`; a new server/client process pair in
+preserve mode logged `persistence_claim=restored`, schema 3, and
+`unlocks_added=0`. The pack snapshot contained 277 effective JARs and 227
+server-compatible JARs before the candidate was added to each side. The
+installed snapshot lacked `subphysicsstaff-0.1.1b.jar`, recorded in
+`missing-manifest-artifacts.tsv`. Direct inspection accepted
+`visual-evidence/hermes-window-20260907T081202Z.mp4` for the production pack
+and `visual-evidence/hermes-window-20260907T082239Z.mp4` for the restored
+ordinary client. Both showed the priority-28 title, 20 spells, four affinity
+bands, server config, and bounded load over the staged world. Both units were
+then stopped and port 25575 was free.
+
+## Item and block art review
+
+Use the guarded Hermes build and live server ladder, then verify the whole
+registry-backed art graph in the guarded mirror:
+
+```bash
+python3 scripts/check-item-block-art.py --all-player-content
+```
+
+Review the actual compact inventory, held views, and the placed showcase from an
+oblique angle. The showcase stages ten physical Regnum blocks in two rows.
+The input helper only acts on the focused development Minecraft window under
+its verified systemd unit and loopback listener. Use `use-held` only over an
+observed valid target in the disposable development scene; it right-clicks
+without moving the camera. Capture only the owned window with
+`hermes-record-video.sh`. Stop both owned units and verify 25575 is free.
+See the [art ledger](../docs/ITEM_BLOCK_ART.md) for exact coverage and evidence.
+
+## Emergent development preview
+
+Run `scripts/hermes-client.sh start` on the verified mirror. To include the
+heat junction, use `scripts/hermes-record-video.sh 23` for a window-only clip
+when the server signals `THERMAL_PREVIEW_READY`. For the shorter path and
+field check, use `scripts/hermes-record-video.sh 19` at `THERMAL_PATH_READY`
+instead. The short sequence advances through
+`OPTICS_PREVIEW_READY` and `FIELD_SIGHT_PREVIEW_READY`. Stop the guarded
+units after capture and verify no listener remains on 25575. The reviewed
+Veil window recording `visual-evidence/hermes-window-20261217T020616Z.mp4`
+shows the bent and reflected paths, followed by opposed chevrons and
+intersecting, segmented field contours. The shapes are easier to see against
+blocks than sky. Review the rendered visuals, not just log markers. These
+synthetic cues are deliberately visible without earning Field Sight.
+The built-in renderer repeated those cues at 5.5 and 12.7 seconds in
+`visual-evidence/hermes-window-20261217T021459Z.mp4`. The faint rear arcs
+on bright sky prompted a subsequent contrast adjustment.
+
+The earlier Veil clip `visual-evidence/hermes-window-20261217T022413Z.mp4`
+(854×480, 30 fps, 19 seconds) was recorded from the 476/184 candidate.
+Frame 165 shows glass bends and a reflected V; frame 381 shows the pale
+front arrows and the now legible dark-backed upper arcs against sky. Frame
+555 shows no lingering contours. The client logged one nonfatal
+`veil:light/point` shader validation warning. This run did not exercise
+the editor by hand or measure performance with multiple humans. The
+guarded stop left both development units inactive and 25575 free.
+
+The 510/236 Veil check used the full 23 seconds (854×480, 30 fps) in
+`visual-evidence/hermes-window-20261217T030405Z.mp4`, SHA-256
+`988312144d0df67b58a806f36b35bb7b7fdcc37c6e7350a2584574a2aa2e1ac4`.
+Frame 42 resolves the white incoming and outgoing chevrons on the amber
+junction. Frame 255 shows the glass bend and both mirror legs. Frame 474
+shows interrupted, overlapping field contours; frame 673 is clear again.
+The same nonfatal point shader warning appeared. The only listener was on
+127.0.0.1:25575; both units unloaded and the port was free after capture.
+These samples do not establish reduced-motion usability, crowded client
+performance or real players interpreting the signs without instruction.
+
+The first 513/240 candidate repeated this 23-second Veil sequence in
+`visual-evidence/hermes-window-20261217T031821Z.mp4`, SHA-256
+`bef2343041a119bc15090164645193433101cd8068d126aa4b6f969d76dcc77e`.
+The junction, beam paths, overlapping contours and subsequent clear view
+were checked directly. The staged display does not operate a meter. Use
+the reservoir flow, identity and authority GameTests for the actual readings,
+denials and unchanged balances rather than inferring gameplay from a video.
+Both development units were unloaded and 25575 was free after capture.
+
+The final 513/240 candidate replaced only the Field Motion test class.
+Its Veil recording `visual-evidence/hermes-window-20261217T032744Z.mp4`
+(SHA-256 `c6fc65b55b55d2ad2c6d113584069778ab5422290420ce9e0d917edccb8d2e84`)
+begins later in the sequence. Frame 74 shows the two optical paths, frame
+255 shows the overlapping fields and frame 474 is clear. Use the previous
+recording for the heat junction. The final capture ended with both units
+unloaded and port 25575 free.
+
 ## Production NeoForge GameTests
 
-The ordinary Gradle `test` task runs JUnit and contract tests. The 53 production
+The ordinary Gradle `test` task runs JUnit and contract tests. The production
 NeoForge GameTests must additionally run inside the real isolated GameTest
 server on Hermes when their integration surface changes:
 
@@ -332,11 +484,41 @@ ssh ian-kengott@100.88.229.63 \
   'cd /home/ian-kengott/projects/vector-regnum && env JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:/usr/bin:/bin ./gradlew --no-daemon runGameTestServer'
 ```
 
-The runner exits after the matrix completes and must report all 53 required
-tests passed. The tests cover live registration parity, commands, players,
+The runner exits after the matrix completes and must report all 240 required
+tests passed. The 16 December development build also checks optical
+attenuation and expiry, shaped opposing fields and lost claims, sight
+eligibility, five crafted instruments, the copper experiment bench, signed
+and unsigned journals, lectern copies, teaching through a villager and a
+bookshelf, migration, paid invention and revision, strict media admission,
+temporary forms, installed conductor swaps and modifier/escrow parity.
+Additional trials compare paid book, scroll, engraving, tablet, individual
+ritual and redstone relay paths; valid cooperative status combinations;
+discounted spatial costs; a mirrored link; a saturated heat sink; dry panes;
+geometry and branch guards; and stale queued, pending and sustained effects
+after controller replacement. Journal samples include inspection and comparison.
+Field Sight tests cover login, opt-in, claims and independent occlusion of
+an installation and the affected body.
+The library cases check every copied design in non-operator survival
+with an independent mana debit. The classroom exercises compare heat
+retention, plain and stained window durations, and an iron return.
+Motion cases cover a simulated player fall and a later launch,
+rotation and drag, gravity expiry, failed settlement, recoil, broken support,
+an anchored platform, a powered relay and an occluded target.
+The thermal cases exercise two casters sharing copper, a
+SavedData round trip, a relay drawing light and lift from one supply, a split
+between iron and wood, and a blocked outlet refund covering both blocks.
+Two more cases check heat retained along a copper path and a full refund
+for a gap. Six surface cases cover raw iron, sand, another player's drop,
+a stack, a named item and a two-pulse relay heating gold through copper.
+The survival relay suite checks three-pulse freezing, melting and boiling,
+occupied water, gold corners, shared heat, air buoyancy, insulation, power
+loss, empty mana, offline ownership, saved schedules, material replacement,
+broken sinks, loop rejection and a thermostat that restarts after cooling.
+The lift test drives mock player ticks to verify levitation expiry.
+The tests cover live registration parity, commands, players,
 attachments, media/tablet and crystal block entities, scheduled expiry,
 serialized tick-queue reload, claim/death migration, relay persistence, remote
-ownership, redstone/data automation, safe follow-up VM queueing from a real
+ownership, redstone/data automation, same-parent impulse settlement from a real
 Vector Step cast, live Fireball impact, Tidal Prison's six-target cap, explicit
 duration, and no-target refund, and Teleport destination behavior,
 priority-22 casting/escrow behavior, priority-23 durable effect ownership,
@@ -347,7 +529,9 @@ round-trip, exact pre-start refund, split resource combination, replicated VM
 copies, and duplicate-safe approval, plus six priority-27 cases for API
 metadata, immutable snapshots, ordered providers and cast modifiers,
 policy-preserving disruption, loaded-only mana queries, and isolated story
-listeners. The parity test reads
+listeners, plus six priority-28 cases for live config, scripted survival,
+finite-source multiplayer isolation, admission/lifecycle behavior, and
+crowded-query rejection. The parity test reads
 `data/vector_regnum/registration_parity.json` and queries the running registry,
 payload, attachment, creative-tab, and command state; update that manifest when
 an intentional registration changes. A true OS-process stop/start remains part
@@ -397,6 +581,32 @@ scripts/hermes-client.sh stop
 
 ## Visual evidence
 
+After the element palette fades, `MOTION_PREVIEW_READY` marks four seconds of
+opposing cyan impulses and a gold conversion trail below. Check for narrowing
+tips and a longer trail on the lighter side. This preview uses a temporary
+pair of bodies and a fixed thermal impulse. Search for `force` in the editor.
+Then `THERMAL_DIAL_READY` shows two amethyst
+readings, 128 and 640, with a six-ray frost effect below. Inspect the two
+needle angles, the colored arcs and the ice rays. Then `THERMAL_CONTACT_READY` marks a three-second
+preview of the four arcs around a converted item. This draws the effect on
+temporary coordinates. The GameTests check the actual item changes.
+Next watch for `THERMAL_PREVIEW_READY`. The
+development showcase draws a junction for three seconds. Follow the pulse
+into the junction and out along the two branches. The stronger branch should
+be thicker and bow higher. At `THERMAL_PATH_READY`, watch for three arcs
+in a row. Each successive arc should carry a weaker pulse. The junction uses
+fixed values and the path uses temporary copper cells. Neither alters the world.
+The relay GameTest checks the underlying energy split.
+
+Four seconds after THERMAL_PATH_READY, OPTICS_PREVIEW_READY starts seven
+seconds of glass refraction and mirror reflection. FIELD_SIGHT_PREVIEW_READY
+then marks seven seconds of two opposing fields. Capture a 23-second client
+window clip at THERMAL_PREVIEW_READY to include the junction and the chain.
+Check the heat direction markers and the two distinct beam paths,
+then the contours, moving direction cues and interference pattern. The probe
+uses synthetic display samples and never grants practice or changes a cast.
+Search the circle editor for `link` at 854 × 480 to check the compact layout.
+
 After `hermes-client.sh start` or `restart` reports that port 25575 is ready,
 the NeoForge client opens and quick-plays the dedicated Vector-Regnum server. The
 two exact development units must remain running while the scene is inspected.
@@ -428,8 +638,10 @@ scripts/hermes-record-video.sh 12
 ```
 
 The recorder accepts 3–30 seconds, requires exactly one matching Minecraft
-client window, focuses it by its verified Xwayland identity, and records only
-that window. It returns both the untouched WebM source and a review-ready MP4
+client window belonging to the development client unit, and records only
+that window by Xwayland ID. When available, wmctrl brings that window forward.
+Without wmctrl the client must already have focus. A different active window
+aborts capture rather than falling back to a desktop image. It returns both the untouched WebM source and a review-ready MP4
 to the ignored evidence directory. Inspect duration, resolution, frame rate, a
 timestamped contact sheet, and the full-resolution frames around every flagged
 event; model-generated timestamps are leads rather than conclusions.
@@ -457,3 +669,72 @@ The scripts accept these environment variables, but validate them before use:
 
 Preview a later sync with `scripts/hermes-sync.sh --dry-run`. Dry-run mode never
 creates the remote marker, so the destination must already be initialized.
+
+## Priority 29 release workflow
+
+The September 27 UTC closeout passed on Hermes. Its current release files are
+copied to the Main-PC checkout's `build/releases/0.1.0-alpha.1/`; provenance,
+visual sampling and compatibility limits are in
+`docs/PRIORITY_29_VALIDATION.md`. Priority 30 owns the public progression video.
+The steps below are the repeatable workflow for a later candidate, not open
+work for the completed priority-29 artifact.
+
+Priority 29 packages `0.1.0-alpha.1`. Run the full guarded sync/build and
+production GameTest ladder above first. Then, on Hermes with Java 21:
+
+```bash
+scripts/verify-priority29.sh
+scripts/hermes-diff-check.sh
+python3 scripts/package-release.py
+python3 scripts/package-release.py --check
+```
+
+The focused verifier checks English/Spanish key and format parity, translated
+manual identity/unlock parity, development Field Manual v16 and its delivery counter,
+advancement text, focused JUnit tests and resource/script syntax. Packaging
+inspects the actual production JAR metadata, resource bytes, Java sources,
+license and absence of bundled third-party runtimes. It writes binary and
+sources JARs, a complete buildable source ZIP, documentation ZIP,
+`release-manifest.json` and `SHA256SUMS` under
+`build/releases/0.1.0-alpha.1/`. A changed source file or mismatched packaged
+resource makes the subsequent check fail. Gradle archive entries and the
+release ZIPs use stable ordering and timestamps.
+
+Complete the ordinary Veil client, built-in fallback, actual process restart
+and production target-pack gates. The same guarded pack scripts are reused;
+check the new `VISUAL_CHECKPOINT_READY milestone=priority_29` as well as the
+existing priority-28 marker. Compare the installed candidate hash with the
+packaged binary. Inspect original block/item art, the survival chapter and
+advancement tree, the Spanish Field Manual, and an authored spell/editor
+interaction directly. The packaged artifact and the running candidate must
+match before screenshots are described as release evidence.
+
+For bounded input during direct inspection, run `python3 scripts/hermes-ui.py`
+on Hermes with `key`, `text`, `click`, or `move DX DY`. Relative movement is
+limited to 400 pixels per axis; disable raw mouse input in the isolated client
+options for synthetic mouse inspection and restore the options afterward.
+It refuses other hosts, verifies the
+mirror and owned units, requires one multiplayer Minecraft window and bounds
+click coordinates to that window. `text` types up to 256 plain command/search
+characters; it does not submit Return.
+Use `text --clear` to select and replace the current input, including a stray
+opening chat-key character. Typing includes a 120 ms key-release interval for
+loaded clients. Confirm command execution in the client log before recording.
+Under the pack profile, export
+`VR_TEST_PROFILE=priority28-pack VR_TEST_WORLD_MODE=preserve` as for other
+controls. This helper does not start a game or replace direct inspection.
+
+Record actual outcomes in `docs/PRIORITY_29_VALIDATION.md`, regenerate the
+package after documentation changes, verify checksums again, and copy only
+the final artifacts for review/distribution. Preserve raw recordings under
+ignored `visual-evidence/`; curate only directly inspected in-game images
+with accurate captions for the Regnum Hub. Stop both development units and
+confirm loopback port 25575 is free. No Main-PC launch or visual inspection is
+needed for this workflow.
+
+## Priority 30 showcase closeout
+
+`check-handoff-docs.sh` now requires priority 30 checked and priority 30a as
+the next canonical item. Media rendering and manifest bounds are documented in
+`docs/SHOWCASE_MEDIA_FORMAT.md`; inspected/public evidence is recorded in
+`docs/PRIORITY_30_VALIDATION.md`.

@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import vectorregnum.core.Sigil;
+import vectorregnum.neoforge.master.MasterAccess;
 import vectorregnum.core.circle.SpellMedium;
 import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.casting.ReagentKind;
@@ -27,9 +28,8 @@ import vectorregnum.neoforge.effect.PersistentEffectService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ProgressionContent;
-import vectorregnum.neoforge.progression.ProgressionData;
 import vectorregnum.neoforge.progression.ProgressionSpellLibrary;
-import vectorregnum.neoforge.progression.ProgressionUnlock;
+import vectorregnum.neoforge.progression.SpellDefinition;
 import vectorregnum.neoforge.ritual.CooperativeRitualService;
 
 import java.util.List;
@@ -84,20 +84,25 @@ public final class VectorRegnumCommands {
         root.then(Commands.literal("give_tome")
                 .requires(source -> source.hasPermission(2))
                 .executes(context -> giveTome(context.getSource())));
+        root.then(Commands.literal("master").requires(MasterAccess::allowed)
+                .executes(ctx -> MasterAccess.open(ctx.getSource(), 0, ""))
+                .then(Commands.argument("page", IntegerArgumentType.integer(0))
+                        .executes(ctx -> MasterAccess.open(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "page"), ""))
+                        .then(Commands.argument("query", StringArgumentType.greedyString())
+                                .executes(ctx -> MasterAccess.open(ctx.getSource(),
+                                        IntegerArgumentType.getInteger(ctx, "page"),
+                                        StringArgumentType.getString(ctx, "query"))))));
         root.then(Commands.literal("guide")
                 .executes(context -> giveGuide(context.getSource())));
+        ExperimentBench.register(root);
+        TeachingLessons.register(root);
+        ResearchJournal.register(root);
         root.then(circleCommands());
         root.then(reagentCommands());
         root.then(ritualCommands());
         root.then(libraryCommands());
-        root.then(researchCommands());
         root.then(vmCommands());
         root.then(automationCommands());
-        root.then(Commands.literal("progression")
-                .executes(context -> progression(context.getSource()))
-                .then(Commands.literal("unlock_all")
-                        .requires(source -> source.hasPermission(2))
-                        .executes(context -> unlockAll(context.getSource()))));
         root.then(Commands.literal("devkit")
                 .requires(source -> source.hasPermission(2))
                 .executes(context -> devkit(context.getSource())));
@@ -260,21 +265,14 @@ public final class VectorRegnumCommands {
                 .then(Commands.literal("list")
                         .executes(context -> listLibrary(context.getSource())));
         var cast = Commands.literal("cast");
-        ProgressionSpellLibrary.ALL.forEach(spell -> cast.then(Commands.literal(spell.id())
-                .executes(context -> castLibrary(context.getSource(), spell.id()))));
-        library.then(cast);
-        return library;
-    }
-
-    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack>
-            researchCommands() {
-        var research = Commands.literal("research")
-                .executes(context -> progression(context.getSource()));
-        for (ProgressionUnlock unlock : ProgressionUnlock.values()) {
-            research.then(Commands.literal(unlock.id())
-                    .executes(context -> research(context.getSource(), unlock)));
+        var template = Commands.literal("template").requires(MasterAccess::allowed);
+        for (var spell : ProgressionSpellLibrary.ALL) {
+            cast.then(Commands.literal(spell.id())
+                    .executes(context -> castLibrary(context.getSource(), spell)));
+            template.then(Commands.literal(spell.id())
+                    .executes(context -> LibraryDesignAccess.installTemplate(context.getSource(), spell) ? 1 : 0));
         }
-        return research;
+        return library.then(cast).then(template);
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack>
@@ -297,15 +295,15 @@ public final class VectorRegnumCommands {
                 .then(Commands.literal("program")
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                 .executes(context -> programAutomation(context.getSource(),
-                                        BlockPosArgument.getLoadedBlockPos(context, "pos")))))
+                                        BlockPosArgument.getBlockPos(context, "pos")))))
                 .then(Commands.literal("trigger")
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                 .executes(context -> triggerAutomation(context.getSource(),
-                                        BlockPosArgument.getLoadedBlockPos(context, "pos")))))
+                                        BlockPosArgument.getBlockPos(context, "pos")))))
                 .then(Commands.literal("inspect")
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                 .executes(context -> inspectAutomation(context.getSource(),
-                                        BlockPosArgument.getLoadedBlockPos(context, "pos")))));
+                                        BlockPosArgument.getBlockPos(context, "pos")))));
         var rule = Commands.literal("rule");
         for (AutomationRule.TriggerMode mode : AutomationRule.TriggerMode.values()) {
             rule.then(Commands.literal(mode.name().toLowerCase())
@@ -317,7 +315,7 @@ public final class VectorRegnumCommands {
                                                     AutomationRule.MAX_COOLDOWN_TICKS))
                                             .executes(context -> configureAutomationRule(
                                                     context.getSource(),
-                                                    BlockPosArgument.getLoadedBlockPos(context, "pos"),
+                                                    BlockPosArgument.getBlockPos(context, "pos"),
                                                     mode,
                                                     IntegerArgumentType.getInteger(context,
                                                             "threshold"),
@@ -330,20 +328,14 @@ public final class VectorRegnumCommands {
 
     private static int cast(CommandSourceStack source, List<Sigil> spell, boolean chargeMana) {
         ServerPlayer player = targetPlayer(source);
-        if (player == null) {
-            source.sendSuccess(() -> Component.literal("No player is connected"), false);
-            return 0;
-        }
+        if (player == null) return noPlayer(source);
         return CastService.cast(player, spell, chargeMana) instanceof vectorregnum.core.CastResult.Success
                 ? 1 : 0;
     }
 
     private static int showcase(CommandSourceStack source) {
         ServerPlayer player = targetPlayer(source);
-        if (player == null) {
-            source.sendSuccess(() -> Component.literal("No player is connected"), false);
-            return 0;
-        }
+        if (player == null) return noPlayer(source);
         SpellVisualManager.startShowcase(player);
         CastService.cast(player, SpellPresets.FIREBOLT, false);
         CastService.cast(player, SpellPresets.ICE_NOVA, false);
@@ -355,7 +347,7 @@ public final class VectorRegnumCommands {
     private static int status(CommandSourceStack source) {
         ServerPlayer player = targetPlayer(source);
         if (player == null) {
-            source.sendSuccess(() -> Component.literal("Vector-Regnum is loaded; no player is connected"), false);
+            source.sendSuccess(() -> Component.literal("Vector-Regnum is loaded; use a live player to view mana"), false);
             return 1;
         }
         player.sendSystemMessage(Component.literal(String.format(
@@ -400,10 +392,7 @@ public final class VectorRegnumCommands {
 
     private static int refill(CommandSourceStack source) {
         ServerPlayer player = targetPlayer(source);
-        if (player == null) {
-            source.sendSuccess(() -> Component.literal("No player is connected"), false);
-            return 0;
-        }
+        if (player == null) return noPlayer(source);
         ManaData.refill(player);
         player.sendSystemMessage(Component.literal("Development refill restored the channel to capacity")
                 .withStyle(ChatFormatting.GREEN), false);
@@ -586,33 +575,10 @@ public final class VectorRegnumCommands {
         return 1;
     }
 
-    private static int castLibrary(CommandSourceStack source, String id) {
-        ServerPlayer player = targetPlayer(source);
-        return player != null && LibrarySpellService.cast(player, id)
-                ? 1 : noPlayerIfNull(source, player);
-    }
-
-    private static int research(CommandSourceStack source, ProgressionUnlock unlock) {
-        ServerPlayer player = targetPlayer(source);
-        return player != null && LibrarySpellService.research(player, unlock)
-                ? 1 : noPlayerIfNull(source, player);
-    }
-
-    private static int progression(CommandSourceStack source) {
+    private static int castLibrary(CommandSourceStack source, SpellDefinition spell) {
         ServerPlayer player = targetPlayer(source);
         if (player == null) return noPlayer(source);
-        player.sendSystemMessage(Component.literal("Research: " + ProgressionData.get(player).ids())
-                .withStyle(ChatFormatting.AQUA), false);
-        return 1;
-    }
-
-    private static int unlockAll(CommandSourceStack source) {
-        ServerPlayer player = targetPlayer(source);
-        if (player == null) return noPlayer(source);
-        int changed = ProgressionData.unlockAll(player);
-        player.sendSystemMessage(Component.literal("Development research unlocks added: " + changed)
-                .withStyle(ChatFormatting.GREEN), false);
-        return 1;
+        return LibraryDesignAccess.castCurrent(player, spell) ? 1 : 0;
     }
 
     private static int vmDemo(CommandSourceStack source) {
@@ -653,11 +619,11 @@ public final class VectorRegnumCommands {
     }
 
     private static int programAutomation(CommandSourceStack source, BlockPos pos) {
-        ServerPlayer player = targetPlayer(source);
-        if (player == null) return noPlayer(source);
+        ServerPlayer player = automationActor(source);
+        if (player == null) return 0;
         AutomationRelayBlockEntity relay = automationRelay(source, pos);
         if (relay == null) return 0;
-        if (!SpellSecurityPolicy.canModifyBlock(player, pos, source.getLevel().getBlockState(pos))) {
+        if (!SpellSecurityPolicy.canModifyBlock(player, pos, relay.getBlockState())) {
             player.sendSystemMessage(Component.literal("Claims or world permissions prevent programming this relay")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
@@ -680,11 +646,11 @@ public final class VectorRegnumCommands {
 
     private static int configureAutomationRule(CommandSourceStack source, BlockPos pos,
             AutomationRule.TriggerMode mode, int threshold, int cooldown) {
-        ServerPlayer player = targetPlayer(source);
-        if (player == null) return noPlayer(source);
+        ServerPlayer player = automationActor(source);
+        if (player == null) return 0;
         AutomationRelayBlockEntity relay = automationRelay(source, pos);
         if (relay == null) return 0;
-        if (!SpellSecurityPolicy.canModifyBlock(player, pos, source.getLevel().getBlockState(pos))) {
+        if (!SpellSecurityPolicy.canModifyBlock(player, pos, relay.getBlockState())) {
             player.sendSystemMessage(Component.literal("Claims or world permissions prevent changing this relay")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
@@ -701,11 +667,11 @@ public final class VectorRegnumCommands {
     }
 
     private static int triggerAutomation(CommandSourceStack source, BlockPos pos) {
-        ServerPlayer player = targetPlayer(source);
-        if (player == null) return noPlayer(source);
+        ServerPlayer player = automationActor(source);
+        if (player == null) return 0;
         AutomationRelayBlockEntity relay = automationRelay(source, pos);
         if (relay == null) return 0;
-        if (!SpellSecurityPolicy.canModifyBlock(player, pos, source.getLevel().getBlockState(pos))) {
+        if (!SpellSecurityPolicy.canModifyBlock(player, pos, relay.getBlockState())) {
             player.sendSystemMessage(Component.literal("Claims or world permissions prevent triggering this relay")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
@@ -721,21 +687,44 @@ public final class VectorRegnumCommands {
     }
 
     private static int inspectAutomation(CommandSourceStack source, BlockPos pos) {
-        ServerPlayer player = targetPlayer(source);
-        if (player == null) return noPlayer(source);
-        AutomationRelayBlockEntity relay = automationRelay(source, pos);
-        if (relay == null) return 0;
-        relay.reportStatus(player);
-        return 1;
+        // The parsed coordinate is not checked by Brigadier's loaded-position lookup:
+        // lookup failures, wrong dimensions and refusals deliberately share one reply.
+        ServerPlayer player = source.getPlayer();
+        var world = source.getLevel();
+        if (AutomationRelayBlockEntity.isDiagnosticRecipient(player, world)
+                && !world.isOutsideBuildHeight(pos) && world.getWorldBorder().isWithinBounds(pos)) {
+            var chunk = world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            if (chunk != null && chunk.getBlockEntity(pos) instanceof AutomationRelayBlockEntity relay
+                    && relay.sendAuthorizedStatus(player)) return 1;
+        }
+        if (player == null || AutomationRelayBlockEntity.isDiagnosticRecipient(player, player.serverLevel())) {
+            source.sendFailure(AutomationRelayBlockEntity.privateDiagnostics());
+        }
+        return 0;
     }
 
-    private static AutomationRelayBlockEntity automationRelay(
-            CommandSourceStack source, BlockPos pos) {
-        if (!source.getLevel().hasChunkAt(pos)) {
+    private static ServerPlayer automationActor(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (AutomationRelayBlockEntity.isDiagnosticRecipient(player, source.getLevel())) return player;
+        // Do not send to an already detached player or substitute the first online player.
+        if (player == null || AutomationRelayBlockEntity.isDiagnosticRecipient(player, player.serverLevel())) {
+            source.sendFailure(Component.literal("Automation control requires a connected player in this dimension"));
+        }
+        return null;
+    }
+
+    private static AutomationRelayBlockEntity automationRelay(CommandSourceStack source, BlockPos pos) {
+        var world = source.getLevel();
+        if (world.isOutsideBuildHeight(pos) || !world.getWorldBorder().isWithinBounds(pos)) {
+            source.sendFailure(Component.literal("Automation target is outside world bounds"));
+            return null;
+        }
+        var chunk = world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) {
             source.sendFailure(Component.literal("Automation refuses unloaded target chunks"));
             return null;
         }
-        if (!(source.getLevel().getBlockEntity(pos) instanceof AutomationRelayBlockEntity relay)) {
+        if (!(chunk.getBlockEntity(pos) instanceof AutomationRelayBlockEntity relay)) {
             source.sendFailure(Component.literal("No automation relay exists at " + pos.toShortString()));
             return null;
         }
@@ -746,7 +735,6 @@ public final class VectorRegnumCommands {
         ServerPlayer player = targetPlayer(source);
         if (player == null) return noPlayer(source);
         ManaData.refill(player);
-        ProgressionData.unlockAll(player);
         player.getInventory().placeItemBackInInventory(new ItemStack(ProgressionContent.manaCrystalNodeItem()));
         player.getInventory().placeItemBackInInventory(new ItemStack(ProgressionContent.manaCrystalShard(), 8));
         CircleAuthoringService.loadStarter(player);
@@ -770,16 +758,13 @@ public final class VectorRegnumCommands {
     }
 
     private static int noPlayer(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("No player is connected"), false);
+        source.sendFailure(Component.literal("This command needs a connected player in this dimension."));
         return 0;
     }
 
     private static int giveTome(CommandSourceStack source) {
         ServerPlayer player = targetPlayer(source);
-        if (player == null) {
-            source.sendSuccess(() -> Component.literal("No player is connected"), false);
-            return 0;
-        }
+        if (player == null) return noPlayer(source);
         player.getInventory().placeItemBackInInventory(new ItemStack(VectorRegnumContent.SIGIL_TOME.get()));
         player.sendSystemMessage(Component.literal("Received a Firebolt Sigil Tome")
                 .withStyle(ChatFormatting.GOLD), false);
@@ -788,22 +773,19 @@ public final class VectorRegnumCommands {
 
     private static int giveGuide(CommandSourceStack source) {
         ServerPlayer player = targetPlayer(source);
-        if (player == null) {
-            source.sendSuccess(() -> Component.literal("No player is connected"), false);
-            return 0;
-        }
+        if (player == null) return noPlayer(source);
         TutorialGuide.give(player);
         return 1;
     }
 
+    /** A bare console command is not a connected player's consent to edit, pay, or cast. */
     private static ServerPlayer targetPlayer(CommandSourceStack source) {
-        ServerPlayer direct = source.getPlayer();
-        if (direct != null) {
-            return direct;
-        }
-        return source.getServer().getPlayerList().getPlayers().stream()
-                .findFirst()
-                .orElse(null);
+        var actor = source.getPlayer();
+        var server = source.getServer();
+        if (actor == null || !server.isSameThread() || actor.serverLevel() != source.getLevel()
+                || !actor.isAlive() || actor.isRemoved() || actor.hasDisconnected()
+                || server.getPlayerList().getPlayer(actor.getUUID()) != actor) return null;
+        return actor;
     }
 
     @FunctionalInterface

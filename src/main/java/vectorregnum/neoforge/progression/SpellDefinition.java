@@ -1,6 +1,7 @@
 package vectorregnum.neoforge.progression;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 public record SpellDefinition(
@@ -24,14 +25,18 @@ public record SpellDefinition(
         if (!Double.isFinite(estimatedMana) || estimatedMana <= 0.0) {
             throw new IllegalArgumentException("Estimated mana must be finite and positive");
         }
-        requiredUnlocks = Set.copyOf(requiredUnlocks);
+        // Keep the old constructor and accessor for companions. Discard obsolete
+        // flags at the definition boundary so even an older caller cannot add a gate.
+        Objects.requireNonNull(requiredUnlocks, "requiredUnlocks");
+        requiredUnlocks = Set.of();
         program = List.copyOf(program);
         if (program.isEmpty() || program.getLast().opcode() != LibraryOpcode.EXECUTE) {
             throw new IllegalArgumentException("A library spell must end with EXECUTE");
         }
     }
 
+    /** Legacy companion predicate. A design never requires a research flag. */
     public boolean isUnlocked(ProgressionState progression) {
-        return progression.hasAll(requiredUnlocks);
+        return true;
     }
 }

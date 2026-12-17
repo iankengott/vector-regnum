@@ -73,7 +73,7 @@ systemctl --user is-active --quiet vector-regnum-dev-client.service || {
 }
 ss -H -ltn 'sport = :25575' | "$remote_dir/scripts/check-dev-listener.sh" 25575 >/dev/null
 
-for dependency in xprop xwininfo wmctrl ffmpeg ffprobe; do
+for dependency in xprop xwininfo ffmpeg ffprobe; do
     command -v "$dependency" >/dev/null || {
         printf 'video capture dependency is missing: %s\n' "$dependency" >&2
         exit 1
@@ -86,9 +86,21 @@ session_value() {
     sed -n "s/^${name}=//p" <<< "$session_environment" | head -n 1
 }
 export DISPLAY="$(session_value DISPLAY)"
-export XAUTHORITY="$(session_value XAUTHORITY)"
-[[ -n "$DISPLAY" && -f "$XAUTHORITY" ]] || {
-    printf 'live Xwayland display environment is incomplete\n' >&2
+[[ "$DISPLAY" == :0 && "$(session_value WAYLAND_DISPLAY)" == wayland-0 ]] || {
+    printf 'Hermes desktop display does not match the development launcher\n' >&2
+    exit 1
+}
+# Mirror the owned client's environment. Some compositors use Xlib's
+# normal per-user session without setting an XAUTHORITY variable.
+authority="$(session_value XAUTHORITY)"
+if [[ -n "$authority" ]]; then
+    [[ -f "$authority" && -O "$authority" && -r "$authority" ]] || exit 1
+    export XAUTHORITY="$authority"
+else
+    unset XAUTHORITY
+fi
+xprop -root _NET_SUPPORTED >/dev/null || {
+    printf 'the development client Xwayland session is not accessible\n' >&2
     exit 1
 }
 
@@ -98,7 +110,8 @@ for candidate in $client_list; do
     [[ "$candidate" =~ ^0x[0-9a-fA-F]+$ ]] || continue
     identity="$(xprop -id "$candidate" _NET_WM_NAME WM_CLASS 2>/dev/null || true)"
     if grep -Fq 'WM_CLASS(STRING) = "Minecraft* 1.21.1", "Minecraft* 1.21.1"' \
-            <<< "$identity" && grep -Fq 'Multiplayer (3rd-party Server)' <<< "$identity"; then
+            <<< "$identity" && grep -Fq -e 'Multiplayer (3rd-party Server)' \
+            -e 'Multijugador (servidor de terceros)' <<< "$identity"; then
         client_windows+=("$candidate")
         window_identity="$identity"
     fi
@@ -109,8 +122,23 @@ done
     exit 1
 }
 active_window="${client_windows[0]}"
-wmctrl -ia "$active_window"
-sleep 0.5
+# A launcher can already give the new client focus even when wmctrl is
+# unavailable. Never fall back to a desktop crop or an unrelated window.
+pid="$(xprop -id "$active_window" _NET_WM_PID | sed -n 's/^.* = \([0-9][0-9]*\)$/\1/p')"
+[[ "$pid" =~ ^[1-9][0-9]*$ && -r "/proc/$pid/cgroup" ]] &&
+    grep -Fq '/vector-regnum-dev-client.service' "/proc/$pid/cgroup" || {
+        printf 'refusing to record a window outside the owned Minecraft client unit\n' >&2
+        exit 1
+    }
+if command -v wmctrl >/dev/null; then
+    wmctrl -ia "$active_window"
+    sleep 0.5
+fi
+focused="$(xprop -root _NET_ACTIVE_WINDOW | sed -n 's/^.*window id # //p')"
+[[ "$focused" == "$active_window" ]] || {
+    printf 'refusing to record: the verified Minecraft client is not focused\n' >&2
+    exit 1
+}
 window_info="$(xwininfo -frame -id "$active_window")"
 window_x="$(sed -n 's/^[[:space:]]*Absolute upper-left X:[[:space:]]*//p' <<< "$window_info")"
 window_y="$(sed -n 's/^[[:space:]]*Absolute upper-left Y:[[:space:]]*//p' <<< "$window_info")"

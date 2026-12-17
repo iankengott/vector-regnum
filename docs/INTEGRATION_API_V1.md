@@ -45,10 +45,17 @@ identity, Vector-Regnum asks providers in source-ID order, accepts the first
 canonical natural element, maps the legacy `frost` input to `ice`, rejects
 Arcane, and otherwise uses its deterministic fallback. Stored identity remains
 permanent. The NeoForge facade exposes an immutable player snapshot containing
-natural element, mutable channel, and sorted Vector-Regnum unlock IDs.
+natural element, mutable channel and an empty legacy unlock list.
 
-Progression may grant only one of Vector-Regnum's known unlock IDs through the
-facade. Unknown IDs fail closed. Reputation and patron systems may register a
+Research grants are retired. The v1 grantUnlock method returns UNAVAILABLE
+for retired IDs and UNKNOWN_ID for unknown IDs. It never charges mana, changes
+a save or publishes an event. The deprecated `publishProgressionEvent`
+returns an inert receipt (`retired` for a recognized ID or `unknown_id`
+otherwise), without invoking listeners. The generic registry also ignores
+the reserved `vector_regnum:progression` kind. Companions should teach a
+circle instead.
+
+Reputation and patron systems may register a
 cast modifier provider. Each provider returns finite multipliers from 0.5
 through 2.0 for mana, casting time, upkeep, and instability. Providers compose
 in source-ID order, the aggregate remains within 0.5 through 2.0, and the

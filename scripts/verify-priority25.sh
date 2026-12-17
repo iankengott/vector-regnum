@@ -92,8 +92,8 @@ require_symbol 'explicit max_mana command term' '"max_mana"' "$COMMANDS"
 require_symbol 'explicit max_reagents command term' '"max_reagents"' "$COMMANDS"
 require_symbol 'explicit max_upkeep command term' '"max_upkeep"' "$COMMANDS"
 
-jq -e '.version == 13 and any(.chapters[].pages[]; .id == "cooperative_rituals")' \
-    "$GUIDE" >/dev/null || die 'Field Manual v13 cooperative ritual page is missing'
+jq -e '.version >= 13 and any(.chapters[].pages[]; .id == "cooperative_rituals")' \
+    "$GUIDE" >/dev/null || die 'Field Manual v13+ cooperative ritual page is missing'
 jq -e '.scenes | any(.id == "cooperative_ritual")' "$PONDER" >/dev/null ||
     die 'cooperative ritual Ponder scene is missing'
 jq -e '.attachments | index("vector_regnum:ritual_escrows") != null' "$PARITY" >/dev/null ||
@@ -127,4 +127,4 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     git diff --check
 fi
 
-printf 'PRIORITY25_VERIFY_OK junit_classes=5 gametests=5 guide=13 modes=2\n'
+printf 'PRIORITY25_VERIFY_OK junit_classes=5 gametests=5 guide_minimum=13 modes=2\n'

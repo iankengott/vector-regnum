@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
+import vectorregnum.core.balance.BalanceTuning;
 
 /**
  * Server-owned bounds and reagent potency used to produce a {@link CastQuote}.
@@ -189,17 +190,10 @@ public final class CastingPolicy {
     }
 
     private static CastingPolicy createCanonical() {
+        BalanceTuning tuning = BalanceTuning.canonical();
         return new CastingPolicy(
-                new CastCost(1.0, 0.0, 0.0, 0.0),
-                new CastCost(100.0, 100.0, 50.0, 1.0),
-                8,
-                16,
-                64,
-                Map.of(
-                        ReagentKind.MANA, new CastCost(5.0, 0.0, 0.0, 0.0),
-                        ReagentKind.CASTING_TIME, new CastCost(0.0, 2.0, 0.0, 0.0),
-                        ReagentKind.UPKEEP, new CastCost(0.0, 0.0, 1.0, 0.0),
-                        ReagentKind.INSTABILITY, new CastCost(0.0, 0.0, 0.0, 0.1)));
+                tuning.floors(), tuning.discountCaps(), tuning.maxUnitsPerKind(),
+                tuning.maxTotalUnits(), tuning.maxOfferingUnits(), tuning.reagentDiscounts());
     }
 
     @Override

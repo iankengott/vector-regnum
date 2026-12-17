@@ -9,12 +9,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import vectorregnum.neoforge.RecordingCrystalItem;
+import vectorregnum.neoforge.multiplayer.PlayerRequestRateLimiter;
 import vectorregnum.core.CastResult;
 import vectorregnum.core.circle.CircleCompilation;
 import vectorregnum.core.circle.Vm2CircleCompilation;
 
 /** Owns per-player completed traces; gameplay never trusts or waits on the client. */
 public final class PonderTraceNetworking {
+    private static final PlayerRequestRateLimiter REQUEST_LIMITER =
+            PlayerRequestRateLimiter.INSTANCE;
     private static final Map<UUID, PonderTimeline> LATEST = new ConcurrentHashMap<>();
     private static final Set<UUID> LIVE_SUBSCRIBERS = ConcurrentHashMap.newKeySet();
     private PonderTraceNetworking() {
@@ -31,8 +35,16 @@ public final class PonderTraceNetworking {
         if (!(context.player() instanceof ServerPlayer player)) {
             return;
         }
+        boolean admitted = REQUEST_LIMITER.tryAcquire(player.getUUID(),
+                PlayerRequestRateLimiter.Channel.PONDER,
+                player.serverLevel().getGameTime()).accepted();
         if (payload.source().equals("close")) {
+            // Closing a subscription is always honored, even when the request
+            // budget is exhausted; it has no response payload to protect.
             LIVE_SUBSCRIBERS.remove(player.getUUID());
+            return;
+        }
+        if (!admitted) {
             return;
         }
         LIVE_SUBSCRIBERS.add(player.getUUID());
@@ -44,12 +56,19 @@ public final class PonderTraceNetworking {
         if (player == null) {
             return;
         }
+        REQUEST_LIMITER.clear(player.getUUID());
         LATEST.remove(player.getUUID());
+        RecordingCrystalItem.onDisconnect(player);
         LIVE_SUBSCRIBERS.remove(player.getUUID());
     }
 
     /** Publishes a completed trace and closes any one-shot live subscription. */
     public static void publish(ServerPlayer player, PonderTimeline timeline) {
+        RecordingCrystalItem.onCompletedTrace(player, timeline);
+        publishView(player, timeline);
+    }
+
+    private static void publishView(ServerPlayer player, PonderTimeline timeline) {
         LATEST.put(player.getUUID(), timeline);
         sendIfSubscribed(player, timeline);
         LIVE_SUBSCRIBERS.remove(player.getUUID());
@@ -78,7 +97,7 @@ public final class PonderTraceNetworking {
     public static void publishCompilation(ServerPlayer player, String id, String title,
             Vm2CircleCompilation compilation) {
         try {
-            publish(player, PonderTimelineBuilder.fromVm2(id, title, compilation, java.util.List.of()));
+            publishView(player, PonderTimelineBuilder.fromVm2(id, title, compilation, java.util.List.of()));
         } catch (RuntimeException exception) {
             vectorregnum.neoforge.VectorRegnumMod.LOGGER.warn(
                     "Could not retain compiler Ponder trace {}", id, exception);

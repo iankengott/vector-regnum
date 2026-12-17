@@ -1,9 +1,120 @@
 {
   "id": "field_manual",
   "title": "Vector-Regnum Field Manual",
-  "version": 14,
+  "version": 16,
   "theme": "brass_ink_and_amethyst",
   "chapters": [
+    {
+      "id": "survival",
+      "title": "Survival Path",
+      "icon": "vector_regnum:mana_crystal_shard",
+      "pages": [
+        {
+          "id": "survival_path",
+          "title": "From Zero Mana to a First Spell",
+          "body": "Start with 0 mana and 0 capacity. Find a natural source underground between Y -56 and 20, or craft and place a source using the linked recipe. Sources are immovable: do not try to mine one for shards. Craft a capacity shard from an amethyst shard, lapis lazuli and glowstone dust. Use the capacity shard on a source, then use that source with an empty hand to draw mana. Stay close for a stronger draw. Try /vectorregnum circle vm_starter, then /vectorregnum circle cast to try the editable starter design. The source, capacity, and draw advancements record successful server actions. The supplied Sigil Tome is another first-cast option. The advancement tab is a teaching checklist, not proof that every spell or every later ritual has been mastered. When you want a hands-on practice exercise, opt in with /vectorregnum lesson begin. Near a librarian, cartographer, or cleric, you can ask for a clue with /vectorregnum lesson ask. Or look at a bookshelf and use /vectorregnum lesson inspect. To accept one private clue from a nearby player, use /vectorregnum lesson listen; /vectorregnum lesson listen stop cancels it. If you are enrolled, look at a consenting learner and use /vectorregnum lesson show. Listening does not enroll anyone. For the direction exercise, try one paid push on yourself from rest, then try a different axis. A cast that does not change your own motion, or a delayed field or relay pulse, does not count.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Source and shard recipes",
+              "alt": "Source and shard recipes",
+              "metadata": {
+                "target": "mana_sources"
+              }
+            },
+            {
+              "type": "LINK",
+              "label": "Your element and channel",
+              "alt": "Your element and channel",
+              "metadata": {
+                "target": "elemental_identity"
+              }
+            }
+          ]
+        },
+        {
+          "id": "survival_media",
+          "title": "Write, Check, Bind",
+          "body": "Press V to open the circle editor. Start with /vectorregnum circle vm_starter if you need a working example. Inspect each sigil, compile and read the quote before casting. K opens a Ponder of a completed trace. Craft a scroll or book and use the editor binding controls to store a valid circle. Books are reusable; scrolls are consumed by accepted success or a genuine spell fault. An engraving consumes its construction materials when accepted. Tablets and engravings use their verified live carving. Replacing one during wind-up refunds a pending cast, even if the block looks the same. A settled field stops new pulses when it loses its controller; earlier motion and payment stand. Preparation advancements record crafting; they do not assert that a stored program has executed. Keep resources for a second attempt and learn exact fault locations before using loops or ongoing effects.\n\nCtrl+F opens palette search. Down enters the results; use Up/Down and Enter to pick, then arrows and Enter to place in an empty circle slot. In the parameter field, Alt+Left/Right selects a value. Press Enter or use Tab to reach Apply and activate it.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Circle authoring",
+              "alt": "Circle authoring",
+              "metadata": {
+                "target": "circle_order"
+              }
+            },
+            {
+              "type": "LINK",
+              "label": "Media recipes and binding",
+              "alt": "Media recipes and binding",
+              "metadata": {
+                "target": "spell_media"
+              }
+            },
+            {
+              "type": "LINK",
+              "label": "Read a fault",
+              "alt": "Read a fault",
+              "metadata": {
+                "target": "faults"
+              }
+            }
+          ]
+        },
+        {
+          "id": "survival_network",
+          "title": "Store Mana and Automate",
+          "body": "Build a Crystal Vial and Raw Crystal Conduits, then connect them beside a loaded source. Keep the path within the tier range and inspect stored mana rather than assuming placement transferred it. Upgrade to Runed Cells/conduits and then Resonant Vaults/conduits as demand grows. The network advancement only proves placement of storage and a conduit; it does not measure live routing. Craft and place an Automation Relay, bind your verified circle with /vectorregnum automation program <x> <y> <z>, then choose a redstone rule with /vectorregnum automation rule. Start with a rising-edge rule and a simple bounded program. Use /vectorregnum automation inspect to check a loaded relay in your dimension. Only its owner or an operator who can access the site sees detailed status; the comparator shows input power, not success. A relay needs a loaded chunk and its eligible owner online in the same dimension. Redstone and the owner’s /vectorregnum automation trigger use the current device and program. Replacing or reprogramming it drops an old queued request without charging or updating the replacement; paid wind-up refunds. An already active field stops giving new pulses without a refund. An external data request instead checks the current relay and its owner when the request is processed. Normal cooldowns still apply.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Storage and conduit recipes",
+              "alt": "Storage and conduit recipes",
+              "metadata": {
+                "target": "mana_infrastructure"
+              }
+            },
+            {
+              "type": "LINK",
+              "label": "Bounded spell control",
+              "alt": "Bounded spell control",
+              "metadata": {
+                "target": "shared_memory_control"
+              }
+            }
+          ]
+        },
+        {
+          "id": "survival_ritual",
+          "title": "Share a Ritual, Plan Its End",
+          "body": "Read the cooperative ritual page before inviting another player. Choose SPLIT for one combined execution or REPLICATE for one copy per contributor. Each contributor stages their own resources and approves that individual ritual after seeing their exact maximum mana, material and upkeep commitment. Team membership is not consent. A decline, expiry or pre-start funding failure cancels and refunds the reservation. Use ritual status to inspect the saved contract. The preparation advancement is earned by crafting anchored media; it is not awarded as proof that anyone consented or completed a ritual. For continuing magic, inspect /vectorregnum effect status, the prepaid upkeep and the endpoint. Natural expiry cleans up; unpaid or non-concluding effects collapse into bounded Wild Magic. Save enough resources to end safely and use O for sensory controls without hiding essential telegraphs.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Exact approval and ritual commands",
+              "alt": "Exact approval and ritual commands",
+              "metadata": {
+                "target": "cooperative_rituals"
+              }
+            },
+            {
+              "type": "LINK",
+              "label": "Upkeep and conclusions",
+              "alt": "Upkeep and conclusions",
+              "metadata": {
+                "target": "persistent_magic"
+              }
+            }
+          ]
+        }
+      ]
+    },
     {
       "id": "first_steps",
       "title": "First Steps",
@@ -31,13 +142,19 @@
               "type": "DIAGRAM",
               "label": "Clockwise, then inward",
               "alt": "Numbered sigils travel clockwise around the outer ring before continuing on the next ring.",
-              "metadata": { "diagram": "circle_compilation_order", "rings": "3", "slot_zero": "north" }
+              "metadata": {
+                "diagram": "circle_compilation_order",
+                "rings": "3",
+                "slot_zero": "north"
+              }
             },
             {
               "type": "LINK",
               "label": "Learn to gather mana",
               "alt": "Open the mana source page.",
-              "metadata": { "target": "mana_sources" }
+              "metadata": {
+                "target": "mana_sources"
+              }
             }
           ]
         },
@@ -51,13 +168,19 @@
               "type": "EXAMPLE",
               "label": "Firebolt checklist",
               "alt": "Draw mana, hold the tome, aim at a safe target, and use the item.",
-              "metadata": { "example": "first_firebolt", "steps": "4" }
+              "metadata": {
+                "example": "first_firebolt",
+                "steps": "4"
+              }
             },
             {
               "type": "PONDER",
               "label": "Ponder a complete cast",
               "alt": "Animate compiler order, mana quote, and the actual executed VM ticks.",
-              "metadata": { "scene": "spell_cast_success", "trace": "actual_vm_events" }
+              "metadata": {
+                "scene": "spell_cast_success",
+                "trace": "actual_vm_events"
+              }
             }
           ]
         },
@@ -65,31 +188,45 @@
           "id": "persistent_magic",
           "title": "Persistent Magic",
           "body": "Every continuing effect receives one versioned server ledger contract containing its owner, program hash, dimension, natural endpoint or hard deadline, exact prepaid upkeep, and bounded cleanup handles. Use /vectorregnum effect status to inspect your live contracts. Loaded effects reconcile exact upkeep installments. Offline owners cannot drive world mutations; unloaded chunks pause reconciliation until they load again. Restart recovery resumes from SavedData. Natural conclusions clean once. Exhausted upkeep or a missing conclusion becomes bounded deterministic Wild Magic, then cleans instead of remaining free or orphaned.",
-          "required_unlocks": ["crystal_harvest"],
+          "required_unlocks": [],
           "elements": [
             {
               "type": "DIAGRAM",
               "label": "Durable effect lifecycle",
               "alt": "A cast transfers prepaid upkeep to a versioned ledger, reconciles while loaded, then reaches natural cleanup or bounded Wild Magic collapse.",
-              "metadata": { "diagram": "persistent_effect_lifecycle", "stages": "quote,prepay,register,reconcile,conclude_or_collapse,cleanup", "offline": "pause_world_mutation", "unloaded": "pause_reconciliation", "restart": "saved_data_recovery" }
+              "metadata": {
+                "diagram": "persistent_effect_lifecycle",
+                "stages": "quote,prepay,register,reconcile,conclude_or_collapse,cleanup",
+                "offline": "pause_world_mutation",
+                "unloaded": "pause_reconciliation",
+                "restart": "saved_data_recovery"
+              }
             },
             {
               "type": "EXAMPLE",
               "label": "Inspect owned effects",
               "alt": "The effect status command lists each short contract ID, state, handle count, remaining ticks, and upkeep balance.",
-              "metadata": { "example": "persistent_effect_status", "command": "/vectorregnum effect status" }
+              "metadata": {
+                "example": "persistent_effect_status",
+                "command": "/vectorregnum effect status"
+              }
             },
             {
               "type": "PONDER",
               "label": "Ponder upkeep and conclusion",
               "alt": "Follow quoted upkeep into the durable ledger, through loaded reconciliation, natural cleanup, and a bounded unpaid collapse reconstruction.",
-              "metadata": { "scene": "persistent_effect_lifecycle", "trace": "authoritative_contract_events" }
+              "metadata": {
+                "scene": "persistent_effect_lifecycle",
+                "trace": "authoritative_contract_events"
+              }
             },
             {
               "type": "LINK",
               "label": "Return to resource escrow",
               "alt": "Return to quotes, reagents, and cast settlement.",
-              "metadata": { "target": "resource_escrow" }
+              "metadata": {
+                "target": "resource_escrow"
+              }
             }
           ]
         }
@@ -103,7 +240,7 @@
         {
           "id": "mana_sources",
           "title": "Finite Crystal Sources",
-          "body": "You begin with zero mana and zero capacity. Craft a source and shards. Constructed sources hold eight finite charges. Buried natural crystals mature and recharge only while loaded and supported by conductive geology; nearby natural sources slow one another.",
+          "body": "You begin with zero mana and zero capacity. Craft a source and shards. Constructed sources hold eight finite charges. Buried natural crystals mature and recharge only while loaded and supported by conductive geology; nearby natural sources slow one another. Draw from or tune a crystal, or use a capacity shard on it, only while it is loaded, within your normal block reach and permitted by the world and any claim. Attuned remote draw does not need contact reach, but the source must still be loaded in your dimension and permitted at the time of the draw.",
           "required_unlocks": [],
           "elements": [
             {
@@ -122,63 +259,138 @@
               "type": "RECIPE",
               "label": "Mana crystal source",
               "alt": "A shaped recipe using amethyst blocks, lapis blocks, and crying obsidian.",
-              "metadata": { "recipe": "vector_regnum:mana_crystal_node", "display": "live_grid", "context": "vector_regnum:mana_crystal_node" }
+              "metadata": {
+                "recipe": "vector_regnum:mana_crystal_node",
+                "display": "live_grid",
+                "context": "vector_regnum:mana_crystal_node"
+              }
             },
             {
               "type": "RECIPE",
               "label": "Capacity shard",
               "alt": "A shapeless recipe combining amethyst, lapis, and glowstone dust.",
-              "metadata": { "recipe": "vector_regnum:mana_crystal_shard", "display": "live_grid", "context": "vector_regnum:mana_crystal_shard" }
+              "metadata": {
+                "recipe": "vector_regnum:mana_crystal_shard",
+                "display": "live_grid",
+                "context": "vector_regnum:mana_crystal_shard"
+              }
             },
             {
               "type": "DIAGRAM",
               "label": "Attuned remote draw",
-              "alt": "Mana weakens with inverse-square distance and only crosses a loaded chunk in the same dimension.",
-              "metadata": { "diagram": "mana_inverse_square", "source_charges": "8", "same_dimension": "required" }
+              "alt": "Mana weakens with inverse-square distance. Remote draw uses a permitted source that is still loaded in your dimension.",
+              "metadata": {
+                "diagram": "mana_inverse_square",
+                "source_charges": "8",
+                "same_dimension": "required"
+              }
             },
             {
               "type": "LINK",
               "label": "Build storage and conduits",
               "alt": "Open the tiered mana infrastructure page.",
-              "metadata": { "target": "mana_infrastructure" }
+              "metadata": {
+                "target": "mana_infrastructure"
+              }
             }
           ]
         },
         {
           "id": "mana_infrastructure",
           "title": "Storage and Conduits",
-          "body": "Route one loaded source through a matching conduit tier into persistent storage. Crystal Vials hold 200 μ through Raw Crystal Conduits (8 blocks, 25 μ/tick, 80% efficient). Runed Cells hold 1,000 μ through Runed Conduits (24 blocks, 100 μ/tick, 95%). Resonant Vaults hold 8,000 μ through Resonant Conduits (64 blocks, 400 μ/tick, lossless). Use a store for status; sneak-use to draw up to 100 μ. Retuning requires an empty, idle store.",
-          "required_unlocks": ["mana_storage"],
+          "body": "Route one loaded source through a matching conduit tier into persistent storage. Crystal Vials hold 200 μ through Raw Crystal Conduits (8 blocks, 25 μ/tick, 80% efficient). Runed Cells hold 1,000 μ through Runed Conduits (24 blocks, 100 μ/tick, 95%). Resonant Vaults hold 8,000 μ through Resonant Conduits (64 blocks, 400 μ/tick, lossless). Use a store for status; sneak-use to draw up to 100 μ. Inspection, drawing and tuning need a loaded store within reach and permission under the world and claim rules. Retuning requires an empty, idle store. This does not change passive conduit transfer or comparator output. Use a Mana Meter in the air. Your first reading shows your mana and capacity. Use the same meter again in the same dimension within 1,200 ticks to see the change, elapsed ticks and average net rate in μ per game second. Two readings in one tick show only the change, with no rate. After a longer gap, a dimension change or reconnecting, start a fresh reading. No reading follows a traded meter. Use the meter on a visible, permitted reservoir within reach for a separate reading without drawing mana, even while sneaking. Read the same reservoir with the same meter to measure the net change and average rate over 1 to 1,200 ticks. In the same tick you see only the change. After a refused reading or a different block, start a fresh comparison. This does not measure conduit throughput. Use a Resonance Lens on a surface you can reach. It compares how readily different blocks conduct heat and whether a light ray can pass through, reflect, or stop. Try glass, copper, and a different metal side by side. The lens reads one visible face and leaves everything untouched. Aim at the actual surface of a dry glass pane: clear transmits, stained filters, and waterlogged panes block. A light ray can pass beside a dry pane without touching it; comparing both aims is a useful test. To compare readings over time, look at a copper block or a sample placed directly on top of one and use /vectorregnum experiment mark. Look at the same face of the same block before 1,200 ticks elapse and use /vectorregnum experiment compare. It reports the net heat change and average heat units per game second, or just the change if both readings were in one tick. Use /vectorregnum experiment clear to discard your baseline. Use a Thaumometer in the air to check whether you can observe nearby field activity. It does not show where the activity is or what produced it.\n\nOptional: craft Mana Goggles and wear them in your head slot. They give no armor or night vision. Press G to toggle the view and Shift + G to cycle detail while it is on. The setting is saved, but reequipping or reconnecting does not turn the view on. Coarse shows the region all around you, Middle samples ahead, and Fine follows your gaze up close. Middle and Fine can respond to charge in visible, permitted crystal sources. The density percentage is not stored mana; separate lines show the direction of flow. The goggles only observe and do not replace learned Field Sight (J). In first person, faint corner etching appears only while the view is active. Set Darkness / fog to 0 to hide it. Reduced motion and Photosensitive mode keep the etching static.",
+          "required_unlocks": [],
           "elements": [
+            {
+              "type": "RECIPE",
+              "label": "Thaumometer",
+              "alt": "Combine an amethyst shard, copper ingot, and redstone to check for nearby activity.",
+              "metadata": {
+                "recipe": "vector_regnum:thaumometer",
+                "display": "live_grid",
+                "context": "vector_regnum:thaumometer"
+              }
+            },
+            {
+              "type": "RECIPE",
+              "label": "Resonance Lens",
+              "alt": "Combine a copper ingot, quartz, and a glass pane to compare material responses.",
+              "metadata": {
+                "recipe": "vector_regnum:resonance_lens",
+                "display": "live_grid",
+                "context": "vector_regnum:resonance_lens"
+              }
+            },
+            {
+              "type": "RECIPE",
+              "label": "Mana Meter",
+              "alt": "Craft a reusable meter with a compass, copper ingot, and quartz.",
+              "metadata": {
+                "recipe": "vector_regnum:mana_meter",
+                "display": "live_grid",
+                "context": "vector_regnum:mana_meter"
+              }
+            },
+            {
+              "type": "RECIPE",
+              "label": "Mana Goggles",
+              "alt": "Craft headwear with leather, an amethyst shard, glass panes and a copper ingot.",
+              "metadata": {
+                "recipe": "vector_regnum:mana_goggles",
+                "display": "live_grid",
+                "context": "vector_regnum:mana_goggles"
+              }
+            },
             {
               "type": "RECIPE",
               "label": "Crystal Vial",
               "alt": "The first persistent mana store, crafted from glass, copper, lapis, and a crystal shard.",
-              "metadata": { "recipe": "vector_regnum:crystal_vial", "display": "live_grid", "context": "vector_regnum:crystal_vial" }
+              "metadata": {
+                "recipe": "vector_regnum:crystal_vial",
+                "display": "live_grid",
+                "context": "vector_regnum:crystal_vial"
+              }
             },
             {
               "type": "RECIPE",
               "label": "Raw Crystal Conduit",
               "alt": "Four short-range raw conduits crafted from copper, glass, and crystal shards.",
-              "metadata": { "recipe": "vector_regnum:raw_crystal_conduit", "display": "live_grid", "context": "vector_regnum:raw_crystal_conduit" }
+              "metadata": {
+                "recipe": "vector_regnum:raw_crystal_conduit",
+                "display": "live_grid",
+                "context": "vector_regnum:raw_crystal_conduit"
+              }
             },
             {
               "type": "RECIPE",
               "label": "Runed Mana Cell",
               "alt": "Upgrade a Crystal Vial with runed conduits, gold, and a comparator.",
-              "metadata": { "recipe": "vector_regnum:runed_mana_cell", "display": "live_grid", "context": "vector_regnum:runed_mana_cell" }
+              "metadata": {
+                "recipe": "vector_regnum:runed_mana_cell",
+                "display": "live_grid",
+                "context": "vector_regnum:runed_mana_cell"
+              }
             },
             {
               "type": "RECIPE",
               "label": "Resonant Vault",
               "alt": "Upgrade a Runed Cell with resonant conduits, crying obsidian, amethyst, and diamond.",
-              "metadata": { "recipe": "vector_regnum:resonant_vault", "display": "live_grid", "context": "vector_regnum:resonant_vault" }
+              "metadata": {
+                "recipe": "vector_regnum:resonant_vault",
+                "display": "live_grid",
+                "context": "vector_regnum:resonant_vault"
+              }
             },
             {
               "type": "DIAGRAM",
               "label": "Matched network tiers",
               "alt": "Each storage tier accepts only its matching conduit tier; range, throughput, and efficiency rise together.",
-              "metadata": { "diagram": "mana_network", "tiers": "raw,runed,resonant", "loaded_chunks": "required", "search_cap": "512" }
+              "metadata": {
+                "diagram": "mana_network",
+                "tiers": "raw,runed,resonant",
+                "loaded_chunks": "required",
+                "search_cap": "512"
+              }
             }
           ]
         },
@@ -186,19 +398,25 @@
           "id": "mana_quote",
           "title": "Reading a Mana Quote",
           "body": "The compiler quotes base, physical work, squared range, duration, rarity, memory, perception, and repeated control-flow work before execution. A Ponder fills each segment from the Program's real ManaCostModel breakdown.",
-          "required_unlocks": ["mana_storage"],
+          "required_unlocks": [],
           "elements": [
             {
               "type": "DIAGRAM",
               "label": "Eight-part cost prism",
               "alt": "Eight labeled bands combine into the total pre-cast mana cost.",
-              "metadata": { "diagram": "mana_cost_breakdown", "dimensions": "8" }
+              "metadata": {
+                "diagram": "mana_cost_breakdown",
+                "dimensions": "8"
+              }
             },
             {
               "type": "PONDER",
               "label": "Ponder the quote",
               "alt": "Step through every non-authoritative display segment using the authoritative quote.",
-              "metadata": { "scene": "mana_breakdown", "trace": "program_mana_cost" }
+              "metadata": {
+                "scene": "mana_breakdown",
+                "trace": "program_mana_cost"
+              }
             }
           ]
         }
@@ -212,26 +430,34 @@
         {
           "id": "circle_order",
           "title": "Build and Compile",
-          "body": "Use the circle commands to create, place, parameterize, remove, undo, show, compile, and cast. Press V in a connected world for the server-backed graphical editor; press K for the latest Ponder. Ring 0 is outermost. Slot 0 is north. Exact diagnostics retain both this physical coordinate and the lowered instruction pointer.",
+          "body": "Use the circle commands to create, place, parameterize, remove, undo, show, compile, and cast. Press V in a connected world for the server-backed graphical editor; press K for the latest Ponder. Ring 0 is outermost. Slot 0 is north. Exact diagnostics retain both this physical coordinate and the lowered instruction pointer. Aimed block spells stop at the first loaded, visible face; they do not cast through a nearer block or an unloaded gap. Unloaded terrain beyond a confirmed near face does not block the cast. VM_CREATE_FORM makes temporary forms only: use false for its final boolean; true is refused. VM_SEM_CREATE_FORM is always temporary and has no such parameter. To compare geometry, try VM_FIELD_PROFILE after Field Radius and before the final Thrust or Gravity: 1 linear, 2 quadratic, 3 uniform. Keep the same body and radius. For heat routes, put VM_CHANNEL_WIDTH 1–8 before the first Conduct or Pump and compare how much heat moves when branching. Use each modifier only once and outside heat conditions. VM_LINK uses world directions: 1 down, 2 up, 3 north, 4 south, 5 west, 6 east. The heat arrow shows which way heat actually moved; a wider arrow means more net heat, not higher temperature or the chosen Channel Width. Even a tiny transfer gets an arrow; if nothing moves, there is no transfer arrow.",
           "required_unlocks": [],
           "elements": [
             {
               "type": "EXAMPLE",
               "label": "Editable typed starter",
               "alt": "Run /vectorregnum circle vm_starter, then compile and inspect the highlighted order.",
-              "metadata": { "example": "vm_starter", "command": "/vectorregnum circle vm_starter" }
+              "metadata": {
+                "example": "vm_starter",
+                "command": "/vectorregnum circle vm_starter"
+              }
             },
             {
               "type": "PONDER",
               "label": "Ponder compilation",
               "alt": "A cursor visits every actual PlacedSigil in executionOrder.",
-              "metadata": { "scene": "circle_compilation", "trace": "circle_compilation" }
+              "metadata": {
+                "scene": "circle_compilation",
+                "trace": "circle_compilation"
+              }
             },
             {
               "type": "LINK",
               "label": "Bind the finished program",
               "alt": "Open the spell media page.",
-              "metadata": { "target": "spell_media" }
+              "metadata": {
+                "target": "spell_media"
+              }
             }
           ]
         },
@@ -245,13 +471,19 @@
               "type": "DIAGRAM",
               "label": "Fault path",
               "alt": "Compilation fault stops before execution; runtime fault fractures the currently executing sigil; compatibility faults may emit Wild Magic.",
-              "metadata": { "diagram": "fault_paths", "states": "compile,runtime,wild_magic" }
+              "metadata": {
+                "diagram": "fault_paths",
+                "states": "compile,runtime,wild_magic"
+              }
             },
             {
               "type": "PONDER",
               "label": "Ponder the real fault",
               "alt": "Display the diagnostic, VM fault, or Wild Magic category carried by the actual result.",
-              "metadata": { "scene": "fault_and_miscast", "trace": "actual_fault_events" }
+              "metadata": {
+                "scene": "fault_and_miscast",
+                "trace": "actual_fault_events"
+              }
             }
           ]
         },
@@ -265,19 +497,31 @@
               "type": "DIAGRAM",
               "label": "One tick, one shared order",
               "alt": "The main path and logical child branches visit one shared stack and variable map in stable creation order, with hard caps around the runtime.",
-              "metadata": { "diagram": "shared_memory_branch_order", "scheduler": "server_tick", "ordering": "creation_sequence", "shared": "stack,variables", "caps": "work,lifetime,branches,messages,iterator_steps,stack" }
+              "metadata": {
+                "diagram": "shared_memory_branch_order",
+                "scheduler": "server_tick",
+                "ordering": "creation_sequence",
+                "shared": "stack,variables",
+                "caps": "work,lifetime,branches,messages,iterator_steps,stack"
+              }
             },
             {
               "type": "PONDER",
               "label": "Ponder shared control",
               "alt": "Follow authoritative variable, iterator, collision, signal, output, fork, join, and shared Push/Pop events in deterministic order.",
-              "metadata": { "scene": "shared_memory_control", "trace": "priority_24_authoritative_trace" }
+              "metadata": {
+                "scene": "shared_memory_control",
+                "trace": "priority_24_authoritative_trace"
+              }
             },
             {
               "type": "EXAMPLE",
               "label": "Run the bounded control demo",
               "alt": "Launch the server-authored priority 24 program and observe its output and branch order.",
-              "metadata": { "example": "priority_24", "command": "/vectorregnum vm control_demo" }
+              "metadata": {
+                "example": "priority_24",
+                "command": "/vectorregnum vm control_demo"
+              }
             }
           ]
         },
@@ -291,19 +535,31 @@
               "type": "DIAGRAM",
               "label": "Capability gates",
               "alt": "A recovered mechanic passes through capability, lifecycle, permission, range, target, and deterministic-randomness gates before a bounded result.",
-              "metadata": { "diagram": "priority_26_capability_gates", "capabilities": "render_only,spell_disruption,forced_attention,wild_magic", "range": "32", "targets": "16", "duration_ticks": "1200" }
+              "metadata": {
+                "diagram": "priority_26_capability_gates",
+                "capabilities": "render_only,spell_disruption,forced_attention,wild_magic",
+                "range": "32",
+                "targets": "16",
+                "duration_ticks": "1200"
+              }
             },
             {
               "type": "PONDER",
               "label": "Ponder the safety envelope",
               "alt": "Follow a render-only cue, disruption rejection, attention telegraph, and deterministic Wild Magic envelope through the server policy boundary.",
-              "metadata": { "scene": "recovered_mechanic_security", "trace": "priority_26_policy_decisions" }
+              "metadata": {
+                "scene": "recovered_mechanic_security",
+                "trace": "priority_26_policy_decisions"
+              }
             },
             {
               "type": "EXAMPLE",
               "label": "Tune sensory controls",
               "alt": "Open client accessibility controls to reduce motion, flash, particles, camera movement, or audio while retaining truth cues.",
-              "metadata": { "example": "presentation_accessibility", "settings": "reduced_motion,photosensitive,particle_density,camera_movement,audio_intensity" }
+              "metadata": {
+                "example": "presentation_accessibility",
+                "settings": "reduced_motion,photosensitive,particle_density,camera_movement,audio_intensity"
+              }
             }
           ]
         }
@@ -317,26 +573,38 @@
         {
           "id": "elemental_identity",
           "title": "Natural Element and Attunement",
-      "body": "Every character carries exactly one permanent natural element. Your channel attunement is mutable and selects which source resonance you can draw efficiently; changing it never changes your natural identity. Arcane is neutral raw mana, Void is rare, and Ice is the cold resonance. Tune sources with prismarine crystals (Water), blaze powder (Fire), a feather (Air), a clay ball (Earth), a copper ingot (Lightning), a clock (Time), an ender pearl (Space), glowstone dust (Light), an ink sac (Dark), wheat seeds (Nature), a snowball (Ice), an echo shard (Sound), an ender eye (Void), or an amethyst shard (Arcane).",
+          "body": "Every character carries exactly one permanent natural element. Your channel attunement is mutable and selects which source resonance you can draw efficiently; changing it never changes your natural identity. Arcane is neutral raw mana, Void is rare, and Ice is the cold resonance. Tune sources with prismarine crystals (Water), blaze powder (Fire), a feather (Air), a clay ball (Earth), a copper ingot (Lightning), a clock (Time), an ender pearl (Space), glowstone dust (Light), an ink sac (Dark), wheat seeds (Nature), a snowball (Ice), an echo shard (Sound), an ender eye (Void), or an amethyst shard (Arcane).",
           "required_unlocks": [],
           "elements": [
             {
               "type": "DIAGRAM",
               "label": "Fourteen bounded resonances",
               "alt": "A permanent natural element anchors a character while a separate channel attunement points toward a source.",
-              "metadata": { "diagram": "elemental_identity_and_attunement", "natural": "permanent", "attunement": "mutable", "bands": "100,75,50,25", "opposed_floor": "25" }
+              "metadata": {
+                "diagram": "elemental_identity_and_attunement",
+                "natural": "permanent",
+                "attunement": "mutable",
+                "bands": "100,75,50,25",
+                "opposed_floor": "25"
+              }
             },
             {
               "type": "EXAMPLE",
               "label": "Tune a channel",
               "alt": "Use the mana attune command to select a mutable channel resonance without replacing the natural element.",
-              "metadata": { "example": "channel_attunement", "command": "/vectorregnum mana attune ice", "natural_is_unchanged": "true" }
+              "metadata": {
+                "example": "channel_attunement",
+                "command": "/vectorregnum mana attune ice",
+                "natural_is_unchanged": "true"
+              }
             },
             {
               "type": "LINK",
               "label": "Return to finite sources",
               "alt": "Open the page explaining source charges and loaded remote draw.",
-              "metadata": { "target": "mana_sources" }
+              "metadata": {
+                "target": "mana_sources"
+              }
             }
           ]
         }
@@ -350,9 +618,29 @@
         {
           "id": "spell_media",
           "title": "Scroll, Book, and Tablet",
-          "body": "Choose one of six casting methods. BARE casts use no medium. RITUAL casts use a staged offering pool. ENGRAVING accepts construction materials into an anchored spell circle. SPELLBOOK is reusable portable media. SCROLL is committed at activation and burns on a successful cast or genuine spell fault. INSTALLED_CIRCLE is anchored and reusable. Success and genuine spell fault/Wild Magic consume escrow and scroll; policy, unloaded-target, rate, shutdown, and internal failures refund escrow or never withdraw it. Books and both anchored forms, an engraved spell circle and an installed circle, remain reusable. Engraving materials are committed at accepted binding with /vectorregnum circle bind engraving. Solo offerings use the circle ritual command; cooperative split and replicate rituals use the separate ritual command family.",
-          "required_unlocks": ["crystal_harvest"],
+          "body": "Choose one of six casting methods. BARE casts use no medium. RITUAL casts use a staged offering pool. ENGRAVING accepts construction materials into an anchored spell circle. SPELLBOOK is reusable portable media. SCROLL is committed at activation and burns on a successful cast or genuine spell fault. INSTALLED_CIRCLE is anchored and reusable. Success and genuine spell fault/Wild Magic consume escrow and scroll; policy, unloaded-target, rate, shutdown, and internal failures refund escrow or never withdraw it. Books and both anchored forms, an engraved spell circle and an installed circle, remain reusable. Engraving materials are committed at accepted binding with /vectorregnum circle bind engraving. Solo offerings use the circle ritual command; cooperative split and replicate rituals use the separate ritual command family. To study a design someone shared with you, hold its inscribed spellbook or scroll in your main hand, open the circle editor, and select Copy held. This replaces your draft without casting or consuming the item. Undo restores your previous draft. To record a design for someone else, hold one blank Book and Quill with a draft open and use /vectorregnum journal record. Hold a completed journal and use /vectorregnum journal study to copy its design into your own draft. Hold a valid signed or unsigned journal in your main hand and use /vectorregnum journal inspect [page] to preview up to eight sigils in order, without seeing parameters or notes or changing your draft. Use /vectorregnum journal compare [page] to check up to eight changed slots at a time against your current draft. Added and removed are changes from the journal to the draft; neither IDs nor values are shown, and nothing is imported. At a nearby lectern you are allowed to use, look at it and run /vectorregnum journal desk to study the signed journal on it, or /vectorregnum journal desk held to study the journal in your main hand. Neither removes the original. Sneak-use a Recording Crystal to capture your last completed cast. Use that marked crystal normally to replay your one private clip during this login. Capturing again replaces the clip. Sorting your items keeps the marker, but it carries no recording: trading does not share the clip, and reconnecting clears it. Use an Elemental Prism in your main hand to compare the elements marked in your own draft. To study an intact bound spellbook or scroll instead, hold it in your other hand. The prism names qualitative signs without casting, showing costs, or revealing anything you did not supply.",
+          "required_unlocks": [],
           "elements": [
+            {
+              "type": "RECIPE",
+              "label": "Elemental Prism",
+              "alt": "Combine an amethyst shard, quartz, and two glass panes to compare the elements in a design.",
+              "metadata": {
+                "recipe": "vector_regnum:elemental_prism",
+                "display": "live_grid",
+                "context": "vector_regnum:elemental_prism"
+              }
+            },
+            {
+              "type": "RECIPE",
+              "label": "Recording Crystal",
+              "alt": "Combine an amethyst shard, glass pane, and redstone to review a cast.",
+              "metadata": {
+                "recipe": "vector_regnum:recording_crystal",
+                "display": "live_grid",
+                "context": "vector_regnum:recording_crystal"
+              }
+            },
             {
               "type": "IMAGE",
               "label": "Three vessels, one spell",
@@ -369,101 +657,163 @@
               "type": "RECIPE",
               "label": "Blank scroll",
               "alt": "Paper, ink, and amethyst make a single-use blank scroll.",
-              "metadata": { "recipe": "vector_regnum:spell_scroll", "display": "live_grid", "context": "vector_regnum:spell_scroll" }
+              "metadata": {
+                "recipe": "vector_regnum:spell_scroll",
+                "display": "live_grid",
+                "context": "vector_regnum:spell_scroll"
+              }
             },
             {
               "type": "RECIPE",
               "label": "Blank spellbook",
               "alt": "A book, lapis, and amethyst make a reusable spellbook.",
-              "metadata": { "recipe": "vector_regnum:spell_book", "display": "live_grid", "context": "vector_regnum:spell_book" }
+              "metadata": {
+                "recipe": "vector_regnum:spell_book",
+                "display": "live_grid",
+                "context": "vector_regnum:spell_book"
+              }
             },
             {
               "type": "RECIPE",
               "label": "Carved tablet",
               "alt": "Chiseled deepslate, lapis, and amethyst make a permanent anchored tablet.",
-              "metadata": { "recipe": "vector_regnum:carved_spell_tablet", "display": "live_grid", "context": "vector_regnum:carved_spell_tablet" }
+              "metadata": {
+                "recipe": "vector_regnum:carved_spell_tablet",
+                "display": "live_grid",
+                "context": "vector_regnum:carved_spell_tablet"
+              }
             },
             {
               "type": "RECIPE",
               "label": "Engraved spell circle",
               "alt": "A shaped amethyst and redstone circuit around chiseled deepslate makes an expendable engraved spell circle.",
-              "metadata": { "recipe": "vector_regnum:engraved_spell_circle", "display": "live_grid", "context": "vector_regnum:engraved_spell_circle" }
+              "metadata": {
+                "recipe": "vector_regnum:engraved_spell_circle",
+                "display": "live_grid",
+                "context": "vector_regnum:engraved_spell_circle"
+              }
             },
             {
               "type": "DIAGRAM",
               "label": "Six casting methods",
               "alt": "Bare, ritual, engraving, spellbook, scroll, and installed-circle methods pass through quote, escrow, execution, and settlement.",
-              "metadata": { "diagram": "casting_methods_and_escrow", "methods": "BARE,RITUAL,ENGRAVING,SPELLBOOK,SCROLL,INSTALLED_CIRCLE", "resource_flow": "quote,reserve,execute,settle" }
+              "metadata": {
+                "diagram": "casting_methods_and_escrow",
+                "methods": "BARE,RITUAL,ENGRAVING,SPELLBOOK,SCROLL,INSTALLED_CIRCLE",
+                "resource_flow": "quote,reserve,execute,settle"
+              }
             },
             {
               "type": "EXAMPLE",
               "label": "Stage optional reagents",
               "alt": "Stage bounded reagent contributions, inspect a method quote, or clear the staged selection before casting.",
-              "metadata": { "example": "priority_22_reagents", "stage_command": "/vectorregnum reagents stage mana|casting_time|upkeep|instability <count>", "offering_command": "/vectorregnum reagents stage offering <count>", "clear_command": "/vectorregnum reagents clear", "quote_command": "/vectorregnum circle quote <method>", "ritual_command": "/vectorregnum circle ritual", "engraving_command": "/vectorregnum circle bind engraving" }
+              "metadata": {
+                "example": "priority_22_reagents",
+                "stage_command": "/vectorregnum reagents stage mana|casting_time|upkeep|instability <count>",
+                "offering_command": "/vectorregnum reagents stage offering <count>",
+                "clear_command": "/vectorregnum reagents clear",
+                "quote_command": "/vectorregnum circle quote <method>",
+                "ritual_command": "/vectorregnum circle ritual",
+                "engraving_command": "/vectorregnum circle bind engraving"
+              }
             },
             {
               "type": "PONDER",
               "label": "Ponder scroll consumption",
               "alt": "The scroll and staged reagents settle only after the server reports a committed outcome.",
-              "metadata": { "scene": "scroll_lifecycle", "trace": "artifact_transition" }
+              "metadata": {
+                "scene": "scroll_lifecycle",
+                "trace": "artifact_transition"
+              }
             }
           ]
         },
         {
           "id": "resource_escrow",
           "title": "Quotes, reagents, and escrow",
-          "body": "The compiler shows the undiscounted quote, each reagent contribution, requested and applied discounts, clipping, and the final bounded quote before approval. Stage discount reagents with /vectorregnum reagents stage mana|casting_time|upkeep|instability <count>. Stage quartz separately with /vectorregnum reagents stage offering <count>; quartz=ritual_offering and grants no discount. Use /vectorregnum reagents clear to remove both pools. The discount mappings are amethyst_shard=mana, sugar=casting_time (casting time), glowstone_dust=upkeep, and fermented_spider_eye=instability. /vectorregnum circle quote <method> inspects BARE, RITUAL, ENGRAVING, SPELLBOOK, SCROLL, or INSTALLED_CIRCLE, while /vectorregnum circle ritual requires the staged solo offering. Bind accepted construction materials with /vectorregnum circle bind engraving. Escrow reserves resources before execution. Success and genuine spell fault/Wild Magic consume escrow and scroll. Policy, unloaded-target, rate, shutdown, owner-lifecycle, and internal failures refund or never withdraw it. A SPELLBOOK and both anchored forms remain reusable. Cooperative approval transfers each contributor's exact bounded commitment into a separate checksummed ritual escrow.",
-          "required_unlocks": ["crystal_harvest"],
+          "body": "The compiler shows the undiscounted quote, each reagent contribution, requested and applied discounts, clipping, and the final bounded quote before approval. Stage discount reagents with /vectorregnum reagents stage mana|casting_time|upkeep|instability <count>. Stage quartz separately with /vectorregnum reagents stage offering <count>; quartz=ritual_offering and grants no discount. Use /vectorregnum reagents clear to remove both pools. The discount mappings are amethyst_shard=mana, sugar=casting_time (casting time), glowstone_dust=upkeep, and fermented_spider_eye=instability. The methods are BARE, RITUAL, ENGRAVING, SPELLBOOK, SCROLL, and INSTALLED_CIRCLE. Use /vectorregnum circle quote <method> to price your current draft for one caster, for example /vectorregnum circle quote spellbook, /vectorregnum circle quote scroll or /vectorregnum circle quote installed_circle. This is a preview, not a binding, payment or permission to cast. For a solo ritual, stage the offering, then use /vectorregnum circle quote ritual and /vectorregnum circle ritual. Bind accepted construction materials with /vectorregnum circle bind engraving. Escrow reserves resources before execution. Success and genuine spell fault/Wild Magic consume escrow and scroll. Policy, unloaded-target, rate, shutdown, owner-lifecycle, and internal failures refund or never withdraw it. A SPELLBOOK and both anchored forms remain reusable. Cooperative approval transfers each contributor's exact bounded commitment into a separate checksummed ritual escrow.",
+          "required_unlocks": [],
           "elements": [
             {
               "type": "DIAGRAM",
               "label": "Bounded resource quote",
               "alt": "The server compares the undiscounted quote with reagent contributions, then clamps the final quote before reservation.",
-              "metadata": { "diagram": "resource_quote_and_settlement", "stages": "undiscounted,contributions,bounded,reserved,settled", "failure_policy": "fault_consumes;policy_unloaded_rate_shutdown_engine_refund" }
+              "metadata": {
+                "diagram": "resource_quote_and_settlement",
+                "stages": "undiscounted,contributions,bounded,reserved,settled",
+                "failure_policy": "fault_consumes;policy_unloaded_rate_shutdown_engine_refund"
+              }
             },
             {
               "type": "EXAMPLE",
               "label": "Vanilla reagent mappings",
               "alt": "Amethyst shard lowers mana, sugar lowers casting time, glowstone dust lowers upkeep, fermented spider eye lowers instability, and quartz is an offering-only ritual resource.",
-              "metadata": { "example": "vanilla_reagent_mappings", "mana": "amethyst_shard", "casting_time": "sugar", "upkeep": "glowstone_dust", "instability": "fermented_spider_eye", "ritual_offering": "quartz" }
+              "metadata": {
+                "example": "vanilla_reagent_mappings",
+                "mana": "amethyst_shard",
+                "casting_time": "sugar",
+                "upkeep": "glowstone_dust",
+                "instability": "fermented_spider_eye",
+                "ritual_offering": "quartz"
+              }
             },
             {
               "type": "LINK",
               "label": "Return to spell media",
               "alt": "Return to the six casting methods and the engraved-circle recipe.",
-              "metadata": { "target": "spell_media" }
+              "metadata": {
+                "target": "spell_media"
+              }
             }
           ]
         },
         {
           "id": "cooperative_rituals",
           "title": "Cooperative Rituals",
-          "body": "A leader creates SPLIT or REPLICATE from one frozen compiled circle with /vectorregnum ritual create <mode> <max_mana> <max_reagents> <max_upkeep>. Invite each named contributor with /vectorregnum ritual invite <id> <player> <max_mana> <max_reagents> <max_upkeep>. Those values are that contributor's exact maximum commitment for this ritual only. Each contributor stages their exact typed reagent loadout and explicitly runs /vectorregnum ritual approve <id>. Status lists the short ID, mode, state, terms, and reservation. Nothing starts until everyone approves. SPLIT combines the approved pool into one execution. REPLICATE launches one bounded copy per contributor in stable order. Approval is checksummed and retry-safe. A pre-start decline, disconnect, expiry, policy failure, invalid launch, or restart mismatch cancels and refunds every reservation exactly once. Use /vectorregnum ritual decline|cancel|start <id> and /vectorregnum ritual status.",
-          "required_unlocks": ["crystal_harvest"],
+          "body": "A leader creates SPLIT or REPLICATE from one frozen compiled circle with /vectorregnum ritual create <mode> <max_mana> <max_reagents> <max_upkeep>. Invite each named contributor with /vectorregnum ritual invite <id> <player> <max_mana> <max_reagents> <max_upkeep>. Those values are that contributor's exact maximum commitment for this ritual only. Each contributor stages their exact typed reagent loadout and explicitly runs /vectorregnum ritual approve <id>. Status lists the short ID, mode, state, terms, and reservation. Nothing starts until everyone approves. SPLIT combines the approved pool into one execution. REPLICATE launches one bounded copy per contributor in stable order. Neither group mode accepts energy circuits or teleportation, even when the design can be quoted for one caster. Use an eligible individual cast instead. Approval is checksummed and retry-safe. A pre-start decline, disconnect, expiry, policy failure, invalid launch, or restart mismatch cancels and refunds every reservation exactly once. Use /vectorregnum ritual decline|cancel|start <id> and /vectorregnum ritual status.",
+          "required_unlocks": [],
           "elements": [
             {
               "type": "DIAGRAM",
               "label": "Consent and escrow lifecycle",
               "alt": "Every contributor approves exact mana, reagent, and upkeep maxima before split or replicate execution; any pre-start failure refunds all reservations exactly once.",
-              "metadata": { "diagram": "cooperative_ritual_lifecycle", "stages": "freeze,invite,approve,reserve,ready,start,settle", "consent": "per_contributor_per_ritual", "prestart_refund": "exactly_once", "restart": "saved_data_reconcile" }
+              "metadata": {
+                "diagram": "cooperative_ritual_lifecycle",
+                "stages": "freeze,invite,approve,reserve,ready,start,settle",
+                "consent": "per_contributor_per_ritual",
+                "prestart_refund": "exactly_once",
+                "restart": "saved_data_reconcile"
+              }
             },
             {
               "type": "EXAMPLE",
               "label": "Create and approve",
               "alt": "Create a split ritual with explicit maxima, invite a named contributor with their own exact maxima, stage each loadout, approve, inspect, and start.",
-              "metadata": { "example": "cooperative_ritual_commands", "create": "/vectorregnum ritual create split <max_mana> <max_reagents> <max_upkeep>", "invite": "/vectorregnum ritual invite <id> <player> <max_mana> <max_reagents> <max_upkeep>", "approve": "/vectorregnum ritual approve <id>", "status": "/vectorregnum ritual status", "start": "/vectorregnum ritual start <id>" }
+              "metadata": {
+                "example": "cooperative_ritual_commands",
+                "create": "/vectorregnum ritual create split <max_mana> <max_reagents> <max_upkeep>",
+                "invite": "/vectorregnum ritual invite <id> <player> <max_mana> <max_reagents> <max_upkeep>",
+                "approve": "/vectorregnum ritual approve <id>",
+                "status": "/vectorregnum ritual status",
+                "start": "/vectorregnum ritual start <id>"
+              }
             },
             {
               "type": "PONDER",
               "label": "Ponder cooperative consent",
               "alt": "Follow a frozen circle through exact per-contributor consent, atomic reservation, split and replicate allocation, and restart-safe pre-start refund.",
-              "metadata": { "scene": "cooperative_ritual", "trace": "authoritative_ritual_state_and_authored_lesson" }
+              "metadata": {
+                "scene": "cooperative_ritual",
+                "trace": "authoritative_ritual_state_and_authored_lesson"
+              }
             },
             {
               "type": "LINK",
               "label": "Return to resource escrow",
               "alt": "Return to solo quotes, reagents, and settlement.",
-              "metadata": { "target": "resource_escrow" }
+              "metadata": {
+                "target": "resource_escrow"
+              }
             }
           ]
         }
@@ -471,52 +821,68 @@
     },
     {
       "id": "schools",
-      "title": "Research Schools",
+      "title": "Spell Examples",
       "icon": "minecraft:knowledge_book",
       "pages": [
         {
           "id": "movement_school",
           "title": "Movement Weaving",
           "body": "Movement programs use typed points, vectors, entities, durations, and validated world effects. Vector Step and Kinetic Ward are the first live VM examples; Teleport adds a server-validated blink to the safe face of a visible block.",
-          "required_unlocks": ["movement_weaving"],
+          "required_unlocks": [],
           "elements": [
             {
               "type": "EXAMPLE",
               "label": "Vector Step",
-              "alt": "A delayed impulse demonstrates a real WAITING tick followed by a validated world effect.",
-              "metadata": { "example": "vector_step", "library_id": "vector_step" }
+              "alt": "A directional impulse demonstrates a validated movement effect.",
+              "metadata": {
+                "example": "vector_step",
+                "library_id": "vector_step"
+              }
             },
             {
               "type": "EXAMPLE",
               "label": "Teleport",
-              "alt": "Blink to a collision-free loaded block face within the bounded visible raycast.",
-              "metadata": { "example": "teleport", "library_id": "teleport", "command": "/vectorregnum library cast teleport" }
+              "alt": "With the matching Teleport design in your draft, blink to a collision-free loaded block face within the bounded visible raycast.",
+              "metadata": {
+                "example": "teleport",
+                "library_id": "teleport",
+                "command": "/vectorregnum circle cast"
+              }
             },
             {
               "type": "LINK",
               "label": "Review compiler order",
               "alt": "Return to the circle authoring chapter.",
-              "metadata": { "target": "circle_order" }
+              "metadata": {
+                "target": "circle_order"
+              }
             }
           ]
         },
         {
           "id": "five_spell_expansion",
           "title": "Five New Programs",
-          "body": "The library now contains 20 server-authoritative programs. Fireball detonates a bounded non-block-breaking impact, Storm Arc strikes at most six nearby hostiles, Tidal Prison slows at most six hostiles for six seconds, Stone Aegis raises an eight-second self barrier, and Teleport blinks to a loaded collision-free block face. Compile and mana costs come from each program's lowered vm2 instructions; use /vectorregnum library inspect <id> before casting.",
-          "required_unlocks": ["combat_weaving"],
+          "body": "The library now contains 20 server-authoritative programs. Fireball detonates a bounded non-block-breaking impact, Storm Arc strikes at most six nearby hostiles, Tidal Prison slows at most six hostiles for six seconds, Stone Aegis raises an eight-second self barrier, and Teleport blinks to a loaded collision-free block face. To cast a library example, author the design or copy it from a shared spellbook or scroll first. Use /vectorregnum circle compile and /vectorregnum circle quote bare to review your draft. /vectorregnum library cast only accepts the matching design. Use /vectorregnum circle cast for your own variations.",
+          "required_unlocks": [],
           "elements": [
             {
               "type": "EXAMPLE",
               "label": "Inspect before casting",
-              "alt": "Inspect Fireball's authoritative program and quote, then cast it at a visible target.",
-              "metadata": { "example": "five_spell_expansion", "inspect_command": "/vectorregnum library inspect fireball", "cast_command": "/vectorregnum library cast fireball", "ids": "fireball,storm_arc,tidal_prison,stone_aegis,teleport" }
+              "alt": "Compile the Fireball draft you authored or copied, then cast it at a visible target.",
+              "metadata": {
+                "example": "five_spell_expansion",
+                "inspect_command": "/vectorregnum circle compile",
+                "cast_command": "/vectorregnum circle cast",
+                "ids": "fireball,storm_arc,tidal_prison,stone_aegis,teleport"
+              }
             },
             {
               "type": "LINK",
               "label": "Review mana quotes",
               "alt": "Return to the mana quote explanation.",
-              "metadata": { "target": "mana_quote" }
+              "metadata": {
+                "target": "mana_quote"
+              }
             }
           ]
         }

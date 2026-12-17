@@ -109,10 +109,6 @@ public final class CastService {
             CastingResourceService.settle(player, reservation, ResourceEscrow.Outcome.SUCCESS);
             VectorRegnumApi.publishSpellTerminalEvent(player, storyEventId,
                     "compatibility", spellElement, "success");
-            player.sendSystemMessage(Component.literal(String.format(
-                            "Spell executed • %.2f μ • %.2f μ remaining",
-                            reservation.quote().finalCost().mana(), ManaData.available(player)))
-                    .withStyle(ChatFormatting.AQUA), true);
         } else if (result instanceof CastResult.SpellFailure failure) {
             CastingResourceService.settle(player, reservation,
                     ResourceEscrow.Outcome.GENUINE_SPELL_FAULT);

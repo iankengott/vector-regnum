@@ -281,7 +281,7 @@ item appears in its intended creative tab, and all four block entities place
 and persist. The live registry matches the parity manifest exactly, with no
 missing and no extra IDs. Not a test run. Launch it.
 
-### Phase 5 — Persistence, attachments, SavedData (8-12 h, Luna max)
+### Phase 5 — Persistence, attachments, SavedData (8-12 h, GPT-6 Luna max)
 
 11 of the 12 attachments are player data and port to NeoForge `AttachmentType`,
 which phase 0 confirmed supports both `serialize(Codec)` and `copyOnDeath`. That
@@ -300,7 +300,7 @@ per-dimension ownership. It carries schema 2 with a schema-1 decode default of
 Player data carries `PlayerDataMigration.CURRENT_SCHEMA = 2`. No block entity
 has a version field; all four sanitize defensively.
 
-Luna max, not deepseekflash: getting `copyOnDeath` or a decode fallback subtly
+GPT-6 Luna max, not deepseekflash: getting `copyOnDeath` or a decode fallback subtly
 wrong corrupts saves without failing a build.
 
 There is deliberately no Fabric-world gate here. `SMP_INTEGRATION_DECISIONS.md`
@@ -318,7 +318,7 @@ fixture still migrates to `OWNER_ONLY`. Corrupt payloads still hit their
 defensive fallbacks. All 4 block entities round-trip. Claims survive a full
 server restart.
 
-### Phase 6 — Networking (5-8 h, Luna max)
+### Phase 6 — Networking (5-8 h, GPT-6 Luna max)
 
 7 payloads: 2 C2S and 5 S2C. Move to `RegisterPayloadHandlersEvent` and
 `PayloadRegistrar`, convert `PacketCodec` to `StreamCodec`, and split
@@ -343,7 +343,7 @@ Gate: each of the 7 payloads exercised in a live two-client session, plus a
 read of every handler confirming it runs on the main thread and carries no
 leftover redundant hop.
 
-### Phase 7 — Events, lifecycle, entrypoints (6-10 h, Luna max then deepseekflash)
+### Phase 7 — Events, lifecycle, entrypoints (6-10 h, GPT-6 Luna max then deepseekflash)
 
 The highest-risk structural change. Fabric guarantees the client entrypoint
 never runs on a dedicated server. NeoForge runs the `@Mod` constructor on both
@@ -365,7 +365,7 @@ inspecting the log for client classloading rather than by absence of a crash. A
 player who joins and immediately casts gets migrated data first. Disconnect
 cancels a running VM before the next tick.
 
-### Phase 8 — Worldgen (4-6 h, Luna max)
+### Phase 8 — Worldgen (4-6 h, GPT-6 Luna max)
 
 `ServerChunkEvents.CHUNK_GENERATE` injects buried crystal veins during
 generation. Phase 0 confirmed NeoForge has no per-chunk generate event at all,

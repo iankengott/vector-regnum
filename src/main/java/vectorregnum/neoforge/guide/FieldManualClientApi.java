@@ -23,7 +23,8 @@ public final class FieldManualClientApi {
         Objects.requireNonNull(progression, "progression");
         return () -> {
             try {
-                GuideBook book = GuideDataLoader.loadDefault(FieldManualClientApi.class.getClassLoader());
+                GuideBook book = GuideDataLoader.loadForLocale(
+                        FieldManualClientApi.class.getClassLoader(), "en_us");
                 host.open(new GuideScreenController(book, progression.get()));
             } catch (IOException exception) {
                 throw new IllegalStateException("Unable to open the Vector-Regnum Field Manual", exception);
@@ -44,7 +45,8 @@ public final class FieldManualClientApi {
         return () -> {
             try {
                 ClassLoader loader = FieldManualClientApi.class.getClassLoader();
-                GuideBook book = GuideDataLoader.loadDefault(loader);
+                String languageCode = Minecraft.getInstance().getLanguageManager().getSelected();
+                GuideBook book = GuideDataLoader.loadForLocale(loader, languageCode);
                 GuideRecipeCatalog recipes = GuideRecipeCatalog.load(book, loader);
                 Minecraft.getInstance().setScreen(new FieldManualScreen(
                         new GuideScreenController(book, progression.get()), ponderOpener, recipes));

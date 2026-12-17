@@ -17,7 +17,7 @@ class GuideRecipeCatalogTest {
         GuideRecipeCatalog catalog = GuideRecipeCatalog.load(
                 GuideDataLoader.loadDefault(loader), loader);
 
-        assertEquals(10, catalog.size());
+        assertEquals(16, catalog.size());
         GuideRecipe node = catalog.recipe("vector_regnum:mana_crystal_node").orElseThrow();
         assertEquals(GuideRecipe.Kind.SHAPED, node.kind());
         assertEquals(List.of("minecraft:amethyst_block"), node.ingredient(0, 0).choices());
@@ -30,6 +30,62 @@ class GuideRecipeCatalogTest {
         assertEquals(List.of("minecraft:lapis_lazuli"), shard.ingredient(0, 1).choices());
         assertEquals(List.of("minecraft:glowstone_dust"), shard.ingredient(0, 2).choices());
         assertTrue(shard.ingredient(1, 0).isEmpty());
+
+        GuideRecipe meter = catalog.recipe("vector_regnum:mana_meter").orElseThrow();
+        assertEquals(GuideRecipe.Kind.SHAPELESS, meter.kind());
+        assertEquals(List.of("minecraft:compass"), meter.ingredient(0, 0).choices());
+        assertEquals(List.of("minecraft:copper_ingot"), meter.ingredient(0, 1).choices());
+        assertEquals(List.of("minecraft:quartz"), meter.ingredient(0, 2).choices());
+        assertTrue(meter.ingredient(1, 0).isEmpty());
+        assertEquals("vector_regnum:mana_meter", meter.result());
+        assertEquals(1, meter.resultCount());
+
+        String gogglesId = "vector_regnum:mana_goggles";
+        GuideRecipe goggles = catalog.recipe(gogglesId).orElseThrow();
+        assertEquals(GuideRecipe.Kind.SHAPED, goggles.kind());
+        assertEquals(gogglesId, goggles.result());
+        assertEquals(1, goggles.resultCount());
+        assertEquals(List.of(
+                List.of("minecraft:leather"), List.of("minecraft:amethyst_shard"), List.of("minecraft:leather"),
+                List.of("minecraft:glass_pane"), List.of("minecraft:copper_ingot"), List.of("minecraft:glass_pane"),
+                List.of("minecraft:leather"), List.of(), List.of("minecraft:leather")),
+                goggles.ingredients().stream().map(GuideIngredient::choices).toList());
+        assertTrue(goggles.ingredient(2, 1).isEmpty(), "bottom center remains empty");
+        GuideRecipeCatalog spanish = GuideRecipeCatalog.load(
+                GuideDataLoader.load(loader.getResourceAsStream(GuideDataLoader.SPANISH_RESOURCE)), loader);
+        assertEquals(16, spanish.size());
+        assertEquals(goggles, spanish.recipe(gogglesId).orElseThrow());
+
+        GuideRecipe lens = catalog.recipe("vector_regnum:resonance_lens").orElseThrow();
+        assertEquals(GuideRecipe.Kind.SHAPELESS, lens.kind());
+        assertEquals(List.of("minecraft:copper_ingot"), lens.ingredient(0, 0).choices());
+        assertEquals(List.of("minecraft:quartz"), lens.ingredient(0, 1).choices());
+        assertEquals(List.of("minecraft:glass_pane"), lens.ingredient(0, 2).choices());
+        assertEquals("vector_regnum:resonance_lens", lens.result());
+        assertEquals(1, lens.resultCount());
+
+        GuideRecipe thaumometer = catalog.recipe("vector_regnum:thaumometer").orElseThrow();
+        assertEquals(GuideRecipe.Kind.SHAPELESS, thaumometer.kind());
+        assertEquals(List.of("minecraft:amethyst_shard"), thaumometer.ingredient(0, 0).choices());
+        assertEquals(List.of("minecraft:copper_ingot"), thaumometer.ingredient(0, 1).choices());
+        assertEquals(List.of("minecraft:redstone"), thaumometer.ingredient(0, 2).choices());
+        assertEquals("vector_regnum:thaumometer", thaumometer.result());
+        assertEquals(1, thaumometer.resultCount());
+
+        GuideRecipe recording = catalog.recipe("vector_regnum:recording_crystal").orElseThrow();
+        assertEquals(GuideRecipe.Kind.SHAPELESS, recording.kind());
+        assertEquals(List.of("minecraft:amethyst_shard", "minecraft:glass_pane", "minecraft:redstone"),
+                recording.ingredients().stream().filter(i -> !i.isEmpty()).map(i -> i.choices().getFirst()).toList());
+        assertEquals("vector_regnum:recording_crystal", recording.result());
+        assertEquals(1, recording.resultCount());
+
+        GuideRecipe prism = catalog.recipe("vector_regnum:elemental_prism").orElseThrow();
+        assertEquals(GuideRecipe.Kind.SHAPELESS, prism.kind());
+        assertEquals(List.of("minecraft:amethyst_shard", "minecraft:quartz", "minecraft:glass_pane",
+                        "minecraft:glass_pane"),
+                prism.ingredients().stream().filter(i -> !i.isEmpty()).map(i -> i.choices().getFirst()).toList());
+        assertEquals("vector_regnum:elemental_prism", prism.result());
+        assertEquals(1, prism.resultCount());
 
         GuideRecipe scroll = catalog.recipe("vector_regnum:spell_scroll").orElseThrow();
         assertEquals(List.of("minecraft:ink_sac", "minecraft:black_dye"),

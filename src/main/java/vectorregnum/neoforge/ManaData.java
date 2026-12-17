@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
 import vectorregnum.neoforge.progression.ManaDrawRules;
-import vectorregnum.neoforge.progression.ProgressionContent;
+import vectorregnum.neoforge.progression.ManaDeviceAccess;
 import vectorregnum.neoforge.multiplayer.PlayerDataMigration;
 import vectorregnum.core.Element;
 import vectorregnum.core.ElementalAffinityMatrix;
@@ -172,14 +172,11 @@ public final class ManaData {
         if (current + 1.0e-9 >= required) return true;
         double capacity = capacity(player);
         if (capacity + 1.0e-9 < required) return false;
-        BlockPos source = attunedSource(player);
-        String dimension = player.serverLevel().dimension().location().toString();
-        if (source == null || !dimension.equals(attunedDimension(player))) return false;
+        var linked = ManaDeviceAccess.linkedSource(player);
+        if (linked.isEmpty()) return false;
         var world = player.serverLevel();
-        if (!world.hasChunkAt(source)) return false;
-
-        BlockState state = world.getBlockState(source);
-        if (!state.is(ProgressionContent.manaCrystalNode())) return false;
+        BlockPos source = linked.get().position();
+        BlockState state = linked.get().state();
         int charges = state.getValue(ManaCrystalNodeBlock.CHARGE);
         if (charges <= 0) return false;
         double distance = player.position().distanceTo(Vec3.atCenterOf(source));

@@ -1,5 +1,18 @@
 # SMP integration decisions
 
+**16 December 2026 update.** [Emergent magic](EMERGENT_MAGIC.md) governs
+future gameplay. Companions can teach designs and modify efficiency. Retire
+research grants as casting prerequisites. Apply spatial cost floors and shared
+physical rules across all integrations. The earlier decisions below provide
+historical context and repository boundaries.
+
+In the development API v1, `grantUnlock` can no longer grant research.
+`publishProgressionEvent` preserves its signature but returns an inert
+receipt (`retired` for a known ID or `unknown_id` otherwise). The registry
+also drops the reserved `vector_regnum:progression` event kind rather than
+notifying listeners. Other story events and character identity keep their
+normal contracts. Legacy flags are not evidence of casting ability.
+
 Decision date: 2026-08-13. This document records the parts of the recovered SMP
 design that are canonical for Vector-Regnum and the boundaries that keep the
 larger SMP maintainable. The recovered source remains at

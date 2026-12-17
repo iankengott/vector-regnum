@@ -41,7 +41,6 @@ import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
 import vectorregnum.neoforge.progression.ManaReservoirBlockEntity;
-import vectorregnum.neoforge.progression.ProgressionData;
 import vectorregnum.neoforge.progression.ProgressionUnlock;
 
 /**
@@ -77,7 +76,7 @@ public final class VectorRegnumApi {
         Element natural = resolveNaturalElement(player);
         return new PlayerMagicSnapshot(player.getUUID(), natural.id(),
                 ManaData.channelAffinity(player).getSerializedName(),
-                ProgressionData.get(player).ids());
+                java.util.List.of());
     }
 
     /**
@@ -107,11 +106,8 @@ public final class VectorRegnumApi {
         return selected;
     }
 
-    /**
-     * Grants exactly one known Vector-Regnum research unlock.  Unknown IDs and
-     * wrong-thread calls fail closed without touching player state.  Repeating
-     * an already granted unlock is idempotently accepted.
-     */
+    /** Legacy v1 entry point. Research is retired and never changes character data. */
+    @Deprecated
     public static ActionResult grantUnlock(ServerPlayer player, String unlockId) {
         if (player == null) {
             return ActionResult.UNAVAILABLE;
@@ -122,14 +118,12 @@ public final class VectorRegnumApi {
         if (!isServerThread(player.serverLevel())) {
             return ActionResult.WRONG_THREAD;
         }
-        ProgressionUnlock unlock;
         try {
-            unlock = ProgressionUnlock.byId(unlockId.toLowerCase(Locale.ROOT));
+            ProgressionUnlock.byId(unlockId.toLowerCase(Locale.ROOT));
         } catch (RuntimeException exception) {
             return ActionResult.UNKNOWN_ID;
         }
-        boolean changed = ProgressionData.unlock(player, unlock);
-        return changed ? ActionResult.APPLIED : ActionResult.ALREADY_PRESENT;
+        return ActionResult.UNAVAILABLE;
     }
 
     /**
@@ -309,14 +303,26 @@ public final class VectorRegnumApi {
                 "vector_regnum:identity", actor.getUUID().toString(), natural.id(), "assigned");
     }
 
-    /** Publishes a stable progression observation for one unlock ID. */
+    /** Returns an inert v1 receipt for the retired progression notification. Never publishes it. */
+    @Deprecated
     public static StoryEvent publishProgressionEvent(ServerPlayer actor, String unlockId) {
         requirePlayer(actor);
-        Objects.requireNonNull(unlockId, "unlockId");
-        String normalized = unlockId.toLowerCase(Locale.ROOT);
-        return publish(actor, stableEventId("progression", actor.getUUID() + ":" + normalized), 0L,
-                "vector_regnum:progression", normalized,
-                resolveNaturalElement(actor).id(), "unlocked");
+        String recognized = "";
+        if (unlockId != null && unlockId.length() <= 32) {
+            String candidate = unlockId.toLowerCase(Locale.ROOT);
+            for (ProgressionUnlock unlock : ProgressionUnlock.values()) {
+                if (unlock.id().equals(candidate)) {
+                    recognized = unlock.id();
+                    break;
+                }
+            }
+        }
+        BlockPos position = actor.blockPosition();
+        return new StoryEvent(stableEventId("progression", actor.getUUID() + ":" + recognized),
+                0L, "vector_regnum:progression", actor.serverLevel().getGameTime(),
+                actor.getUUID(), actor.serverLevel().dimension().location().toString(),
+                position.getX(), position.getY(), position.getZ(), recognized, "",
+                recognized.isEmpty() ? "unknown_id" : "retired");
     }
 
     /** Publishes the first revision for a spell execution ID. */

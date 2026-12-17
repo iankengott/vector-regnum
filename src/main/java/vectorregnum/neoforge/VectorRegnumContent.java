@@ -14,6 +14,24 @@ public final class VectorRegnumContent {
     public static final DeferredItem<Item> SIGIL_TOME = ITEMS.register("sigil_tome",
             () -> new Item(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
 
+    public static final DeferredItem<ManaMeterItem> MANA_METER = ITEMS.register("mana_meter",
+            () -> new ManaMeterItem(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredItem<ResonanceLensItem> RESONANCE_LENS = ITEMS.register("resonance_lens",
+            () -> new ResonanceLensItem(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredItem<ManaGogglesItem> MANA_GOGGLES = ITEMS.register("mana_goggles",
+            () -> new ManaGogglesItem(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredItem<ThaumometerItem> THAUMOMETER = ITEMS.register("thaumometer",
+            () -> new ThaumometerItem(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredItem<RecordingCrystalItem> RECORDING_CRYSTAL = ITEMS.register("recording_crystal",
+            () -> new RecordingCrystalItem(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredItem<ElementalPrismItem> ELEMENTAL_PRISM = ITEMS.register("elemental_prism",
+            () -> new ElementalPrismItem(new Item.Properties().stacksTo(1)));
+
     private VectorRegnumContent() {
     }
 
@@ -26,6 +44,12 @@ public final class VectorRegnumContent {
     private static void addCreativeTabItems(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
             event.accept(SIGIL_TOME);
+            event.accept(MANA_METER);
+            event.accept(RESONANCE_LENS);
+            event.accept(MANA_GOGGLES);
+            event.accept(THAUMOMETER);
+            event.accept(RECORDING_CRYSTAL);
+            event.accept(ELEMENTAL_PRISM);
         }
     }
 }

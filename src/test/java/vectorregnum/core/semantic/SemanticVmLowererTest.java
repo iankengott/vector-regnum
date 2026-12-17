@@ -100,6 +100,9 @@ class SemanticVmLowererTest {
                             "angle", new SemanticValue.NumberValue(30),
                             "strength", new SemanticValue.NumberValue(.5),
                             "ticks", new SemanticValue.NumberValue(20)), source);
+            case ENERGY -> new SemanticInstruction(opcode, Map.of(
+                    "operation", new SemanticValue.TextValue("HEAT"),
+                    "amount", new SemanticValue.NumberValue(10)), source);
             case CREATE_FORM -> SemanticInstruction.creation(new CreationSpec(
                     CreationMaterial.LIGHT, CreationForm.FIELD, 1, 20, false), source);
             default -> SemanticInstruction.simple(opcode, source);

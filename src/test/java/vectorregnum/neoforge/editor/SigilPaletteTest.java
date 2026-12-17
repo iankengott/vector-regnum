@@ -57,12 +57,30 @@ class SigilPaletteTest {
     }
 
     @Test
+    void practicalFieldAndThermalGeometryModifiersUseNamedWholeNumberParameters() {
+        var profile = palette.entry("VM_FIELD_PROFILE").orElseThrow();
+        var width = palette.entry("VM_CHANNEL_WIDTH").orElseThrow();
+        assertEquals("profile", profile.parameters().getFirst().name());
+        assertEquals("width", width.parameters().getFirst().name());
+        assertTrue(profile.parameters().getFirst().hint().contains("quadratic"));
+        assertTrue(width.parameters().getFirst().hint().contains("16 heat"));
+        assertEquals(List.of(CircleValue.number(2)), profile.parseParameters(List.of("2")));
+        assertEquals(List.of(CircleValue.number(3)), width.parseParameters(List.of("3")));
+        assertThrows(IllegalArgumentException.class, () -> width.parseParameters(List.of("2.5")));
+    }
+
+    @Test
     void creationFormIsDiscoverableAndParsesFiveTypedParameters() {
         var entry = palette.entry("VM_CREATE_FORM").orElseThrow();
         assertEquals(SigilPalette.Category.CREATION, entry.category());
-        var values = entry.parseParameters(List.of("stone", "barrier", "8", "200", "true"));
+        var values = entry.parseParameters(List.of("stone", "barrier", "8", "200", "false"));
         assertEquals(5, values.size());
-        assertInstanceOf(CircleValue.BooleanValue.class, values.get(4));
+        assertEquals(new CircleValue.BooleanValue(false), values.get(4));
+        var compatibility = entry.parameters().getLast();
+        assertEquals("permanent", compatibility.name());
+        assertEquals(SigilPalette.ParameterKind.BOOLEAN, compatibility.kind());
+        assertEquals("false", compatibility.suggestedValue());
+        assertTrue(compatibility.hint().contains("true is refused"));
         assertTrue(palette.search("material form").contains(entry));
     }
 }

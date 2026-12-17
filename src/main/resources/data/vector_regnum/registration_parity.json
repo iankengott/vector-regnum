@@ -41,6 +41,12 @@
     ],
     "items": [
       "vector_regnum:sigil_tome",
+      "vector_regnum:mana_meter",
+      "vector_regnum:resonance_lens",
+      "vector_regnum:mana_goggles",
+      "vector_regnum:thaumometer",
+      "vector_regnum:recording_crystal",
+      "vector_regnum:elemental_prism",
       "vector_regnum:spell_scroll",
       "vector_regnum:spell_book",
       "vector_regnum:carved_spell_tablet",
@@ -81,21 +87,34 @@
   "payloads": {
     "serverbound": [
       "vector_regnum:circle_editor_request",
-      "vector_regnum:ponder_trace_request"
+      "vector_regnum:ponder_trace_request",
+      "vector_regnum:field_sight_toggle",
+      "vector_regnum:mana_goggles_action"
     ],
  "clientbound": [
   "vector_regnum:circle_editor_snapshot",
   "vector_regnum:progression_sync",
+  "vector_regnum:master_page",
   "vector_regnum:ponder_trace",
   "vector_regnum:presentation_start",
   "vector_regnum:presentation_signal",
   "vector_regnum:presentation_trace",
-  "vector_regnum:circle_preview"
+  "vector_regnum:settled_impact",
+  "vector_regnum:circle_preview",
+  "vector_regnum:field_sight_snapshot",
+  "vector_regnum:mana_goggles_snapshot",
+  "vector_regnum:natural_mana_hearing"
  ]
   },
   "creative_tabs": {
     "minecraft:tools_and_utilities": [
       "vector_regnum:sigil_tome",
+      "vector_regnum:mana_meter",
+      "vector_regnum:resonance_lens",
+      "vector_regnum:mana_goggles",
+      "vector_regnum:thaumometer",
+      "vector_regnum:recording_crystal",
+      "vector_regnum:elemental_prism",
       "vector_regnum:spell_scroll",
       "vector_regnum:spell_book",
       "vector_regnum:carved_spell_tablet",
@@ -114,6 +133,28 @@
       "vector_regnum:resonant_vault"
     ],
     "minecraft:redstone_blocks": [
+      "vector_regnum:automation_relay"
+    ],
+    "vector_regnum:magic": [
+      "vector_regnum:sigil_tome",
+      "vector_regnum:spell_book",
+      "vector_regnum:spell_scroll",
+      "vector_regnum:carved_spell_tablet",
+      "vector_regnum:engraved_spell_circle",
+      "vector_regnum:mana_meter",
+      "vector_regnum:resonance_lens",
+      "vector_regnum:mana_goggles",
+      "vector_regnum:thaumometer",
+      "vector_regnum:recording_crystal",
+      "vector_regnum:elemental_prism",
+      "vector_regnum:mana_crystal_shard",
+      "vector_regnum:mana_crystal_node",
+      "vector_regnum:raw_crystal_conduit",
+      "vector_regnum:runed_conduit",
+      "vector_regnum:resonant_conduit",
+      "vector_regnum:crystal_vial",
+      "vector_regnum:runed_mana_cell",
+      "vector_regnum:resonant_vault",
       "vector_regnum:automation_relay"
     ]
   },

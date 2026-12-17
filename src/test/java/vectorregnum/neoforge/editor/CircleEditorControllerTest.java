@@ -79,7 +79,10 @@ class CircleEditorControllerTest {
         assertEquals(24, model.slots().size());
         assertTrue(model.slots().stream().anyMatch(slot -> slot.selected()
                 && slot.coordinate().equals(coordinate(1, 4))));
-        assertEquals(6, model.palette().size());
+        assertEquals(6 + vectorregnum.core.physics.Energy.Op.values().length,
+                model.palette().stream().filter(entry -> !entry.id().startsWith("VM_SEM_")).count());
+        assertTrue(model.palette().stream().allMatch(entry -> entry.category() == SigilPalette.Category.PHYSICS));
+        assertTrue(model.palette().stream().anyMatch(entry -> entry.id().equals("VM_SEM_APPLY_IMPULSE")));
         assertTrue(model.layout().compact());
         assertEquals(24, model.layout().minimumTouchTarget());
     }

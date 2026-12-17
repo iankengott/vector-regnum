@@ -23,33 +23,55 @@ end-to-end alpha passes, but still need balance and hardening.
 
 ## Current handoff checkpoint
 
-As of 2026-09-01, priorities 1–27 have coherent end-to-end alpha passes. The
-current NeoForge 1.21.1 tree has 320 passing JUnit tests and 53 passing
-production GameTests. Priority 27 adds an optional loader-neutral v1 API for
-Origins, Combat, Progression, World/Story, Administration, and the modpack,
-with a thin server-thread NeoForge facade. It provides Origins-first permanent
-element assignment, immutable player snapshots, structured progression grants,
-bounded source-ordered cast modifiers before reagent escrow, fully revalidated
-disruption requests, loaded-chunk-only mana summaries, and immutable revisioned
-story events. The parity manifest freezes the exact domains and bounds, and the
-active mod has no companion dependency. The final candidate passed the complete
-Hermes build, all 53 GameTests, focused verifier, overlay diff, and guarded
-client checkpoint. Direct timestamped inspection of
-`visual-evidence/hermes-window-20260901T053159Z.mp4` found the API title, six
-domains, no-dependency statement, and bounded hook summary readable from source
-seconds 4–10; both units stopped and port 25575 was free. See
-`docs/INTEGRATION_API_V1.md` and the append-only
-`docs/PRIORITY_27_DECISIONS.tsv` for the public contract and evidence trail.
+Updated 17 December 2026. Re-read `ROADMAP.md` before reporting or
+implementing work; its numbered queue supersedes this section.
 
-Priority 28 is the first unfinished canonical item. Always re-read
-`ROADMAP.md` before reporting or implementing work because it supersedes this
-dated checkpoint whenever the queue changes.
+**Published baseline.** Priority 29 is the verified packaged alpha (353 JUnit,
+62 production GameTests); see `docs/PRIORITY_29_HANDOFF.md`. Priority 30 media
+is in `docs/PRIORITY_30_VALIDATION.md`. Priority 30a (Modrinth) is on hold for
+AI-provenance and media eligibility, not a technical failure. Only Ian may
+approve or submit it.
+
+**Active development: priorities 31–35.** All five are open. The December
+source tree is a development build, not a release. Where to look:
+
+- `docs/NEXT_ROADMAP_GATES.md`: the acceptance ledger. For each open row it
+  lists established evidence and what is still missing. Start here.
+- `ROADMAP.md` sections "Priority 32: unified mana simulation (open)" and
+  "Development checkpoint for priorities 31–35 (2026-12-16)".
+- `docs/EMERGENT_MAGIC.md`: gameplay laws and the design vision.
+- `docs/UNIFIED_MANA_SIMULATION.md`: world simulation design and trials.
+- `docs/ITEM_BLOCK_ART.md`: the separate art overhaul. It does not change
+  the priority order.
+
+Latest documented runs: 692 Java tests with two ordinary 301-test live runs,
+and a full 686 Java / 301 live twice / 1 isolated checkpoint. Counts appear
+per feature in those docs. Treat any code written after the last exact Hermes
+run as unverified.
+
+**Design vision (Ian, 17 December 2026).** Magic is a branch of physics.
+Mana is a field alongside the electromagnetic and other fields, simulated
+continuously whether or not anyone casts. A god built sigils from quantum
+sigils, primitive binary operations comparable to transistors. Sigils act like
+functions, circles like programs and spells like finished applications. A
+human's small direct control gates mana from a high-potential source, and the
+source pays for the output. Hardcode only primitives, physical laws and
+simulation limits; everything else must emerge. Circles nest inside circles,
+and players may invent links that split one huge spell across many scrolls.
+Ordinary players can just use a found spell; deeper study is optional. Read
+"Magic is a branch of physics" in `docs/EMERGENT_MAGIC.md` before changing
+gameplay.
+
+**Repository state.** All work through 17 December 2026 is committed locally
+on `main` and not pushed. Do not reset, clean, or stash someone else's
+uncommitted work. Ask Ian before committing or pushing, and check for running
+agents first so a commit does not capture half-finished work.
 
 ## Subagent collaboration
 
 Ian wants implementation work delegated into bounded independent subtasks when
 concurrency is useful. Use OpenAI Codex subagents only, with model
-`gpt-5.6-luna` at `max` reasoning. If Luna max is unavailable, keep the work
+`gpt-6-luna` at `max` reasoning. If GPT-6 Luna max is unavailable, keep the work
 in the parent unless Ian explicitly approves another profile. Do not use a
 non-OpenAI agent for this repository.
 
@@ -106,7 +128,7 @@ not complete without the full NeoForge ladder.
    check from `scripts/README.md`; it uses a fresh public clone so
    `git diff --check` covers the candidate tree without running on NixOS.
 
-   The GameTest process must report all 53 required tests passed. Its live
+   The GameTest process must report all 62 required tests passed. Its live
    parity test validates registry IDs, attachments, payload directions,
    creative-tab membership, and the command root against
    `data/vector_regnum/registration_parity.json`.

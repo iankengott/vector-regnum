@@ -1,3 +1,40 @@
 {
-  "parent": "vector_regnum:block/engraved_spell_circle"
+  "parent": "vector_regnum:block/engraved_spell_circle",
+  "display": {
+    "gui": {
+      "rotation": [38, 225, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.62, 0.62, 0.62]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.25, 0.25, 0.25]
+    },
+    "fixed": {
+      "rotation": [30, 0, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.57, 0.57, 0.57]
+    },
+    "firstperson_righthand": {
+      "rotation": [14, 45, 0],
+      "translation": [-0.9, 1.15, 0],
+      "scale": [0.38, 0.38, 0.38]
+    },
+    "firstperson_lefthand": {
+      "rotation": [14, 225, 0],
+      "translation": [-0.9, 1.15, 0],
+      "scale": [0.38, 0.38, 0.38]
+    },
+    "thirdperson_righthand": {
+      "rotation": [75, 45, 0],
+      "translation": [0, 2.5, 0],
+      "scale": [0.375, 0.375, 0.375]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [75, 45, 0],
+      "translation": [0, 2.5, 0],
+      "scale": [0.375, 0.375, 0.375]
+    }
+  }
 }

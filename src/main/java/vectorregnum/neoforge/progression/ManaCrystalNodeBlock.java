@@ -133,8 +133,15 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock {
         }
 
         ManaAffinity tuning = tuningAffinity(stack);
+        if ((tuning != null || stack.is(ProgressionContent.MANA_CRYSTAL_SHARD.get()))
+                && !ManaDeviceAccess.directNode(serverPlayer, level, pos, state)) {
+            return ItemInteractionResult.FAIL;
+        }
         if (tuning != null) {
-            level.setBlock(pos, state.setValue(AFFINITY, tuning), Block.UPDATE_ALL);
+            var tuned = state.setValue(AFFINITY, tuning);
+            if (tuned != state && !level.setBlock(pos, tuned, Block.UPDATE_ALL)) {
+                return ItemInteractionResult.FAIL;
+            }
             if (!player.getAbilities().instabuild) {
                 stack.shrink(1);
             }
@@ -152,7 +159,10 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock {
             if (!player.getAbilities().instabuild) {
                 stack.shrink(1);
             }
-            ProgressionData.unlock(serverPlayer, ProgressionUnlock.CRYSTAL_HARVEST);
+            vectorregnum.neoforge.TutorialProgress.award(serverPlayer,
+                    vectorregnum.neoforge.TutorialProgress.Step.SOURCE);
+            vectorregnum.neoforge.TutorialProgress.award(serverPlayer,
+                    vectorregnum.neoforge.TutorialProgress.Step.CAPACITY);
             serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.capacity_grew",
                     ManaDrawRules.CAPACITY_PER_SHARD), true);
             return ItemInteractionResult.SUCCESS;
@@ -167,8 +177,9 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock {
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        if (!(player instanceof ServerPlayer serverPlayer)) {
-            return InteractionResult.PASS;
+        if (!(player instanceof ServerPlayer serverPlayer)
+                || !ManaDeviceAccess.directNode(serverPlayer, level, pos, state)) {
+            return InteractionResult.FAIL;
         }
         int charges = state.getValue(CHARGE);
         if (charges == 0) {
@@ -189,7 +200,10 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock {
         ProgressionContent.manaBridge().attune(serverPlayer, pos, sourceAffinity);
         level.setBlock(pos, state.setValue(CHARGE, charges - 1), Block.UPDATE_ALL);
         level.updateNeighbourForOutputSignal(pos, this);
-        ProgressionData.unlock(serverPlayer, ProgressionUnlock.MANA_STORAGE);
+        vectorregnum.neoforge.TutorialProgress.award(serverPlayer,
+                vectorregnum.neoforge.TutorialProgress.Step.SOURCE);
+        vectorregnum.neoforge.TutorialProgress.award(serverPlayer,
+                vectorregnum.neoforge.TutorialProgress.Step.DRAW);
         serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.drew_mana", offered), true);
         return InteractionResult.SUCCESS;
     }

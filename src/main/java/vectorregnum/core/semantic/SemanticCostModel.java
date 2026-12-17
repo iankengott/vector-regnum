@@ -41,6 +41,10 @@ public final class SemanticCostModel {
             case PLACE_LIGHT -> rarity = 2;
             case BREAK_BLOCKS -> work = 60;
             case TRANSMUTE_BLOCK -> rarity = 4;
+            case ENERGY -> {
+                var step = vectorregnum.core.physics.Energy.Step.read(instruction);
+                return step.op().cost(step.amount());
+            }
             case CREATE_FORM -> { return instruction.creationSpec().declaredCost(); }
             case EMIT_PARTICLES -> perception = 1;
             case EMIT_REDSTONE -> rarity = 1;
