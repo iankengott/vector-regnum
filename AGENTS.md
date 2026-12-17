@@ -63,7 +63,7 @@ Ordinary players can just use a found spell; deeper study is optional. Read
 gameplay.
 
 **Repository state.** All work through 17 December 2026 is committed locally
-on `main` and not pushed. Do not reset, clean, or stash someone else's
+on `main` and pushed to `origin`. Do not reset, clean, or stash someone else's
 uncommitted work. Ask Ian before committing or pushing, and check for running
 agents first so a commit does not capture half-finished work.
 
