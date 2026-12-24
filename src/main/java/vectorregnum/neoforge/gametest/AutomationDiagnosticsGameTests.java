@@ -41,7 +41,7 @@ import vectorregnum.neoforge.automation.AutomationContent;
 import vectorregnum.neoforge.automation.AutomationRelayBlockEntity;
 import vectorregnum.neoforge.automation.AutomationService;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 @GameTestHolder("vector_regnum")
@@ -176,7 +176,7 @@ public final class AutomationDiagnosticsGameTests {
             var world = t.getLevel();
             claimKey = MultiplayerLifecycleService.key(world, t.absolutePos(RELAY));
             claimant = actor.getUUID();
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             var change = data.ledger().claim(claimKey, claimant, "", ClaimLedger.Access.OWNER_ONLY);
             t.assertTrue(change.accepted() && data.replace(change.ledger()), "real current owner-only claim installed");
         }
@@ -194,7 +194,7 @@ public final class AutomationDiagnosticsGameTests {
             closed = true;
             var world = t.getLevel();
             if (claimKey != null) {
-                var data = ClaimSavedData.get(world);
+                var data = SpellGroundTrial.get(world);
                 var ledger = data.ledger();
                 ledger.at(claimKey).filter(placed -> placed.owner().equals(claimant))
                         .ifPresent(ignored -> data.replace(ledger.release(claimKey, claimant, false).ledger()));

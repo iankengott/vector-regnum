@@ -28,15 +28,18 @@ import vectorregnum.core.casting.CastCost;
 import vectorregnum.core.casting.CastQuote;
 import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.casting.CastingPolicy;
+import vectorregnum.core.casting.Linework;
 import vectorregnum.core.casting.ReagentContribution;
 import vectorregnum.core.casting.ReagentKind;
 import vectorregnum.core.casting.ReagentLoadout;
+import vectorregnum.core.casting.Reflected;
 import vectorregnum.core.casting.ResourceEscrow;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.core.physics.LocalManaExchange;
 import vectorregnum.core.ritual.CooperativeRitual;
 import vectorregnum.core.semantic.SemanticInstruction;
 import vectorregnum.core.Element;
+import vectorregnum.neoforge.channel.Channels;
 import vectorregnum.neoforge.api.v1.VectorRegnumApi;
 import vectorregnum.neoforge.ritual.RitualEscrowStore;
 
@@ -79,7 +82,9 @@ public final class CastingResourceService {
             Element element, CastingMethod method, double mana, int instructionCount,
             double declaredUpkeep, double instability) {
         CastCost base = baseline(method, mana, instructionCount, declaredUpkeep, instability);
-        return VectorRegnumApi.applyCastModifiers(player, stableSpellId(spellId), element,
+        double settling = Channels.settling(player, method);
+        if (settling != 0) base = new CastCost(base.mana(), Math.max(policy().floors().castingTime(), base.castingTime() + settling), base.upkeep(), base.instability());
+        return VectorRegnumApi.applyCastModifiers(player, VectorRegnumApi.spellIdentity(spellId), element,
                 method, base);
     }
 
@@ -87,13 +92,6 @@ public final class CastingResourceService {
     static UUID storyEventId(Reservation reservation) {
         Objects.requireNonNull(reservation, "reservation");
         return reservation.id() == null ? UUID.randomUUID() : reservation.id();
-    }
-
-    private static String stableSpellId(String value) {
-        String normalized = value == null ? "spell" : value.toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9._/-]+", "_")
-                .replaceAll("^_+|_+$", "");
-        return "vector_regnum:" + (normalized.isEmpty() ? "spell" : normalized);
     }
 
     public static ReagentLoadout staged(ServerPlayer player) {
@@ -207,13 +205,22 @@ public final class CastingResourceService {
 
     public static CastQuote quoteAndReport(ServerPlayer player, CastingMethod method,
             CastCost baseline, boolean useStaged) {
-        return quoteAndReport(player, method, baseline, useStaged, 0);
+        return quoteAndReport(player, method, baseline, useStaged, 0, Linework.NONE);
     }
 
     static CastQuote quoteAndReport(ServerPlayer player, CastingMethod method,
-            CastCost baseline, boolean useStaged, double spatialSurcharge) {
-        CastQuote quote = addSpatialAfterDiscounts(player, method, baseline, useStaged, spatialSurcharge);
-        sendQuote(player, quote);
+            CastCost baseline, boolean useStaged, double spatialSurcharge, Linework linework) {
+        return quote(player, method, baseline, useStaged, spatialSurcharge, linework, true);
+    }
+
+    static CastQuote quote(ServerPlayer player, CastingMethod method, CastCost baseline, boolean useStaged,
+            double spatialSurcharge, Linework linework, boolean aloud) {
+        CastQuote open = addSpatialAfterDiscounts(player, method, linework.steady(baseline), useStaged, spatialSurcharge);
+        CastQuote quote = Channels.pass(player, method, linework.apply(open), linework.apply(open).finalCost().mana() - spatialSurcharge).quote();
+        if (aloud) {
+            sendQuote(player, quote);
+            reportLinework(player, open, quote, linework);
+        }
         return quote;
     }
 
@@ -237,11 +244,29 @@ public final class CastingResourceService {
     static Optional<Reservation> begin(ServerPlayer player, CastingMethod method,
             CastCost baseline, boolean chargeMana, boolean useStaged, ItemStack mediumStack,
             double spatialSurcharge, boolean thermal) {
+        return begin(player, method, baseline, chargeMana, useStaged, mediumStack, spatialSurcharge, thermal, Linework.NONE);
+    }
+
+    static Optional<Reservation> begin(ServerPlayer player, CastingMethod method,
+            CastCost baseline, boolean chargeMana, boolean useStaged, ItemStack mediumStack,
+            double spatialSurcharge, boolean thermal, Linework linework) {
+        return begin(player, method, baseline, chargeMana, useStaged, mediumStack, spatialSurcharge, thermal, linework, Reflected.NONE);
+    }
+
+    /** @param reflected what part of the working and the upkeep the caster's own nature throws back */
+    static Optional<Reservation> begin(ServerPlayer player, CastingMethod method,
+            CastCost baseline, boolean chargeMana, boolean useStaged, ItemStack mediumStack,
+            double spatialSurcharge, boolean thermal, Linework linework, Reflected reflected) {
         if (ACTIVE.values().stream().anyMatch(active -> active.payer == player && active.atomicDeciding))
             return Optional.empty();
-        CastQuote quote;
+        if (chargeMana && !Channels.ready(player, method)) return Optional.empty();
+        CastQuote open, quote;
+        double lost;
         try {
-            quote = addSpatialAfterDiscounts(player, method, baseline, useStaged, spatialSurcharge);
+            open = addSpatialAfterDiscounts(player, method, linework.steady(baseline), useStaged, spatialSurcharge);
+            var passed = Channels.pass(player, method, linework.apply(open), linework.apply(open).finalCost().mana() - spatialSurcharge);
+            quote = passed.quote();
+            lost = passed.heat();
         } catch (IllegalArgumentException exception) {
             player.sendSystemMessage(Component.literal(exception.getMessage())
                     .withStyle(ChatFormatting.RED), false);
@@ -264,11 +289,13 @@ public final class CastingResourceService {
         if (!Double.isFinite(commitment)) {
             throw new IllegalArgumentException("cast mana and upkeep commitment overflowed");
         }
-        if (!ManaData.ensureAvailable(player, commitment)
-                || !ManaData.trySpend(player, commitment)) {
+        // An orb in the hand gives first. Only the rest comes out of the body.
+        double own = Math.max(0, commitment - Channels.inOrb(player, method));
+        if (!ManaData.ensureAvailable(player, own)
+                || !ManaData.trySpend(player, own)) {
             if (!thermal || method != CastingMethod.INSTALLED_CIRCLE) player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
                             "%s needs %.2f μ plus %.2f μ prepaid upkeep; only %.2f μ is available",
-                            method.stableLabel(), mana, upkeep, ManaData.available(player)))
+                            method.stableLabel(), mana, upkeep, ManaData.available(player) + Channels.inOrb(player, method)))
                     .withStyle(ChatFormatting.RED), true);
             return Optional.empty();
         }
@@ -288,14 +315,23 @@ public final class CastingResourceService {
             ResourceEscrow escrow = ResourceEscrow.reserve(quote, method == CastingMethod.SCROLL);
             UUID id = UUID.randomUUID();
             var issued = new Reservation(id, quote, castingTicks, true, thermal);
-            ACTIVE.put(id, new ActiveReservation(player, issued, escrow, scrollRefund, upkeep));
+            var active = new ActiveReservation(player, issued, escrow, scrollRefund, upkeep);
+            active.lost = lost;
+            // What the hand lost came out of the same working and is not thrown back as well.
+            double working = Math.max(0, open.finalCost().mana() - spatialSurcharge);
+            active.reflected = Math.min(working * reflected.working(), Math.max(0, working - lost));
+            active.reflectedUpkeep = upkeep * reflected.upkeep();
+            ACTIVE.put(id, active);
+            if (own < commitment) Channels.drain(player, commitment - own);
+            recordHeld(player);
             if (!thermal) player.sendSystemMessage(Component.literal("Escrow reserved • " + id.toString().substring(0, 8)
                             + " • " + quote.loadout().totalUnits() + " reagent unit(s) • "
                             + format(upkeep) + " μ upkeep prepaid")
                     .withStyle(ChatFormatting.GOLD), false);
+            if (!thermal || method != CastingMethod.INSTALLED_CIRCLE) reportLinework(player, open, quote, linework);
             return Optional.of(issued);
         } catch (RuntimeException exception) {
-            if (!ManaData.tryCreditExact(player, commitment)) {
+            if (!ManaData.tryCreditExact(player, own)) {
                 VectorRegnumMod.LOGGER.error("Could not roll back failed escrow mana reservation for {}",
                         player.getUUID());
             }
@@ -353,11 +389,16 @@ public final class CastingResourceService {
 
     /** Exact already-funded slice used by one cooperative VM copy. */
     public static Reservation cooperativeCopyReservation(CastCost approvedCost) {
+        return cooperativeCopyReservation(approvedCost, false);
+    }
+
+    /** {@code oneExecution} marks the single paid cast of a split ritual, which alone may spend energy. */
+    static Reservation cooperativeCopyReservation(CastCost approvedCost, boolean oneExecution) {
         Objects.requireNonNull(approvedCost, "approvedCost");
         CastQuote quote = new CastQuote(CastingMethod.RITUAL, approvedCost,
                 ReagentLoadout.empty(), List.of(), approvedCost);
         return new Reservation(null, quote,
-                Math.max(1, (int) Math.ceil(approvedCost.castingTime())), false);
+                Math.max(1, (int) Math.ceil(approvedCost.castingTime())), false, oneExecution);
     }
 
     public static Settlement settle(ServerPlayer player, Reservation reservation,
@@ -390,10 +431,10 @@ public final class CastingResourceService {
         ResourceEscrow terminal = active.escrow().settle(outcome);
         double upkeepRefund = active.upkeepClaimed ? 0.0 : active.upkeepReserved;
         if (terminal.isRefunded() || upkeepRefund > 0.0) {
-            double refund = terminal.manaRefunded() + upkeepRefund;
-            boolean credited;
+            // What already moved a body cannot come back.
+            double refund = Math.max(0, terminal.manaRefunded() - active.spent) + upkeepRefund;
             try {
-                credited = ManaData.tryCreditExact(player, refund);
+                ManaData.refund(player, refund);
             } catch (RuntimeException failedCleanup) {
                 // If an atomic candidate explicitly left a hold pending,
                 // malformed additional accounting must not erase that hold
@@ -401,10 +442,21 @@ public final class CastingResourceService {
                 if (active.capturedAtomically || active.atomicPayment != null) ACTIVE.put(reservation.id(), active);
                 throw failedCleanup;
             }
-            if (!credited) {
-                ACTIVE.put(reservation.id(), active);
-                throw new IllegalStateException("reserved mana no longer fits its payer capacity");
-            }
+        }
+        // What the hand lost on the way is heat in it now, and does not spill.
+        boolean passed = !terminal.isRefunded() || terminal.manaSpilled() > 0;
+        if (passed) Channels.warm(player, active.lost);
+        double warmed = passed ? BodyHeat.take(player, active.reflected * Reflected.WARMS) : 0;
+        // A spell that broke or was blocked lets out all that is left, with this in it.
+        boolean open = terminal.manaSpilled() > 0 || outcome == ResourceEscrow.Outcome.GENUINE_SPELL_FAULT;
+        double runsOff = passed && !open ? active.reflected - warmed : 0;
+        if (active.upkeepClaimed) runsOff += active.reflectedUpkeep - BodyHeat.take(player, active.reflectedUpkeep * Reflected.WARMS);
+        if (runsOff > 0) LooseMana.get(active.level).runOff(player, runsOff);
+        double spilled = Math.max(0, terminal.manaSpilled() - active.spent - active.lost - warmed);
+        if (spilled > 0) {
+            LooseMana.get(active.level).spill(player.position(), spilled);
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.jump_blocked",
+                    LooseMana.amount(spilled)).withStyle(ChatFormatting.YELLOW), false);
         }
         if (terminal.isRefunded()) {
             returnReagents(player, terminal.reagentsRefunded());
@@ -412,8 +464,9 @@ public final class CastingResourceService {
                 player.getInventory().placeItemBackInInventory(active.scrollRefund().copy());
             }
         }
+        recordHeld(player);
         reportTerminal(player, reservation, outcome, terminal, executed, evidence);
-        var result = new Settlement(outcome, terminal.state(), true);
+        var result = new Settlement(outcome, terminal.state(), true, passed ? active.lost + warmed : 0);
         if (observer != null && result.changed() && outcome == ResourceEscrow.Outcome.SUCCESS
                 && result.state() == ResourceEscrow.State.CONSUMED && active.issued == reservation
                 && currentPayer(player, active.level)) {
@@ -442,7 +495,7 @@ public final class CastingResourceService {
             FieldSight.earned(player);
             if (!executed.isEmpty()) TeachingLessons.recordExperiment(player, executed, evidence);
         }
-        if (!reservation.thermal()) player.sendSystemMessage(Component.literal("Escrow "
+        if (!reservation.thermal() && !outcome.spillsMana()) player.sendSystemMessage(Component.literal("Escrow "
                         + (terminal.isConsumed() ? "consumed" : "refunded") + " • "
                         + outcome.name().toLowerCase(Locale.ROOT))
                 .withStyle(terminal.isConsumed() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GREEN), false);
@@ -450,6 +503,12 @@ public final class CastingResourceService {
 
     public static Settlement settle(Reservation reservation, ResourceEscrow.Outcome outcome) {
         return settleVm(reservation, outcome, List.of(), TeachingLessons.Evidence.NONE);
+    }
+
+    /** Notes how much of a held price the running cast has already put into bodies. */
+    static void spent(Reservation reservation, double energy) {
+        var active = reservation.funded() ? ACTIVE.get(reservation.id()) : null;
+        if (active != null) active.spent = energy;
     }
 
     static Settlement settleVm(Reservation reservation, ResourceEscrow.Outcome outcome,
@@ -710,6 +769,7 @@ public final class CastingResourceService {
         var settlement = new Settlement(ResourceEscrow.Outcome.SUCCESS, terminal.state(), true);
         var receipt = new PaidCastReceipt(owner, active.level, exact, token.tick,
                 terminal.manaConsumed(), 0, active.upkeepReserved);
+        Channels.warm(owner, active.lost);
         return new AtomicBareResult(settlement, receipt, false);
     }
 
@@ -855,6 +915,35 @@ public final class CastingResourceService {
         return refunded;
     }
 
+    /** Keeps the saved copy of a player's running casts equal to the real ones. */
+    private static void recordHeld(ServerPlayer player) {
+        var mine = ACTIVE.values().stream().filter(active -> active.owner().equals(player.getUUID())).toList();
+        player.setData(PlayerAttachmentContent.HELD_CASTS, mine.isEmpty() ? HeldCasts.NONE : new HeldCasts(
+                reservedMana(player.getUUID()),
+                mine.stream().map(active -> encodeStaged(active.escrow().quote().loadout())).filter(text -> !text.isEmpty()).toList(),
+                mine.stream().map(ActiveReservation::scrollRefund).filter(stack -> !stack.isEmpty()).map(ItemStack::copy).toList()));
+    }
+
+    /** Refunds casts that a crash interrupted. Called once when the player's saved data is loaded. */
+    public static void returnHeld(ServerPlayer player) {
+        var held = player.getData(PlayerAttachmentContent.HELD_CASTS);
+        if (held.isEmpty() || activeCount(player.getUUID()) > 0) return;
+        player.setData(PlayerAttachmentContent.HELD_CASTS, HeldCasts.NONE);
+        double mana = Double.isFinite(held.mana()) ? Math.clamp(held.mana(), 0, ManaData.MAX_CAPACITY) : 0;
+        mana -= ManaData.refund(player, mana);
+        for (String encoded : held.reagents()) {
+            try {
+                returnReagents(player, decodeStaged(encoded, policy()));
+            } catch (IllegalArgumentException unreadable) {
+                VectorRegnumMod.LOGGER.error("Unreadable held reagents for {}", player.getUUID(), unreadable);
+            }
+        }
+        held.scrolls().forEach(stack -> player.getInventory().placeItemBackInInventory(stack.copy()));
+        VectorRegnumMod.LOGGER.info("Returned {} mana from interrupted casts to {}", mana, player.getUUID());
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.interrupted_cast_returned",
+                LooseMana.amount(mana)).withStyle(ChatFormatting.GREEN), false);
+    }
+
     public static double reservedMana(UUID owner) {
         return ACTIVE.values().stream().filter(active -> active.owner().equals(owner))
                 .mapToDouble(active -> active.escrow().reservedMana()
@@ -931,7 +1020,7 @@ public final class CastingResourceService {
 
     /** Settles a player-NBT ritual escrow once. Missing entries make retries no-ops. */
     public static boolean settleRitual(ServerPlayer player, UUID ritualId,
-            ResourceEscrow.Outcome outcome, double allocatedMana, double allocatedUpkeep) {
+            ResourceEscrow.Outcome outcome, double allocatedMana, double allocatedUpkeep, double spentMana) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(ritualId, "ritualId");
         Objects.requireNonNull(outcome, "outcome");
@@ -941,24 +1030,23 @@ public final class CastingResourceService {
         if (!Double.isFinite(allocatedMana) || allocatedMana < 0.0
                 || allocatedMana > escrow.reservedMana() + 1.0e-9
                 || !Double.isFinite(allocatedUpkeep) || allocatedUpkeep < 0.0
-                || allocatedUpkeep > escrow.reservedUpkeep() + 1.0e-9) {
+                || allocatedUpkeep > escrow.reservedUpkeep() + 1.0e-9
+                || !(spentMana >= 0.0 && spentMana <= allocatedMana)) {
             throw new IllegalArgumentException("ritual settlement exceeds the contributor escrow");
         }
         double refund = outcome.consumesResources()
                 ? escrow.reservedMana() - allocatedMana
                         + escrow.reservedUpkeep() - allocatedUpkeep
-                : escrow.totalMana();
+                : escrow.totalMana() - (outcome.spillsMana() ? allocatedMana : spentMana);
         RitualEscrowStore remaining = store.remove(ritualId);
         player.setData(PlayerAttachmentContent.RITUAL_ESCROWS, remaining.encode());
-        if (refund > 0.0 && !ManaData.tryCreditExact(player, refund)) {
-            player.setData(PlayerAttachmentContent.RITUAL_ESCROWS, store.encode());
-            throw new IllegalStateException("ritual refund no longer fits payer capacity");
-        }
+        if (refund > 0.0) ManaData.refund(player, refund);
         if (!outcome.consumesResources()) returnReagents(player, escrow.loadout());
         player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
                         "Ritual escrow %s • %s • %.2f μ returned",
                         ritualId.toString().substring(0, 8),
-                        outcome.consumesResources() ? "committed" : "refunded", refund))
+                        outcome.consumesResources() ? "committed"
+                                : outcome.spillsMana() ? "spilled" : "refunded", refund))
                 .withStyle(outcome.consumesResources()
                         ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GREEN), false);
         return true;
@@ -993,6 +1081,20 @@ public final class CastingResourceService {
     public static Optional<ReagentKind> reagentKind(String id) {
         return java.util.Arrays.stream(ReagentKind.values())
                 .filter(kind -> kind.stableId().equals(id)).findFirst();
+    }
+
+    /** Says what the drawn page itself added, if anything. */
+    private static void reportLinework(ServerPlayer player, CastQuote open, CastQuote quote, Linework linework) {
+        if (linework.breaks() > 0) player.sendSystemMessage(Component.translatable("message.vector_regnum.ring_leaks",
+                linework.breaks(), format(linework.escaped(quote.finalCost().mana()))).withStyle(ChatFormatting.YELLOW), false);
+        double rim = linework.apply(open).finalCost().castingTime();
+        if (quote.finalCost().castingTime() > rim) player.sendSystemMessage(Component.translatable(
+                "message.vector_regnum.conduit_limited." + Channels.of(player).way().id(),
+                (int) Math.ceil(quote.finalCost().castingTime())).withStyle(ChatFormatting.YELLOW), false);
+        else if (quote.finalCost().castingTime() > open.finalCost().castingTime())
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.rim_limited", linework.slots(),
+                    vectorregnum.core.casting.RimCapacity.perTick(linework.slots()),
+                    (int) Math.ceil(quote.finalCost().castingTime())).withStyle(ChatFormatting.YELLOW), false);
     }
 
     private static void sendQuote(ServerPlayer player, CastQuote quote) {
@@ -1144,8 +1246,11 @@ public final class CastingResourceService {
         }
     }
 
+    /** @param heat mana that the hand, staff or ring lost on the way. It is heat there now */
     public record Settlement(ResourceEscrow.Outcome outcome, ResourceEscrow.State state,
-            boolean changed) {
+            boolean changed, double heat) {
+        public Settlement(ResourceEscrow.Outcome outcome, ResourceEscrow.State state,
+            boolean changed) { this(outcome, state, changed, 0); }
     }
 
     private static final class ActiveReservation {
@@ -1157,6 +1262,9 @@ public final class CastingResourceService {
         private final double upkeepReserved;
         private final boolean capturedAtomically;
         private boolean upkeepClaimed;
+        private double spent;
+        private double lost;
+        private double reflected, reflectedUpkeep;
         private boolean atomicDeciding;
         private AtomicBarePayment atomicPayment;
 

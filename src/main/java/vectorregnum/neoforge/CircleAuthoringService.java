@@ -14,19 +14,23 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import vectorregnum.neoforge.automation.RelayOperator;
 import vectorregnum.core.CastResult;
 import vectorregnum.core.Element;
 import vectorregnum.core.casting.CastCost;
 import vectorregnum.core.casting.CastQuote;
 import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.casting.ResourceEscrow;
+import vectorregnum.core.casting.RimCapacity;
 import vectorregnum.core.casting.SpatialCost;
+import vectorregnum.core.semantic.SemanticCostModel;
 import vectorregnum.core.circle.CircleAuthoringCompiler;
 import vectorregnum.core.circle.CircleCompilation;
 import vectorregnum.core.circle.CircleCoordinate;
@@ -35,6 +39,7 @@ import vectorregnum.core.circle.CircleEditorSession;
 import vectorregnum.core.circle.CirclePersistence;
 import vectorregnum.core.circle.CircleValue;
 import vectorregnum.core.circle.MagicCircle;
+import vectorregnum.core.circle.NestedCircle;
 import vectorregnum.core.circle.PlacedSigil;
 import vectorregnum.core.circle.SpellArtifact;
 import vectorregnum.core.circle.SpellArtifactPersistence;
@@ -89,7 +94,7 @@ public final class CircleAuthoringService {
         replace(player, MagicCircle.empty(id, displayName(id), 3, 8));
         player.sendSystemMessage(Component.literal("New 3-ring circle: " + id)
                 .withStyle(ChatFormatting.GOLD));
-        showEditorPreview(player, session(player).current(), List.of());
+        showEditorPreview(player, session(player).current());
     }
 
     public static void loadStarter(ServerPlayer player) {
@@ -107,10 +112,43 @@ public final class CircleAuthoringService {
     }
 
     public static boolean place(ServerPlayer player, int ring, int slot, String sigil) {
+        if (sigil.equalsIgnoreCase(NestedCircle.TYPE)) return nestHeld(player, ring, slot) == null;
         CircleEditorSession.EditResult result = session(player).place(
                 new CircleCoordinate(ring, slot), sigil.toUpperCase());
         finishEdit(player, result);
         return result.changed();
+    }
+
+    /** Draws a copy of the held design inside one position. Returns why it could not, or null. */
+    public static String nestHeld(ServerPlayer player, int ring, int slot) {
+        var held = heldDesign(player);
+        String refusal = held.problem() == null ? null : held.problem().message();
+        if (refusal == null) {
+            var session = session(player);
+            var result = session.place(new CircleCoordinate(ring, slot), NestedCircle.TYPE,
+                    List.of(new CircleValue.DesignValue(held.circle())));
+            if (result.changed() && CirclePersistence.encode(result.circle()).length() > MAX_COPY_SNAPSHOT_CHARS) {
+                session.undo();
+                refusal = "This page is too full for that design. Split the spell over more pages.";
+            } else {
+                finishEdit(player, result);
+                return result.changed() ? null : result.diagnostics().getFirst().message();
+            }
+        }
+        player.sendSystemMessage(Component.literal(refusal).withStyle(ChatFormatting.RED));
+        return refusal;
+    }
+
+    /** Makes the design drawn at one position the draft. Undo brings the outer circle back. */
+    public static boolean openNested(ServerPlayer player, int ring, int slot) {
+        var at = new CircleCoordinate(ring, slot);
+        var inner = session(player).current().sigils().stream().filter(sigil -> sigil.coordinate().equals(at))
+                .map(NestedCircle::in).filter(Objects::nonNull).findFirst();
+        if (inner.isEmpty() || !mayReplaceDraft(player)) {
+            player.sendSystemMessage(Component.literal("No nested circle is drawn there.").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        return replaceWithCopy(player, inner.orElseThrow());
     }
 
     public static boolean parameterize(
@@ -160,6 +198,29 @@ public final class CircleAuthoringService {
         return result.changed();
     }
 
+    /** Redraws the page with more or fewer rings and positions. A wider rim carries more mana a tick. */
+    public static String resize(ServerPlayer player, int rings, int slots) {
+        CircleEditorSession.EditResult result = session(player).resize(rings, slots);
+        finishEdit(player, result);
+        return result.changed() ? rings + (rings == 1 ? " ring of " : " rings of ") + slots + ". The rim carries "
+                + vectorregnum.core.casting.RimCapacity.perTick(slots) + " mana a tick."
+                : result.diagnostics().getFirst().message();
+    }
+
+    /** Turns to an empty page as one edit, so Undo brings the old page back. */
+    public static boolean blankPage(ServerPlayer player) {
+        if (!mayReplaceDraft(player)) return false;
+        var result = session(player).replaceDraft(MagicCircle.blank());
+        finishEdit(player, result);
+        return result.changed();
+    }
+
+    public static boolean rename(ServerPlayer player, String name) {
+        var result = session(player).replaceDraft(session(player).current().renamed(name));
+        finishEdit(player, result);
+        return result.changed();
+    }
+
     public static boolean undo(ServerPlayer player) {
         CircleEditorSession.EditResult result = session(player).undo();
         finishEdit(player, result);
@@ -172,14 +233,15 @@ public final class CircleAuthoringService {
             Vm2CircleCompilation typed = Vm2CircleCompiler.compile(circle,
                     vmContext(player, editorOrigin(player)));
             sendVmCompilation(player, typed);
-            showEditorPreview(player, circle, typed.diagnostics());
+            showEditorPreview(player, circle, typed.diagnostics(),
+                    rimLoad(player, circle, typed, CastingMethod.BARE, true));
             PonderTraceNetworking.publishCompilation(player, "server-compiler-trace",
                     circle.name() + " — authoritative compilation", typed);
             return new AuthoringCompilation(null, typed);
         }
         CircleCompilation legacy = session(player).compilePreview();
         sendCompilation(player, legacy);
-        showEditorPreview(player, circle, legacy.diagnostics());
+        showEditorPreview(player, circle, legacy.diagnostics(), 0);
         return new AuthoringCompilation(legacy, null);
     }
 
@@ -199,13 +261,13 @@ public final class CircleAuthoringService {
                 position.getX(), position.getY(), position.getZ(),
                 CircleEditorAnchor.Face.valueOf(hit.getDirection().name()));
         EDITOR_ANCHORS.put(player.getUUID(), anchor);
-        showEditorPreview(player, session(player).current(), List.of());
+        showEditorPreview(player, session(player).current());
         return EditorAnchorResult.accepted("Anchored to " + anchor.description());
     }
 
     public static EditorAnchorResult clearEditorAnchor(ServerPlayer player) {
         CircleEditorAnchor removed = EDITOR_ANCHORS.remove(player.getUUID());
-        showEditorPreview(player, session(player).current(), List.of());
+        showEditorPreview(player, session(player).current());
         return removed == null
                 ? EditorAnchorResult.rejected("No editor anchor was set")
                 : EditorAnchorResult.accepted("World-face anchor cleared");
@@ -230,33 +292,45 @@ public final class CircleAuthoringService {
                 CastingMethod.RITUAL, true, ItemStack.EMPTY, ignored -> { });
     }
 
-    public static Optional<CastQuote> quote(ServerPlayer player, CastingMethod method) {
+    public static Optional<CastQuote> quote(ServerPlayer player, CastingMethod method) { return quote(player, method, true); }
+
+    /** What casting the draft would cost now, without telling the player anything. */
+    public static Optional<CastQuote> price(ServerPlayer player) {
+        try {
+            return session(player).current().sigils().isEmpty() ? Optional.empty() : quote(player, CastingMethod.BARE, false);
+        } catch (RuntimeException unpriced) {
+            return Optional.empty();
+        }
+    }
+
+    private static Optional<CastQuote> quote(ServerPlayer player, CastingMethod method, boolean aloud) {
         MagicCircle circle = session(player).current();
         if (Vm2CircleCompiler.isVm2Circle(circle)) {
             Vm2CircleCompilation compilation = Vm2CircleCompiler.compile(circle,
                     vmContext(player, editorOrigin(player)));
-            sendVmCompilation(player, compilation);
+            if (aloud) sendVmCompilation(player, compilation);
             if (compilation.hasErrors()) return Optional.empty();
             var program = compilation.compiledProgram().orElseThrow();
             long jumps = SpatialCost.jumps(program);
             if (jumps > 1) return Optional.empty();
             double spatial = jumps == 0 ? 0 : SemanticSpellExecutor.teleportSurcharge(player);
             if (!Double.isFinite(spatial)) {
-                player.sendSystemMessage(Component.literal("No valid teleport destination to quote")
+                if (aloud) player.sendSystemMessage(Component.literal("No valid teleport destination to quote")
                         .withStyle(ChatFormatting.YELLOW), true);
                 return Optional.empty();
             }
             Element element = spellElement(compilation.executionOrder());
             CastCost baseline = CastingResourceService.integratedBaseline(player,
                     circle.name(), element, method,
-                    ManaData.adjustedCost(player, program.manaCost().total(), element),
+                    ManaData.adjustedCost(player, program.manaCost().atOnce(), element) - SemanticCostModel.deliveredEnergy(program),
                     program.instructions().size(),
                     ManaData.adjustedUpkeep(player, program.manaCost().duration(), element),
                     ManaData.instability(player, element));
-            return Optional.of(CastingResourceService.quoteAndReport(player, method, baseline, true, spatial));
+            return Optional.of(CastingResourceService.quote(player, method, baseline, true, spatial + SemanticCostModel.deliveredEnergy(program),
+                    compilation.linework(), aloud));
         }
         CircleCompilation compilation = CircleAuthoringCompiler.compile(circle);
-        sendCompilation(player, compilation);
+        if (aloud) sendCompilation(player, compilation);
         if (compilation.hasErrors()) return Optional.empty();
         // Compatibility casts enter CastService under this stable context, not the draft title.
         Element element = compilation.compatibilitySource().stream().map(sigil -> sigil.type())
@@ -265,14 +339,73 @@ public final class CircleAuthoringService {
                 .map(Element::fromId).flatMap(Optional::stream).findFirst().orElse(Element.ARCANE);
         CastCost baseline = CastingResourceService.integratedBaseline(player,
                 "compatibility", element, method,
-                ManaData.adjustedCost(player, compilation.compiledSpell().totalManaCost(), element),
+                ManaData.adjustedCost(player, compilation.compiledSpell().totalManaCost(), element) - compilation.compiledSpell().strikeEnergy(),
                 compilation.compiledSpell().instructionCount(), 0.0,
                 ManaData.instability(player, element));
-        return Optional.of(CastingResourceService.quoteAndReport(player, method, baseline, true));
+        return Optional.of(CastingResourceService.quote(player, method, baseline, true, compilation.compiledSpell().strikeEnergy(),
+                vectorregnum.core.casting.Linework.NONE, aloud));
+    }
+
+    /**
+     * How close the rim is to holding this cast back, for a preview. A page that cannot be cast loads nothing.
+     * Pass the compilation when there is one. Without it the page is compiled here, silently. Companion mods
+     * are asked once for each real quote and cast, so what they change is not in it.
+     */
+    private static double rimLoad(ServerPlayer player, MagicCircle circle, Vm2CircleCompilation known,
+            CastingMethod method, boolean useStaged) {
+        // Older sigils are cast without a rim.
+        if (!Vm2CircleCompiler.isVm2Circle(circle)) return 0;
+        try {
+            var compilation = known != null ? known
+                    : Vm2CircleCompiler.compile(circle, vmContext(player, editorOrigin(player)));
+            if (compilation.hasErrors()) return 0;
+            var program = compilation.compiledProgram().orElseThrow();
+            long jumps = SpatialCost.jumps(program);
+            double spatial = jumps == 0 ? 0 : SemanticSpellExecutor.teleportSurcharge(player);
+            if (jumps > 1 || !Double.isFinite(spatial)) return 0;
+            Element element = spellElement(compilation.executionOrder());
+            CastCost baseline = CastingResourceService.baseline(method,
+                    ManaData.adjustedCost(player, program.manaCost().atOnce(), element) - SemanticCostModel.deliveredEnergy(program),
+                    program.instructions().size(),
+                    ManaData.adjustedUpkeep(player, program.manaCost().duration(), element),
+                    ManaData.instability(player, element));
+            var linework = compilation.linework();
+            return RimCapacity.load(CastingResourceService.quote(player, method, baseline, useStaged, spatial + SemanticCostModel.deliveredEnergy(program),
+                    linework, false).finalCost(), linework.slots());
+        } catch (RuntimeException unpriced) {
+            return 0;
+        }
+    }
+
+    /** Why this circle cannot be cast from pooled mana, in words for its leader. */
+    public static String cooperativeProblem(ServerPlayer player, MagicCircle circle, boolean oneExecution) {
+        if (Vm2CircleCompiler.isVm2Circle(circle)) {
+            var program = Vm2CircleCompiler.compile(circle, vmContext(player, player.getEyePosition())).compiledProgram();
+            String problem = program.map(p -> NeoForgeVmService.pooledProblem(p, oneExecution)).orElse(null);
+            if (problem != null) return problem;
+        }
+        return "The current circle does not compile for a cooperative ritual";
+    }
+
+    /** The energy one copy of this circle puts into others. Everyone's price has it, and no offering takes it off. */
+    public static double cooperativeStrike(ServerPlayer player, MagicCircle circle) {
+        if (Vm2CircleCompiler.isVm2Circle(circle)) return Vm2CircleCompiler.compile(circle, vmContext(player, player.getEyePosition()))
+                .compiledProgram().map(SemanticCostModel::deliveredEnergy).orElse(0.0);
+        var compilation = CircleAuthoringCompiler.compile(circle);
+        return compilation.hasErrors() ? 0 : compilation.compiledSpell().strikeEnergy();
+    }
+
+    /** What the jump in this circle costs from where the caster stands and aims, 0 without one. */
+    public static double cooperativeJump(ServerPlayer player, MagicCircle circle) {
+        if (!Vm2CircleCompiler.isVm2Circle(circle)) return 0;
+        boolean jumps = Vm2CircleCompiler.compile(circle, vmContext(player, player.getEyePosition())).compiledProgram()
+                .filter(program -> SpatialCost.jumps(program) > 0).isPresent();
+        return jumps ? SemanticSpellExecutor.teleportSurcharge(player) : 0;
     }
 
     /** Produces the exact pre-reagent ritual baseline for a frozen circle and one contributor. */
-    public static Optional<CastCost> cooperativeBaseline(ServerPlayer player, MagicCircle circle) {
+    public static Optional<CastCost> cooperativeBaseline(ServerPlayer player, MagicCircle circle,
+            boolean oneExecution) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(circle, "circle");
         if (Vm2CircleCompiler.isVm2Circle(circle)) {
@@ -280,16 +413,12 @@ public final class CircleAuthoringService {
                     vmContext(player, player.getEyePosition()));
             if (compilation.hasErrors()) return Optional.empty();
             var program = compilation.compiledProgram().orElseThrow();
-            // Mirror the prepaid VM admission policy before asking anyone to approve a reservation.
-            if (SpatialCost.jumps(program) != 0 || program.instructions().stream()
-                    .anyMatch(instruction -> instruction.semantic() != null
-                            && instruction.semantic().opcode() == SemanticOpcode.ENERGY)) {
-                return Optional.empty();
-            }
+            // The same rule admits the execution later, so nobody approves a circle that cannot start.
+            if (NeoForgeVmService.pooledProblem(program, oneExecution) != null) return Optional.empty();
             Element element = spellElement(compilation.executionOrder());
             return Optional.of(CastingResourceService.integratedBaseline(player,
                     "cooperative_ritual", element, CastingMethod.RITUAL,
-                    ManaData.adjustedCost(player, program.manaCost().total(), element),
+                    ManaData.adjustedCost(player, program.manaCost().atOnce(), element) - SemanticCostModel.deliveredEnergy(program),
                     program.instructions().size(),
                     ManaData.adjustedUpkeep(player, program.manaCost().duration(), element),
                     ManaData.instability(player, element)));
@@ -299,7 +428,7 @@ public final class CircleAuthoringService {
         Element element = spellElement(compilation.executionOrder());
         return Optional.of(CastingResourceService.integratedBaseline(player,
                 "cooperative_ritual", element, CastingMethod.RITUAL,
-                ManaData.adjustedCost(player, compilation.compiledSpell().totalManaCost(), element),
+                ManaData.adjustedCost(player, compilation.compiledSpell().totalManaCost(), element) - compilation.compiledSpell().strikeEnergy(),
                 compilation.compiledSpell().instructionCount(), 0.0,
                 ManaData.instability(player, element)));
     }
@@ -321,7 +450,7 @@ public final class CircleAuthoringService {
                         sigil.type(), parameters)).withStyle(ChatFormatting.GRAY));
             }
         }
-        showEditorPreview(player, circle, List.of());
+        showEditorPreview(player, circle);
     }
 
     public static boolean giveMedium(ServerPlayer player, SpellMedium medium) {
@@ -388,17 +517,27 @@ public final class CircleAuthoringService {
 
     /** Private status for the caller, derived only from the authoritative current hand and editor. */
     public static CopyHeldResult copyHeldArtifactResult(ServerPlayer player) {
-        if (!mayReplaceDraft(player)) return CopyHeldResult.EDITOR_UNAVAILABLE;
+        var held = heldDesign(player);
+        if (held.problem() != null) return held.problem();
+        return replaceWithCopy(player, held.circle()) ? CopyHeldResult.COPIED : CopyHeldResult.DRAFT_REFUSED;
+    }
+
+    private record HeldDesign(MagicCircle circle, CopyHeldResult problem) {
+        static HeldDesign refused(CopyHeldResult problem) { return new HeldDesign(null, problem); }
+    }
+
+    private static HeldDesign heldDesign(ServerPlayer player) {
+        if (!mayReplaceDraft(player)) return HeldDesign.refused(CopyHeldResult.EDITOR_UNAVAILABLE);
         ItemStack held = player.getMainHandItem();
         SpellMedium expected = portableMedium(held);
-        if (expected == null) return CopyHeldResult.MISSING_MEDIUM;
-        if (!hasArtifactData(held)) return CopyHeldResult.UNBOUND_MEDIUM;
+        if (expected == null) return HeldDesign.refused(CopyHeldResult.MISSING_MEDIUM);
+        if (!hasArtifactData(held)) return HeldDesign.refused(CopyHeldResult.UNBOUND_MEDIUM);
         var artifact = readArtifact(held, MAX_COPY_ARTIFACT_CHARS);
-        if (artifact.isEmpty()) return CopyHeldResult.UNREADABLE_MEDIUM;
+        if (artifact.isEmpty()) return HeldDesign.refused(CopyHeldResult.UNREADABLE_MEDIUM);
         var decoded = artifact.orElseThrow();
-        if (decoded.medium() != expected) return CopyHeldResult.MISMATCHED_MEDIUM;
-        if (decoded.state() != SpellArtifact.State.READY) return CopyHeldResult.NOT_READY;
-        return replaceWithCopy(player, decoded.circle()) ? CopyHeldResult.COPIED : CopyHeldResult.DRAFT_REFUSED;
+        if (decoded.medium() != expected) return HeldDesign.refused(CopyHeldResult.MISMATCHED_MEDIUM);
+        if (decoded.state() != SpellArtifact.State.READY) return HeldDesign.refused(CopyHeldResult.NOT_READY);
+        return new HeldDesign(decoded.circle(), null);
     }
 
     /** Read only an intact, bounded portable design; no study, copying or casting. */
@@ -411,6 +550,11 @@ public final class CircleAuthoringService {
         if (medium == null) return Optional.empty();
         return readArtifact(held, MAX_COPY_ARTIFACT_CHARS)
                 .filter(artifact -> artifact.medium() == medium && artifact.state() == SpellArtifact.State.READY);
+    }
+
+    /** An intact spellbook that a relay may read in place. */
+    public static Optional<SpellArtifact> readReadyBook(ItemStack stack) {
+        return stack.is(SpellMediaContent.spellBook()) ? readReadyPortableArtifact(stack) : Optional.empty();
     }
 
     private static SpellMedium portableMedium(ItemStack held) {
@@ -509,24 +653,25 @@ public final class CircleAuthoringService {
 
     /** Starts one already-funded cooperative copy with a unique cancellation label. */
     public static boolean activateCooperativeCopy(ServerPlayer player, MagicCircle circle,
-            Vec3 origin, String executionLabel, CastCost approvedCost, UUID effectId,
+            Vec3 origin, String executionLabel, CastCost approvedCost, UUID effectId, boolean oneExecution,
             Consumer<NeoForgeVmService.CooperativeCopyResult> terminal) {
         if (Vm2CircleCompiler.isVm2Circle(circle)) {
             Vm2CircleCompilation compilation = Vm2CircleCompiler.compile(circle, vmContext(player, origin));
             if (compilation.hasErrors()) sendVmCompilation(player, compilation);
-            SpellVisualManager.showAuthoredCircleAt(player, circle, compilation.diagnostics(), origin);
+            SpellVisualManager.showAuthoredCircleAt(player, circle, compilation.diagnostics(),
+                    RimCapacity.load(approvedCost, compilation.linework().slots()), origin);
             if (compilation.hasErrors()) {
                 PonderTraceNetworking.publishCompilation(player, "server-compiler-fault",
                         circle.name() + " — compiler fault", compilation);
                 return false;
             }
             return NeoForgeVmService.startCooperative(player, compilation, executionLabel,
-                    approvedCost, effectId, terminal);
+                    approvedCost, effectId, oneExecution, terminal);
         }
         return activateCircleAt(player, circle, false, origin, CastingMethod.BARE, false,
                 ItemStack.EMPTY, executionLabel, outcome -> terminal.accept(
                         new NeoForgeVmService.CooperativeCopyResult(
-                                player.getUUID(), outcome, null, 0.0)));
+                                player.getUUID(), outcome, null, 0.0, 0.0)));
     }
 
     private static boolean activateCircleAt(ServerPlayer player, MagicCircle circle,
@@ -540,9 +685,10 @@ public final class CircleAuthoringService {
             // Paid execution for current clients uses compact and measured world cues;
             // this rule is independent of the circle name, shape, or operation sequence.
             boolean measuredPresentation = !compilation.hasErrors() && chargeMana
-                    && player.connection != null && player.connection.hasChannel(SettledImpactPayload.TYPE);
+                    && (player instanceof RelayOperator || SpellCasters.receives(player, SettledImpactPayload.TYPE));
             if (!measuredPresentation)
-                SpellVisualManager.showAuthoredCircleAt(player, circle, compilation.diagnostics(), origin);
+                SpellVisualManager.showAuthoredCircleAt(player, circle, compilation.diagnostics(),
+                        rimLoad(player, circle, compilation, method, useStaged), origin);
             if (compilation.hasErrors()) {
                 PonderTraceNetworking.publishCompilation(player, "server-compiler-fault",
                         circle.name() + " — compiler fault", compilation);
@@ -555,7 +701,7 @@ public final class CircleAuthoringService {
         }
         CircleCompilation compilation = CircleAuthoringCompiler.compile(circle);
         sendCompilation(player, compilation);
-        SpellVisualManager.showAuthoredCircleAt(player, circle, compilation.diagnostics(), origin);
+        SpellVisualManager.showAuthoredCircleAt(player, circle, compilation.diagnostics(), 0, origin);
         if (compilation.hasErrors()) return false;
         CastResult result = CastService.castAt(player, compilation.compatibilitySource(), chargeMana,
                 origin, player.getViewVector(1.0F), method, useStaged, mediumStack);
@@ -593,13 +739,19 @@ public final class CircleAuthoringService {
             case ENGRAVING -> new ItemStack(SpellMediaContent.engravedSpellCircleItem());
             case TABLET -> new ItemStack(SpellMediaContent.carvedTabletItem());
         };
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal(artifact.circle().name() + " "
+        boolean damaged = artifact.state() == SpellArtifact.State.DAMAGED;
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal((damaged ? "Damaged " : "")
+                + artifact.circle().name() + " "
                 + switch (artifact.medium()) {
                     case SCROLL -> "Scroll";
                     case BOOK -> "Spellbook";
                     case ENGRAVING -> "Engraving";
                     case TABLET -> "Tablet";
-                }).withStyle(ChatFormatting.LIGHT_PURPLE));
+                }).withStyle(damaged ? ChatFormatting.GRAY : ChatFormatting.LIGHT_PURPLE));
+        if (damaged) {
+            stack.set(DataComponents.LORE, new ItemLore(List.of(
+                    Component.translatable("message.vector_regnum.damaged_tablet").withStyle(ChatFormatting.GRAY))));
+        }
         writeArtifact(stack, artifact);
         if (artifact.medium().installationRequired()) {
             CompoundTag blockData = new CompoundTag();
@@ -674,7 +826,7 @@ public final class CircleAuthoringService {
             player.sendSystemMessage(Component.literal(
                     "Circle updated • " + result.circle().sigils().size() + " sigils")
                     .withStyle(ChatFormatting.AQUA), true);
-            showEditorPreview(player, result.circle(), List.of());
+            showEditorPreview(player, result.circle());
         } else {
             sendDiagnostics(player, result.diagnostics());
         }
@@ -752,7 +904,7 @@ public final class CircleAuthoringService {
                         List.of(new CircleValue.NumberValue("1.2"))),
                 new PlacedSigil(new CircleCoordinate(0, 5), "VM_MULTIPLY"),
                 new PlacedSigil(new CircleCoordinate(1, 0), "VM_IMPULSE", List.of(
-                        new CircleValue.NumberValue("20"), new CircleValue.NumberValue("0"))),
+                        new CircleValue.NumberValue("24"), new CircleValue.NumberValue("0"))),
                 new PlacedSigil(new CircleCoordinate(2, 0), "EXECUTE")));
     }
 
@@ -794,19 +946,35 @@ public final class CircleAuthoringService {
                 anchor.face().offsetZ() * 0.505);
     }
 
+    private static void showEditorPreview(ServerPlayer player, MagicCircle circle) {
+        showEditorPreview(player, circle, List.of(),
+                rimLoad(player, circle, null, CastingMethod.BARE, true));
+    }
+
     private static void showEditorPreview(ServerPlayer player, MagicCircle circle,
-            List<CircleDiagnostic> diagnostics) {
+            List<CircleDiagnostic> diagnostics, double rimLoad) {
         Optional<CircleEditorAnchor> anchor = validEditorAnchor(player);
         if (anchor.isEmpty()) {
-            SpellVisualManager.showAuthoredCircle(player, circle, diagnostics);
+            SpellVisualManager.showAuthoredCircle(player, circle, diagnostics, rimLoad);
             return;
         }
         CircleEditorAnchor fixed = anchor.orElseThrow();
-        SpellVisualManager.showAuthoredCircleOnFace(player, circle, diagnostics,
+        SpellVisualManager.showAuthoredCircleOnFace(player, circle, diagnostics, rimLoad,
                 anchorCenter(fixed), Direction.valueOf(fixed.face().name()));
     }
 
-    private static Vm2CircleCompiler.Context vmContext(ServerPlayer player, Vec3 origin) {
+    /** Gates that the lines of a finished circle are made of, or 0 when it does not compile. */
+    static long quantumSigils(ServerPlayer reader, MagicCircle circle) {
+        if (Vm2CircleCompiler.isVm2Circle(circle)) {
+            var compiled = Vm2CircleCompiler.compile(circle, vmContext(reader, reader.getEyePosition()));
+            return compiled.hasErrors() ? 0 : vectorregnum.core.physics.QuantumSigils.in(
+                    compiled.compiledProgram().orElseThrow().manaCost().total());
+        }
+        var compiled = CircleAuthoringCompiler.compile(circle);
+        return compiled.hasErrors() ? 0 : vectorregnum.core.physics.QuantumSigils.in(compiled.compiledSpell().totalManaCost());
+    }
+
+    public static Vm2CircleCompiler.Context vmContext(ServerPlayer player, Vec3 origin) {
         Vec3 look = player.getViewVector(1.0F).normalize();
         return new Vm2CircleCompiler.Context(player.getStringUUID(),
                 new Vector3(origin.x, origin.y, origin.z), new Vector3(look.x, look.y, look.z));

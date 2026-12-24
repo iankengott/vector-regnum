@@ -1,0 +1,9 @@
+{
+ "multipart": [
+  {
+   "apply": {
+    "model": "vector_regnum:block/carved_spell_tablet"
+   }
+  }
+ ]
+}

@@ -159,6 +159,7 @@ public final class CircleAuthoringCompiler {
             case CircleValue.NumberValue number -> number.value();
             case CircleValue.TextValue text -> text.value();
             case CircleValue.BooleanValue bool -> Boolean.toString(bool.value());
+            case CircleValue.DesignValue design -> throw new IllegalArgumentException("compatibility circles cannot nest");
         };
     }
 }

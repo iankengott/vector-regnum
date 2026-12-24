@@ -1,0 +1,5 @@
+summon husk 198.6 -60 202.8 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Health:500f,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.movement_speed",base:0}]}
+summon husk 199.5 -60 203.3 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Health:500f,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.movement_speed",base:0}]}
+summon husk 200.5 -60 203.5 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Health:500f,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.movement_speed",base:0}]}
+summon husk 201.5 -60 203.3 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Health:500f,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.movement_speed",base:0}]}
+summon husk 202.4 -60 202.8 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Health:500f,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.movement_speed",base:0}]}

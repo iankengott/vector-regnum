@@ -41,6 +41,32 @@ public final class ManaTransportRules {
         return new TransferResult(sourceAfter, destinationAfter, delivered, extracted - delivered);
     }
 
+    /**
+     * One tick of a charge already on its way. The difference in fullness pushes it, so the flow is that
+     * share of the conduit's rate and nothing runs uphill. Loss is counted over the whole charge, so a slow flow loses no more to
+     * rounding than a fast one.
+     *
+     * @param pending what is left of the charge
+     * @param charge how much the source gave up at once
+     * @param potential how much fuller the source was than the store is, from 0 to 1
+     */
+    public static TransferResult flow(ManaReservoir pending, ManaReservoir destination, int charge,
+            int distance, ConduitTier conduit, double potential) {
+        if (charge < pending.stored() || !(potential >= 0 && potential <= 1) || distance < 0)
+            throw new IllegalArgumentException("Invalid mana flow");
+        int efficiency = conduit.efficiencyBasisPoints() * (int) Math.floor(EFFICIENCY_SCALE
+                * ManaDrawRules.compatibility(pending.affinity(), destination.affinity())) / EFFICIENCY_SCALE;
+        if (distance > conduit.maximumDistance() || efficiency == 0 || potential == 0) return new TransferResult(pending, destination, 0, 0);
+        int moved = Math.min(pending.stored(), Math.max(1, (int) Math.ceil(conduit.throughputPerTick() * potential)));
+        int before = charge - pending.stored();
+        int delivered = arrived(before + moved, efficiency) - arrived(before, efficiency);
+        while (delivered > destination.space()) delivered = arrived(before + --moved, efficiency) - arrived(before, efficiency);
+        return new TransferResult(pending.withStored(pending.stored() - moved),
+                destination.withStored(destination.stored() + delivered), delivered, moved - delivered);
+    }
+
+    private static int arrived(int sent, int efficiency) { return sent * efficiency / EFFICIENCY_SCALE; }
+
     private static int ceilDivide(int dividend, int divisor) {
         return (dividend + divisor - 1) / divisor;
     }

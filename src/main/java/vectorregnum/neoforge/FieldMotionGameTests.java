@@ -26,7 +26,7 @@ import vectorregnum.core.circle.CircleValue;
 import vectorregnum.core.circle.MagicCircle;
 import vectorregnum.core.circle.PlacedSigil;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 @GameTestHolder("vector_regnum")
@@ -208,7 +208,7 @@ public final class FieldMotionGameTests {
             t.runAfterDelay(3, () -> {
                 t.assertTrue(Math.abs(pig.getY() - before) < .01,
                         "two differently owned opposing fields cancel on one body");
-                var data = ClaimSavedData.get(t.getLevel());
+                var data = SpellGroundTrial.get(t.getLevel());
                 var original = data.ledger();
                 var support = t.absolutePos(SUPPORT);
                 var key = MultiplayerLifecycleService.key(t.getLevel(), support);

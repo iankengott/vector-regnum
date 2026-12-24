@@ -1,5 +1,6 @@
 package vectorregnum.neoforge;
 
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -19,8 +20,17 @@ import vectorregnum.core.circle.SpellArtifactPersistence;
 import vectorregnum.core.circle.SpellMedium;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 
-/** Server-persisted payload for an engraving or permanent carved tablet. */
+/** Server-persisted payload for an engraving or carved tablet. */
 public final class SpellTabletBlockEntity extends BlockEntity {
+    /** The circle carved here, or null when there is none to read. */
+    vectorregnum.core.circle.MagicCircle inscription() {
+        try {
+            return payload.isBlank() ? null : SpellArtifactPersistence.decode(payload).circle();
+        } catch (RuntimeException unreadable) {
+            return null;
+        }
+    }
+
     static final String PAYLOAD_KEY = "vector_regnum_artifact";
     private String payload = "";
     private Object loadedGeneration = new Object();
@@ -29,7 +39,7 @@ public final class SpellTabletBlockEntity extends BlockEntity {
         super(SpellMediaContent.tabletBlockEntity(), pos, state);
     }
 
-    /** Authoritative permission for this exact placed block entity, including its current claim and reach. */
+    /** Authoritative permission for this exact placed block entity, including reach and world permission. */
     public boolean mayActivate(ServerPlayer player) {
         return maySustainFor(player) && player.canInteractWithBlock(worldPosition, 0);
     }
@@ -91,6 +101,34 @@ public final class SpellTabletBlockEntity extends BlockEntity {
         if ((!state.is(SpellMediaContent.carvedTablet()) && !state.is(SpellMediaContent.engravedSpellCircle()))
                 || chunk.getBlockEntity(worldPosition) != this) return null;
         return state;
+    }
+
+    /** The readable spell carved here, whether or not it has been cast yet. */
+    public Optional<SpellArtifact> placedSpell() {
+        if (payload.isBlank()) return Optional.empty();
+        try {
+            var spell = SpellArtifactPersistence.decode(payload);
+            boolean rightMedium = spell.medium() == SpellMedium.TABLET && getBlockState().is(SpellMediaContent.carvedTablet())
+                    || spell.medium() == SpellMedium.ENGRAVING && getBlockState().is(SpellMediaContent.engravedSpellCircle());
+            return rightMedium && spell.state() != SpellArtifact.State.DAMAGED ? Optional.of(spell) : Optional.empty();
+        } catch (IllegalArgumentException malformed) {
+            return Optional.empty();
+        }
+    }
+
+    /** The item left by breaking this carving. Blank or unreadable tablets have no spell to keep. */
+    ItemStack brokenDrop() {
+        if (!payload.isBlank()) {
+            try {
+                var artifact = SpellArtifactPersistence.decode(payload);
+                if (artifact.medium() == SpellMedium.TABLET) {
+                    return CircleAuthoringService.createArtifactStack(artifact.damaged());
+                }
+            } catch (RuntimeException corrupt) {
+                VectorRegnumMod.LOGGER.warn("Dropped a blank tablet for an unreadable carving at {}", worldPosition);
+            }
+        }
+        return new ItemStack(SpellMediaContent.carvedTabletItem());
     }
 
     public void activate(ServerPlayer player) {

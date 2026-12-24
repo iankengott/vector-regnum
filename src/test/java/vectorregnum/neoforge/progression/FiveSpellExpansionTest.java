@@ -34,7 +34,7 @@ class FiveSpellExpansionTest {
             assertTrue(program.manaCost().total() > 1.0, id);
             assertTrue(program.instructions().size() >= semantic.instructions().size(), id);
         }
-        assertTrue(compiled("fireball").declaredCost().physicalWork() > 0.0);
+        assertTrue(compiled("fireball").manaCost().total() > vectorregnum.core.physics.Strike.energy(3), "the blast is paid for one for one");
         assertTrue(compiled("teleport").declaredCost().rarity() > 0.0);
     }
 

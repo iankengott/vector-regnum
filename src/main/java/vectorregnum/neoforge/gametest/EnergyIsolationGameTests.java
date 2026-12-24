@@ -84,11 +84,10 @@ public final class EnergyIsolationGameTests {
     @GameTest(template = "empty", timeoutTicks = 75, batch = "legacy_semantic_energy_isolation")
     public void semanticMutationCannotEscapeThroughTheLowLevelPaidVmEntry(GameTestHelper t) {
         var p = player(t, new BlockPos(2, 2, 2));
-        // The normal semantic authoring palette cannot mix native ENERGY sigils into this
-        // source. Exercise the Program entry point too, rather than depending on the editor.
+        // The compiler refuses this mix, because a public signal cannot be taken back. Exercise the Program entry point too, rather than depending on the editor.
         var program = new Program(List.of(
                 semantic(0, SemanticOpcode.SET_DURATION, Map.of("ticks", new SemanticValue.NumberValue(120))),
-                semantic(1, SemanticOpcode.APPLY_FEATHERFALL, Map.of()),
+                semantic(1, SemanticOpcode.PLACE_LIGHT, Map.of()),
                 semantic(2, SemanticOpcode.ENERGY, Map.of("operation", new SemanticValue.TextValue("HEAT"),
                         "amount", new SemanticValue.NumberValue(24))),
                 Instruction.halt(SourceLocation.at(3, "EXECUTE"))));
@@ -97,7 +96,9 @@ public final class EnergyIsolationGameTests {
         t.runAfterDelay(40, () -> {
             try {
                 t.assertTrue(!admitted, "low-level VM entry also refuses mutable semantic operations with ENERGY");
-                t.assertTrue(!p.hasEffect(MobEffects.SLOW_FALLING), "no status effect escaped the rejected route");
+                t.assertTrue(BlockPos.betweenClosedStream(p.blockPosition().offset(-6, -4, -6), p.blockPosition().offset(6, 4, 6))
+                        .noneMatch(at -> p.level().getBlockState(at).is(vectorregnum.neoforge.TemporarySpellContent.mageLight())),
+                        "no light escaped the rejected route");
                 t.assertValueEqual(0, CastingResourceService.activeCount(p.getUUID()), "no lingering escrow");
                 t.assertValueEqual(RESERVE, ManaData.available(p), "player balance remains unchanged");
             } finally {

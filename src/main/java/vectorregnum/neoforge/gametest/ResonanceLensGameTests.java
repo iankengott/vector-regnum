@@ -26,9 +26,10 @@ import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.ResonanceLensItem;
 import vectorregnum.neoforge.ResonanceLensItem.HeatResponse;
 import vectorregnum.neoforge.ResonanceLensItem.LightResponse;
+import vectorregnum.neoforge.ResonanceLensItem.ManaResponse;
 import vectorregnum.neoforge.VectorRegnumContent;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 @GameTestHolder("vector_regnum")
@@ -42,7 +43,7 @@ public final class ResonanceLensGameTests {
         var world = test.getLevel();
         var server = world.getServer();
         var player = connect(test);
-        var data = ClaimSavedData.get(world);
+        var data = SpellGroundTrial.get(world);
         var original = data.ledger();
         try {
             test.assertTrue(!player.hasPermissions(2), "the lens requires no operator privileges");
@@ -52,15 +53,17 @@ public final class ResonanceLensGameTests {
             player.setItemInHand(InteractionHand.MAIN_HAND, lens);
 
             test.setBlock(SAMPLE, Blocks.GLASS);
-            expect(test, player, HeatResponse.SLOW, LightResponse.TRANSMITS);
+            expect(test, player, HeatResponse.SLOW, LightResponse.TRANSMITS, ManaResponse.SLOWS);
             test.assertTrue(use(test, player).consumesAction(), "the actual held item can sample a visible face");
 
             test.setBlock(SAMPLE, Blocks.BLUE_STAINED_GLASS);
-            expect(test, player, HeatResponse.SLOW, LightResponse.FILTERS);
+            expect(test, player, HeatResponse.SLOW, LightResponse.FILTERS, ManaResponse.SLOWS);
             test.setBlock(SAMPLE, Blocks.GOLD_BLOCK);
-            expect(test, player, HeatResponse.FAST, LightResponse.REFLECTS);
+            expect(test, player, HeatResponse.FAST, LightResponse.REFLECTS, ManaResponse.PASSES);
+            test.setBlock(SAMPLE, Blocks.IRON_BLOCK);
+            expect(test, player, HeatResponse.STEADY, LightResponse.REFLECTS, ManaResponse.HOLDS);
             test.setBlock(SAMPLE, Blocks.OBSIDIAN);
-            expect(test, player, HeatResponse.BLOCKS, LightResponse.BLOCKS);
+            expect(test, player, HeatResponse.BLOCKS, LightResponse.ABSORBS, ManaResponse.BLOCKS);
 
             BlockPos target = test.absolutePos(SAMPLE);
             test.setBlock(SCREEN, Blocks.STONE);
@@ -95,9 +98,10 @@ public final class ResonanceLensGameTests {
         test.succeed();
     }
 
-    private static void expect(GameTestHelper test, ServerPlayer player, HeatResponse heat, LightResponse light) {
+    private static void expect(GameTestHelper test, ServerPlayer player, HeatResponse heat, LightResponse light,
+            ManaResponse mana) {
         var current = ResonanceLensItem.read(player, test.absolutePos(SAMPLE)).orElseThrow();
-        test.assertValueEqual(new ResonanceLensItem.Reading(heat, light), current,
+        test.assertValueEqual(new ResonanceLensItem.Reading(heat, light, mana), current,
                 "compare the sample using the spell engine's material rules");
     }
 

@@ -1,0 +1,7 @@
+{
+ "parent": "vector_regnum:block/resonant_vault_core",
+ "textures": {
+  "gem": "vector_regnum:block/p36/resonant_vault_gem_space",
+  "particle": "vector_regnum:block/p36/resonant_vault_gem_space"
+ }
+}

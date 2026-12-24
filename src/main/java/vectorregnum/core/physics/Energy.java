@@ -12,6 +12,8 @@ import vectorregnum.core.vm2.ManaCostModel;
 /** Fixed-point heat in a focus and bounded paths with shared junctions. No Minecraft dependencies. */
 public final class Energy {
     public static final int AMBIENT = 256, CAPACITY = 1024, MAX_STEPS = 64, MAX_SPAN = 8;
+    /** The VM_BODY amount that selects nobody. */
+    public static final int NO_BODY = 4;
     public static final int CONTACT_THRESHOLD = 512;
     private Energy() {}
 
@@ -31,9 +33,24 @@ public final class Energy {
     }
 
     public enum Material {
-        COPPER(128), GOLD(128), IRON(64), STONE(24), WOOD(8), OBSIDIAN(0), DIAMOND(48), NETHERITE(96), AIR(8);
+        COPPER(128, .75), GOLD(128, 1), IRON(64, .25), STONE(24, .5), WOOD(8, .5), OBSIDIAN(0, 0, 16), DIAMOND(48, .25, 64),
+        NETHERITE(96, .125, 256), AIR(8, 1),
+        /** Loose fibre or snow. The air caught in it barely lets heat through. */
+        WOOL(2, .5),
+        /** Never stores heat here. It carries heat off and stays at its own. */
+        WATER(128, 1);
+        /** Heat one cast can pass through a block. */
         public final int throughput;
-        Material(int throughput) { this.throughput = throughput; }
+        /** How open a block at its natural heat is to loose mana and the ley current, 0 to 1. Provisional. */
+        public final double openness;
+        /** Mana a block that one block of it holds back in a sealed wall, see {@link ManaSeam}. Provisional. */
+        public final double strength;
+        Material(int throughput, double openness) { this(throughput, openness, 0); }
+        Material(int throughput, double openness, double strength) {
+            this.throughput = throughput;
+            this.openness = openness;
+            this.strength = strength;
+        }
         int absorption(int passing) { return passing / (this == GOLD ? 32 : 8); }
     }
 
@@ -50,6 +67,15 @@ public final class Energy {
             if (b != Material.AIR) limit = Math.min(limit, b.throughput);
         }
         return Math.clamp((left.heat - right.heat) / 2, -limit, limit);
+    }
+
+    /**
+     * Heat that passes in a second from one body to another that it touches, which slows as they come to the same
+     * heat. A mass of 1 is a whole block. An endless one stays as warm as it is.
+     */
+    public static double conducted(double from, double to, double mass, double other, double conductance) {
+        double both = Double.isInfinite(other) ? mass : mass * other / (mass + other);
+        return both * (from - to) * -Math.expm1(-conductance / both);
     }
 
     /** Signed heat returned to the plate on a successful transition. */
@@ -103,27 +129,27 @@ public final class Energy {
         LINK(6, "Choose a direction for subsequent transfers: 1 down, 2 up, 3 north, 4 south, 5 west, 6 east"),
         HEAT(256, "Convert mana to heat in the aimed block"),
         CONDUCT(256, "Equalize heat with the selected endpoint, limited by both materials"),
-        PUMP(256, "Move heat to the selected endpoint even against a gradient. The sink receives waste heat"),
+        PUMP(256, "Move up to this much heat to the endpoint, even uphill. The wider the gap, the less its work can move"),
         INSULATE(1200, "Hold the target against ambient loss for this many ticks"),
         BELOW(CAPACITY, "Run the next energy step only if the target is colder than this value"),
         RADIATE(120, "Spend surplus heat to light the exposed face for up to ten ticks per unit"),
-        LIFT(60, "Spend surplus heat to lift the caster for up to two ticks per unit"),
-        BODY(3, "Select once before moving. 1 self, 2 sighted creature, 3 nearest body above the focus"),
+        LIFT(60, "Let up to this much surplus heat lift the caster. Hotter blocks lift higher for the same heat"),
+        BODY(NO_BODY, "Select once before moving. 1 self, 2 sighted creature, 3 nearest body above the focus, 4 nobody, only the mana in a shaped Thrust"),
         AXIS(9, "1 down, 2 up, 3 north, 4 south, 5 west, 6 east, 7 aim, 8 pull, 9 repel"),
         ANCHOR(1, "Route reaction into a permitted solid focus before moving"),
         FORCE(150, "Apply hundredths of a momentum unit along the current axis"),
         DRAG(100, "Remove this percentage of relative speed"),
         SPIN(360, "Turn relative motion by degrees around the current axis"),
-        CAPTURE(100, "Brake by this percent and store three quarters of lost energy as heat"),
-        DRIVE(256, "Spend up to this much surplus heat on directional motion"),
-        THRUST(100, "Sustain 0.08 momentum per tick along the axis for this many ticks"),
+        CAPTURE(100, "Brake by this percent and store the lost motion as heat"),
+        DRIVE(256, "Let up to this much surplus heat push. Hotter blocks push harder for the same heat"),
+        THRUST(100, "Sustain 0.08 momentum per tick along the axis for this many ticks. A shaped field moves loose mana too"),
         GRAVITY(100, "Add 0.08 acceleration per tick for this many ticks. Defaults upward"),
         BEAM(Optics.MAX_ENERGY, "Send prepaid light along your aim or upward from a relay"),
         FIELD_RADIUS(8, "After Anchor, set a sphere in blocks. End with Thrust or Gravity. Default: linear falloff"),
         COLLIMATE(1, "After Radiate, route the paid heat output into one optical beam instead of local light"),
         FIELD_PROFILE(3, "After Field Radius choose 1 linear, 2 squared, or 3 uniform up to the rim"),
         CHANNEL_WIDTH(8, "Limit the whole cast to 16 heat per notch. Place once before Conduct or Pump"),
-        PULSE(40, "Spend four surplus heat per tick on one temporary redstone signal. Place last"),
+        PULSE(40, "Let surplus heat drive a redstone signal for up to this many ticks. Place last"),
         COUNTERFIELD(100, "Aim at a nearby support and briefly soften incoming shaped force on yourself. Use alone"),
         EXPOSED_LINK(1, "Lose one heat per interior hop after material absorption. Use before one straight transfer"),
         MANA_COUPLING(1, "Account for ambient current as loss in one paid Heat and direct Conduct route");
@@ -143,30 +169,41 @@ public final class Energy {
         public final String hint;
         Op(int max, String hint) { this.max = max; this.hint = hint; }
 
-        public ManaCostModel.Input cost(int amount) {
-            int ticks = switch (this) {
-                case INSULATE, THRUST, GRAVITY -> amount;
-                case RADIATE -> amount * 10;
-                case BEAM -> Math.min(1200, amount * 10);
-                case LIFT -> amount * 2;
-                case PULSE, COUNTERFIELD -> amount;
-                default -> 0;
-            };
-            double input = switch (this) {
-                case HEAT, FORCE, BEAM, FIELD_PROFILE, CHANNEL_WIDTH -> amount;
+        /** The energy this operation puts out, in mana. No discount can take the price below it. */
+        public double energy(int amount) {
+            return switch (this) {
+                case HEAT, FORCE, BEAM -> amount;
                 case GRAVITY, THRUST -> 3 * amount;
                 case COUNTERFIELD -> 16 + 2 * amount;
+                case PUMP -> pumpWork(amount);
+                case INSULATE -> amount * HOLD;
+                default -> 0;
+            };
+        }
+
+        public ManaCostModel.Input cost(int amount) {
+            double input = switch (this) {
+                case FIELD_PROFILE, CHANNEL_WIDTH -> amount;
                 case SPIN -> Math.ceil(amount / 30.0);
                 case ANCHOR -> 4;
                 case FIELD_RADIUS -> amount * amount;
                 case DRAG, CAPTURE -> Math.ceil(amount / 20.0);
                 case SPAN -> amount - 1;
                 case TURN, COLLIMATE, EXPOSED_LINK, MANA_COUPLING -> 1;
-                case PUMP -> Math.ceil(amount / 4.0);
-                default -> 0;
+                default -> energy(amount);
             };
-            return new ManaCostModel.Input(0, 0, ticks, input / 4, 1, 1, 1);
+            return new ManaCostModel.Input(0, 0, 0, input / 4, 1, 1, 1);
         }
+    }
+
+    /** A field that selects nobody has only mana to move, so it needs a shape and must end in Thrust. */
+    public static boolean validEmptyField(List<Step> steps) {
+        if (steps.stream().noneMatch(s -> s.op == Op.BODY && s.amount == NO_BODY)) return true;
+        return steps.getLast().op == Op.THRUST && steps.stream().anyMatch(s -> s.op == Op.FIELD_RADIUS)
+                && steps.stream().noneMatch(s -> switch (s.op) {
+                    case FORCE, SPIN, DRAG, CAPTURE, DRIVE, GRAVITY -> true;
+                    default -> false;
+                });
     }
 
     /** Check both the authored order and the actual executed path after VM control flow.
@@ -278,7 +315,20 @@ public final class Energy {
         return collimated;
     }
 
-    public static final int HEAT_PER_PULSE_TICK = 4;
+    /** Mana a tick in a full redstone signal, the same as in a full lamp. A weaker signal takes less in proportion. */
+    public static final double SIGNAL = ManaLight.LAMP / 20;
+    /** Mana a tick for holding something in place that gives nothing off by itself. */
+    public static final double HOLD = .025;
+    /** Blocks a tick at which lift carries a body up. */
+    private static final double LIFT_SPEED = .0098 / .216;
+    /** Work in mana that holds a player up for a tick while they rise. */
+    public static final double LIFT_TICK = Strike.HEALTH * LIFT_SPEED;
+
+    /** Mana in a signal of this strength, 0 to 15, over so many ticks. */
+    public static double signal(int strength, int ticks) { return SIGNAL * strength / 15 * ticks; }
+
+    /** The work that is paid for with a pump of this size. */
+    public static int pumpWork(int amount) { return (amount + 3) / 4; }
 
     /** One final unguarded outlet; no competing physical outputs or deferred motion. */
     public static boolean validPulse(List<Step> steps) {
@@ -328,18 +378,17 @@ public final class Energy {
     }
 
     public record Contact(Cell cell, Material material) {}
+    /**
+     * @param lift ticks for which the caster is carried up
+     * @param burned heat that ran down to the surroundings to do work: lift and signals
+     * @param idle work that was paid for a pump and that it had no use for
+     */
     public record Result(Cell focus, Map<Offset, Cell> cells, Map<Edge, Integer> flows,
                          Map<Edge, Integer> delays, int converted, int light, int lift, int lost,
-                         boolean collimated, int pulseTicks, ManaThermalCoupling.Conversion manaCoupling) {
+                         boolean collimated, int pulseTicks, ManaThermalCoupling.Conversion manaCoupling, int burned, int idle) {
         public Result(Cell focus, Map<Offset, Cell> cells, Map<Edge, Integer> flows,
                 Map<Edge, Integer> delays, int converted, int light, int lift, int lost) {
-            this(focus, cells, flows, delays, converted, light, lift, lost, false, 0, null);
-        }
-
-        public Result(Cell focus, Map<Offset, Cell> cells, Map<Edge, Integer> flows,
-                Map<Edge, Integer> delays, int converted, int light, int lift, int lost,
-                boolean collimated, int pulseTicks) {
-            this(focus, cells, flows, delays, converted, light, lift, lost, collimated, pulseTicks, null);
+            this(focus, cells, flows, delays, converted, light, lift, lost, false, 0, null, 0, 0);
         }
 
         public int upstream(Edge edge) { return delays.getOrDefault(edge, 0); }
@@ -380,7 +429,8 @@ public final class Energy {
                     ambientSample);
         }
         focus = focus.at(tick);
-        int x = focus.heat, initial = x, input = 0, loss = 0, light = 0, lift = 0, pulse = 0;
+        int x = focus.heat, initial = x, input = 0, loss = 0, light = 0, burned = 0, lifting = 0, pulse = 0, idle = 0;
+        double lift = 0;
         int remaining = material.throughput;
         var cells = new LinkedHashMap<Offset, Cell>();
         var flows = new LinkedHashMap<Edge, Integer>();
@@ -451,10 +501,12 @@ public final class Energy {
                     Cell endpoint = cells.get(end);
                     int y = endpoint.heat;
                     boolean pump = step.op == Op.PUMP;
-                    int transfer = pump ? Math.min(Math.min(limit, x), (CAPACITY - y) * 4 / 5)
-                            : Math.clamp((x - y) / 2, -limit, limit);
+                    var pumped = pump ? HeatEngine.pump(x, y, limit, pumpWork(n)) : null;
+                    if (pump) idle += pumpWork(n) - pumped.work();
+                    int transfer = pump ? pumped.heat() : Math.clamp((x - y) / 2, -limit, limit);
                     if (transfer == 0) continue;
-                    int waste = pump ? (transfer + 3) / 4 : 0;
+                    // The work of a pump becomes heat where it pushes to.
+                    int waste = pump ? pumped.work() : 0;
                     input += waste;
                     int load = Math.abs(transfer);
                     remaining -= load;
@@ -498,22 +550,27 @@ public final class Energy {
                 }
                 case COLLIMATE -> collimated = true;
                 case PULSE -> {
-                    pulse = Math.min(n, Math.max(0, x - AMBIENT) / HEAT_PER_PULSE_TICK);
-                    x -= pulse * HEAT_PER_PULSE_TICK;
+                    int used = HeatEngine.fuel(x, CAPACITY, n * SIGNAL);
+                    pulse = Math.min(n, (int) (HeatEngine.work(x, x - used) / SIGNAL + 1e-9));
+                    if (pulse == 0) continue;
+                    burned += used;
+                    x -= used;
                 }
                 case LIFT -> {
-                    int used = Math.min(Math.min(n, Op.LIFT.max - lift), Math.max(0, x - AMBIENT));
-                    lift += used;
+                    int used = Math.min(Math.min(n, Op.LIFT.max - lifting), Math.max(0, x - AMBIENT));
+                    lifting += used;
+                    lift += HeatEngine.work(x, x - used);
+                    burned += used;
                     x -= used;
                 }
                 default -> throw new IllegalStateException("Unhandled operation");
             }
         }
         int stored = x + cells.values().stream().mapToInt(Cell::heat).sum();
-        if (stored + light + lift + loss + pulse * HEAT_PER_PULSE_TICK != initial + input)
+        if (stored + light + burned + loss != initial + input)
             throw new IllegalStateException("Unbalanced thermal transfer");
         return new Result(new Cell(x, tick / 20, hold), java.util.Collections.unmodifiableMap(cells),
                 java.util.Collections.unmodifiableMap(flows), Map.copyOf(delays),
-                input, light, lift, loss, collimated, pulse, coupling);
+                input, light, (int) (lift / LIFT_TICK), loss, collimated, pulse, coupling, burned, idle);
     }
 }

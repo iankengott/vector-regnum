@@ -1,0 +1,38 @@
+size 1920 1080
+# Sixteen, then sixty-four husks that seem to cast at once, then twenty-four around the camera whose strikes land close by.
+# For what a crowd costs to draw. Nothing is paid.
+server function scene:setup
+wait 4
+key F1
+server function scene:few
+wait 1
+server function scene:round
+wait 1.5
+shot few-gather
+wait 1
+shot few-fly
+wait .8
+shot few-strike
+wait 3
+server function scene:many
+wait 1
+server function scene:round
+wait 1.5
+shot many-gather
+wait 1
+shot many-fly
+wait .8
+shot many-strike
+wait 3
+server function scene:inside
+wait 1
+server function scene:round
+wait 1.5
+shot inside-gather
+wait 1
+shot inside-fly
+wait .8
+shot inside-strike
+wait .3
+shot inside-after
+wait 3

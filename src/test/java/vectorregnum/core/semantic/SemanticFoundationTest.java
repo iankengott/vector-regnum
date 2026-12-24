@@ -17,7 +17,7 @@ class SemanticFoundationTest {
     void creationSpecsEnforceMaterialFormVolumeDurationAndPermanence() {
         CreationSpec stoneWall = new CreationSpec(CreationMaterial.STONE,
                 CreationForm.BARRIER, 8, 200, true);
-        assertEquals(1.0, stoneWall.material().rarity());
+        assertEquals(1.5, stoneWall.material().hardness());
         assertTrue(stoneWall.declaredCost().rarity() > 0);
 
         assertThrows(IllegalArgumentException.class, () -> new CreationSpec(

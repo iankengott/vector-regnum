@@ -270,7 +270,8 @@ public final class CarriedManaFixtureStackLeaseGameTests {
         }
 
         void assertRetired(Proof p, CarriedManaFixtureStackLease lease) {
-            test.assertTrue(!lease.currentFor(owner) && !bindAllowed(p, owner.getMainHandItem()),
+            test.assertTrue(!lease.currentFor(owner) && !bindAllowed(p, owner.getMainHandItem())
+                            && !p.backing().authorizes(p.opening()),
                     "returning to the original inventory cannot revive or reissue a retired witness token");
         }
 

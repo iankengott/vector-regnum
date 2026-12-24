@@ -13,7 +13,7 @@ does not import Minecraft, NeoForge, Veil, or a companion mod.
 
 `vectorregnum.neoforge.api.v1` is the server adapter. It accepts Minecraft
 players and worlds, verifies the authoritative server thread, reuses existing
-claim, PvP, lifecycle, disruption, progression, and mana rules, and converts
+PvP, lifecycle, disruption, progression, and mana rules, and converts
 results into the loader-neutral v1 records.
 
 Companion mods should declare Vector-Regnum as an optional compile-time
@@ -47,6 +47,20 @@ Arcane, and otherwise uses its deterministic fallback. Stored identity remains
 permanent. The NeoForge facade exposes an immutable player snapshot containing
 natural element, mutable channel and an empty legacy unlock list.
 
+A mod with classes or origins can bring the casting type, which a player chooses once for good:
+`finger`, `hand`, `staff` or `orb`. There are two ways, and one is enough:
+
+- Ask at spawn in your own screen, then call `VectorRegnumApi.chooseCastingType(player, id)`. It
+  answers `APPLIED`, `ALREADY_PRESENT` or `UNKNOWN_ID`. To show Vector-Regnum's own screen after
+  a magic class was picked, call `offerCastingType(player)`. `castingType(player)` reads the choice.
+- Register a casting-type provider with `registerCastingTypeProvider(sourceId, uuid -> id or null)`.
+  Vector-Regnum asks it at every login until there is a choice. At most eight can register, and the
+  first known answer in source-ID order counts.
+
+While any provider is registered, Vector-Regnum no longer asks by itself at the first cast. Give no
+staff or orb with the choice: players make their first one. Whoever has not chosen casts by hand.
+Do not add bonuses per type. They follow from [what the mana passes through](EMERGENT_MAGIC.md#what-a-cast-passes-through).
+
 Research grants are retired. The v1 grantUnlock method returns UNAVAILABLE
 for retired IDs and UNKNOWN_ID for unknown IDs. It never charges mana, changes
 a save or publishes an event. The deprecated `publishProgressionEvent`
@@ -64,9 +78,11 @@ drives displayed and committed costs.
 
 Combat submits a disruption request with attacker, target, source ID, stance
 proof, weapon proof, and timing window. The adapter rechecks identity, loaded
-state, dimension, line of sight, range, claims, teams, PvP, active-spell state,
+state, dimension, line of sight, range, teams, PvP, active-spell state,
 and the shared priority-26 limits before asking the authoritative VM service to
 cancel anything. The result uses stable v1 codes and exposes no raw VM handle.
+`CLAIM_BLOCKED` remains in v1 for compatibility but is never returned, because
+claims no longer limit players.
 
 World/Story may query a loaded mana region with a radius from 0 through 64
 blocks. The adapter never loads a chunk, examines at most 256 in-range block
@@ -78,9 +94,13 @@ unloaded and truncated results explicitly.
 World/Story and Administration may register story listeners. Events contain a
 stable UUID, revision, kind, game tick, actor UUID, dimension, bounded integer
 position, subject ID, element ID, and outcome. Spell start and terminal events
-share an ID and advance the revision. Persistent or restart-reconciled events
+share an ID and advance the revision. Their subject is the same spell ID that
+cast-modifier providers receive, such as `vector_regnum:fire_orb`, so a companion
+can recognise a spell it has seen cast. A shared ritual always uses
+`vector_regnum:cooperative_ritual`. Persistent or restart-reconciled events
 may be delivered at least once, so consumers deduplicate `(eventId, revision)`.
-Events are observations and cannot cancel or rewrite Vector-Regnum state.
+A relay casting without its owner publishes events under the relay's own stable
+UUID, not the owner's. Events are observations and cannot cancel or rewrite Vector-Regnum state.
 
 Administration and the modpack consume version, domain, snapshot, and event
 metadata only. Configuration, pack manifests, distribution, and administration

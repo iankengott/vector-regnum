@@ -5,7 +5,7 @@ import vectorregnum.core.ElementalAffinityMatrix;
 /** Pure rules for finite remote draws; suitable for both the current bridge and vm2. */
 public final class ManaDrawRules {
     public static final int DEFAULT_BASE_DRAW = 100;
-    public static final int CAPACITY_PER_SHARD = 100;
+    public static final int CAPACITY_PER_SHARD = 300;
 
     private ManaDrawRules() {
     }

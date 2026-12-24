@@ -57,14 +57,14 @@ public final class RefrigeratorSaturationGameTests {
         double[] lastBalance = {5_000};
         t.runAfterDelay(34, () -> {
             assertPaidPulse(t, owner, relay, 1, lastBalance);
-            // Five free units can accept 4 moved heat plus 1 pump waste.
-            t.assertValueEqual(Energy.CAPACITY, heat(t, SINK), "first paid pulse fills the sink exactly");
-            assertPlates(t, 254);
+            // Against a sink this hot, one unit takes three of work, and all four have to fit into five.
+            t.assertValueEqual(Energy.CAPACITY - 1, heat(t, SINK), "first paid pulse moves the one unit that fits");
+            assertPlates(t, 255, 256);
         });
         t.runAfterDelay(75, () -> {
             assertPaidPulse(t, owner, relay, 2, lastBalance);
-            t.assertValueEqual(Energy.CAPACITY, heat(t, SINK), "full sink receives no heat and does not spill");
-            assertPlates(t, 254);
+            t.assertValueEqual(Energy.CAPACITY - 1, heat(t, SINK), "full sink receives no heat and does not spill");
+            assertPlates(t, 255, 256);
             // The successful no-op still paid its posted cost, but could not
             // claim cooling. Change only the sink's retained heat for recovery.
             setHeldHeat(t, owner, SINK, 900);
@@ -72,8 +72,8 @@ public final class RefrigeratorSaturationGameTests {
         t.runAfterDelay(116, () -> {
             try {
                 assertPaidPulse(t, owner, relay, 3, lastBalance);
-                t.assertValueEqual(1_000, heat(t, SINK), "opened sink receives 80 pumped heat and 20 waste");
-                assertPlates(t, 214);
+                t.assertValueEqual(926, heat(t, SINK), "opened sink receives seven of heat and the 19 of work it took");
+                assertPlates(t, 252, 252);
             } finally {
                 t.setBlock(POWER, Blocks.AIR);
                 t.getLevel().getServer().getPlayerList().remove(owner);
@@ -92,9 +92,9 @@ public final class RefrigeratorSaturationGameTests {
         lastBalance[0] = available;
     }
 
-    private static void assertPlates(GameTestHelper test, int expected) {
-        test.assertValueEqual(expected, heat(test, CORE), "focus after pumping and equilibration");
-        test.assertValueEqual(expected, heat(test, COLD), "cold plate cooled only by paid, delivered work");
+    private static void assertPlates(GameTestHelper test, int core, int cold) {
+        test.assertValueEqual(core, heat(test, CORE), "focus after pumping and equilibration");
+        test.assertValueEqual(cold, heat(test, COLD), "cold plate cooled only by paid, delivered work");
         test.assertValueEqual(Energy.AMBIENT, heat(test, NEIGHBOR), "no unintended heat spill into adjacent copper");
         test.assertBlockPresent(Blocks.WATER, WATER);
     }

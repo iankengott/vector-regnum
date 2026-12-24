@@ -75,6 +75,113 @@ public final class Priority23GameTests {
         });
     }
 
+    @GameTest(template = "empty", timeoutTicks = 30, batch = "priority23_effects_isolated")
+    public void oldDeadlineCannotEraseSecondLeaseAtSameCell(GameTestHelper test) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(EFFECT_POS);
+        var lamp = TemporarySpellContent.mageLight();
+        long now = level.getGameTime();
+        test.setBlock(EFFECT_POS, lamp);
+        UUID first = register(level, contract(level, UUID.randomUUID(), UUID.randomUUID(),
+                pos, now, now + 3, 2, 1, 2303));
+        test.assertTrue(level.removeBlock(pos, false), "original lamp removed");
+        test.setBlock(EFFECT_POS, lamp);
+        UUID second = register(level, contract(level, UUID.randomUUID(), UUID.randomUUID(),
+                pos, now, now + 12, 2, 1, 2304));
+        test.runAfterDelay(6, () -> {
+            var ledger = PersistentEffectSavedData.get(level).ledger();
+            test.assertTrue(ledger.get(first) == null && ledger.get(second) != null, "only replacement active");
+            test.assertBlockPresent(lamp, EFFECT_POS);
+            test.assertFalse(PersistentEffectService.onScheduledBlockTick(level, pos, lamp),
+                    "an old scheduled tick respects the second lease");
+            test.runAfterDelay(10, () -> {
+                test.assertBlockNotPresent(lamp, EFFECT_POS);
+                test.assertTrue(PersistentEffectSavedData.get(level).ledger().get(second) == null,
+                        "replacement ends at its own deadline");
+                test.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = "empty", batch = "priority23_effects_isolated")
+    public void rollbackLeavesSameTypeReplacementAlone(GameTestHelper test) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(EFFECT_POS);
+        var lamp = TemporarySpellContent.mageLight();
+        var player = test.makeMockServerPlayerInLevel();
+        try {
+            ManaData.setForTesting(player, 100, 100);
+            var reservation = CastingResourceService.begin(player, CastingMethod.BARE,
+                    CastingResourceService.baseline(CastingMethod.BARE, 1, 1, 4, 0), true, false, ItemStack.EMPTY)
+                    .orElseThrow();
+            var program = new Program(List.of(Instruction.halt(new SourceLocation(0, 1, 1, "ROLLBACK"))));
+            var batch = PersistentEffectService.begin(player, program, reservation, 2305L);
+            test.setBlock(EFFECT_POS, lamp);
+            batch.trackBlock(pos, lamp, 20);
+            test.assertTrue(level.removeBlock(pos, false), "removed the pending lamp");
+            test.setBlock(EFFECT_POS, lamp);
+            batch.rollback();
+            CastingResourceService.settle(reservation, ResourceEscrow.Outcome.POLICY_REJECTED);
+            test.assertBlockPresent(lamp, EFFECT_POS);
+            test.assertTrue(PersistentEffectService.onScheduledBlockTick(level, pos, lamp),
+                    "unmanaged replacement still has fallback cleanup");
+        } finally {
+            level.getServer().getPlayerList().remove(player);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "priority23_effects_isolated")
+    public void orphanedLeaseDoesNotKeepTheBlockAlive(GameTestHelper test) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(EFFECT_POS);
+        var lamp = TemporarySpellContent.mageLight();
+        long now = level.getGameTime();
+        test.setBlock(EFFECT_POS, lamp);
+        UUID id = register(level, contract(level, UUID.randomUUID(), UUID.randomUUID(),
+                pos, now, now + 600, 40, 1, 2306));
+        test.assertFalse(PersistentEffectService.onScheduledBlockTick(level, pos, lamp),
+                "a live contract keeps its lamp until the deadline");
+        test.assertBlockPresent(lamp, EFFECT_POS);
+        // The record concludes but stays in the ledger; nothing detached the lease.
+        var data = PersistentEffectSavedData.get(level);
+        data.replace(data.ledger().completeCleanup(id).ledger());
+        test.assertTrue(data.ledger().get(id).state() == PersistentEffectContract.State.CLEANED,
+                "the record is cleaned but retained");
+        test.assertTrue(PersistentEffectService.onScheduledBlockTick(level, pos, lamp),
+                "a lease without a live contract or open batch cleans up at once");
+        test.assertBlockNotPresent(lamp, EFFECT_POS);
+        removeForTest(level, id);
+        test.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "priority23_effects_isolated")
+    public void openBatchLeaseHoldsUntilRollback(GameTestHelper test) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(EFFECT_POS);
+        var lamp = TemporarySpellContent.mageLight();
+        var player = test.makeMockServerPlayerInLevel();
+        try {
+            ManaData.setForTesting(player, 100, 100);
+            var reservation = CastingResourceService.begin(player, CastingMethod.BARE,
+                    CastingResourceService.baseline(CastingMethod.BARE, 1, 1, 4, 0), true, false, ItemStack.EMPTY)
+                    .orElseThrow();
+            var program = new Program(List.of(Instruction.halt(new SourceLocation(0, 1, 1, "OPEN_BATCH"))));
+            var batch = PersistentEffectService.begin(player, program, reservation, 2307L);
+            test.setBlock(EFFECT_POS, lamp);
+            batch.trackBlock(pos, lamp, 200);
+            test.assertFalse(PersistentEffectService.onScheduledBlockTick(level, pos, lamp),
+                    "a pending batch keeps its lamp before registration");
+            test.assertBlockPresent(lamp, EFFECT_POS);
+            batch.rollback();
+            CastingResourceService.settle(reservation, ResourceEscrow.Outcome.POLICY_REJECTED);
+            test.assertBlockNotPresent(lamp, EFFECT_POS);
+        } finally {
+            level.getServer().getPlayerList().remove(player);
+        }
+        test.succeed();
+    }
+
     @GameTest(template = "empty", timeoutTicks = 60, batch = "priority23_effects_isolated")
     public void loadedReconciliationDebitsExactUpkeepAndHonorsPerHandleDeadlines(
             GameTestHelper context) {
@@ -96,7 +203,7 @@ public final class Priority23GameTests {
         Vec3 start = player.position();
         batch.trackForce(new WorldEffect.FollowPath(player.getStringUUID(), List.of(
                 new Vector3(start.x, start.y, start.z),
-                new Vector3(start.x + 2.0, start.y, start.z)), 0.2, 40));
+                new Vector3(start.x + 2.0, start.y, start.z)), 0.2, 100, 40));
         context.assertTrue(batch.commit(reservation),
                 "the real batch encoder should commit a status-effect handle");
         CastingResourceService.settle(reservation, ResourceEscrow.Outcome.SUCCESS);
@@ -110,7 +217,7 @@ public final class Priority23GameTests {
         context.assertValueEqual(now + 20L, paid.nextUpkeepTick(),
                 "the durable cadence must advance exactly once");
         context.assertTrue(paid.handles().stream().anyMatch(handle ->
-                        handle.startsWith("f|follow_path|") && handle.contains("|1|0.2|")),
+                        handle.matches("p\\|follow_path\\|.*\\|1\\|[0-9.]+\\|0\\.2\\|.*")),
                 "follow-path progress must advance and persist instead of returning to waypoint zero");
         context.runAfterDelay(25, () -> {
             context.assertBlockNotPresent(TemporarySpellContent.mageLight(), EFFECT_POS);
@@ -139,7 +246,7 @@ public final class Priority23GameTests {
                         SourceLocation.at(1, "TARGET")),
                 Instruction.push(new RuntimeValue.VectorValue(new Vector3(0.25, 0.0, 0.0)),
                         SourceLocation.at(2, "VECTOR")),
-                Instruction.acceleration(1.0, 0.0, SourceLocation.at(3, "ACCELERATION")),
+                Instruction.acceleration(64.0, 0.0, SourceLocation.at(3, "ACCELERATION")),
                 Instruction.delay(6, SourceLocation.at(4, "DELAY")),
                 Instruction.halt(SourceLocation.at(5, "HALT"))));
 
@@ -263,6 +370,73 @@ public final class Priority23GameTests {
                 "unloaded reconciliation must not debit upkeep early");
         removeForTest(level, id);
         context.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "priority23_effects_isolated")
+    public void anEffectLeftBehindFreesItsSlotWithoutLoadingTheChunk(GameTestHelper context) {
+        ServerLevel level = context.getLevel();
+        BlockPos unloaded = new BlockPos(29_000_000, 64, 29_000_000);
+        context.assertTrue(!level.hasChunkAt(unloaded), "test target must begin unloaded");
+        long now = level.getGameTime();
+        UUID id = register(level, contract(level, UUID.randomUUID(), UUID.randomUUID(),
+                unloaded, now, now + 5L, 4.0, 2.0, 2307L));
+        PersistentEffectService.tickLevelForTesting(level);
+        context.assertTrue(PersistentEffectSavedData.get(level).ledger().get(id) != null,
+                "an effect with time left must wait for its chunk");
+        context.runAfterDelay(7, () -> {
+            context.assertTrue(PersistentEffectSavedData.get(level).ledger().get(id) == null,
+                    "an effect past its end must not hold a world slot for ever");
+            context.assertTrue(!level.hasChunkAt(unloaded), "ending it must not load the chunk");
+            context.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", batch = "priority23_effects_isolated")
+    public void aStatusOnAPlayerWhoLeftFreesItsSlotAtTheDeadline(GameTestHelper context) {
+        ServerLevel level = context.getLevel();
+        BlockPos at = context.absolutePos(EFFECT_POS);
+        long now = level.getGameTime();
+        // Nobody with this ID is online, exactly as after a logout.
+        UUID id = register(level, new PersistentEffectContract(PersistentEffectContract.CURRENT_SCHEMA,
+                UUID.randomUUID(), UUID.randomUUID(), "sha256:priority23-gametest",
+                level.dimension().location().toString(), 0L, now, now + 5L,
+                now + PersistentEffectContract.MAX_LIFETIME_TICKS, 20, now, 0.0, 0.0, 2308L,
+                PersistentEffectContract.State.ACTIVE,
+                List.of("s|" + UUID.randomUUID() + "|minecraft:slow_falling|0|1|" + at.getX() + '|'
+                        + at.getY() + '|' + at.getZ() + '|' + (now + 5L))));
+        PersistentEffectService.tickLevelForTesting(level);
+        context.assertTrue(PersistentEffectSavedData.get(level).ledger().get(id) != null,
+                "the effect must stay until its deadline");
+        context.runAfterDelay(9, () -> {
+            context.assertTrue(PersistentEffectSavedData.get(level).ledger().get(id) == null,
+                    "a finished status must not wait an hour for its player to return");
+            context.succeed();
+        });
+    }
+
+    /** Forces saved before motion was paid for have no energy field. They finish as they were. */
+    @GameTest(template = "empty", batch = "priority23_effects_isolated")
+    public void aForceFromAnOlderSaveStillFinishes(GameTestHelper context) {
+        ServerLevel level = context.getLevel();
+        ServerPlayer player = context.makeMockServerPlayerInLevel();
+        player.setDeltaMovement(Vec3.ZERO);
+        BlockPos at = player.blockPosition();
+        long now = level.getGameTime();
+        UUID id = register(level, new PersistentEffectContract(PersistentEffectContract.CURRENT_SCHEMA,
+                UUID.randomUUID(), player.getUUID(), "sha256:priority23-gametest",
+                level.dimension().location().toString(), 0L, now, now + 6L,
+                now + PersistentEffectContract.MAX_LIFETIME_TICKS, 20, now, 0.0, 0.0, 2309L,
+                PersistentEffectContract.State.ACTIVE,
+                List.of("f|acceleration|" + player.getUUID() + "|-|1|" + at.getX() + '|' + at.getY() + '|' + at.getZ()
+                        + '|' + (now + 6L) + "|0|0.5|0.0|0.0")));
+        PersistentEffectService.tickLevelForTesting(level);
+        context.assertTrue(player.getDeltaMovement().x > .4, "it still pushes: " + player.getDeltaMovement());
+        context.runAfterDelay(10, () -> {
+            boolean over = PersistentEffectSavedData.get(level).ledger().get(id) == null;
+            level.getServer().getPlayerList().remove(player);
+            context.assertTrue(over, "and ends on time");
+            context.succeed();
+        });
     }
 
     private static PersistentEffectContract contract(ServerLevel level, UUID id, UUID owner,

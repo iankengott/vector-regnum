@@ -21,7 +21,8 @@ class FieldSightSnapshotTest {
         var linear = new FieldSight.FieldView(new Vec3(3, 5, 7), new Vec3(1, 0, 0), 8, 0, -.5, .5, Falloff.LINEAR);
         var quadratic = new FieldSight.FieldView(new Vec3(0, 4, 3), new Vec3(-1, 0, 0), 4, .125, .4, .5,
                 Falloff.QUADRATIC);
-        assertWireRoundTrip(new FieldSight.Snapshot(Level.NETHER.location(), List.of(field, linear, quadratic)));
+        var repel = new FieldSight.FieldView(new Vec3(0, 4, 3), new Vec3(0, 1, 0), 4, 0, 0, .25, Falloff.LINEAR, -1);
+        assertWireRoundTrip(new FieldSight.Snapshot(Level.NETHER.location(), List.of(field, linear, quadratic, repel)));
         assertWireRoundTrip(new FieldSight.Snapshot(Level.OVERWORLD.location(), List.of()));
     }
 
@@ -69,6 +70,7 @@ class FieldSightSnapshotTest {
             for (double number : new double[]{1, 2, 3, 1, 0, 0, 4, .15, -.5, spatialStrength})
                 buffer.writeDouble(number);
             buffer.writeVarInt(falloff);
+            buffer.writeByte(0);
             assertThrows(DecoderException.class, () -> FieldSight.Snapshot.CODEC.decode(buffer));
         } finally {
             buffer.release();

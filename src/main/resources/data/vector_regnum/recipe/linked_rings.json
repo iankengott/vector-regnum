@@ -1,0 +1,22 @@
+{
+  "type": "vector_regnum:alloy_on_handle",
+  "pattern": [
+    "CQC",
+    " A "
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:chain"
+    },
+    "Q": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "A": {
+      "item": "vector_regnum:alloy_ingot"
+    }
+  },
+  "result": {
+    "id": "vector_regnum:linked_rings",
+    "count": 1
+  }
+}

@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.StainedGlassBlock;
 import net.minecraft.world.level.block.StainedGlassPaneBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
 import vectorregnum.core.physics.Optics;
 import vectorregnum.core.semantic.CreationMaterial;
 import vectorregnum.core.vm2.Vector3;
@@ -66,6 +67,8 @@ public final class OpticalWorld implements Optics.World {
         return first < 1 ? new Optics.PanelContact(first, plate) : null;
     }
 
+    @Override public double mana(int x, int y, int z) { return blocked ? 0 : LooseMana.get(level).inBlock(new BlockPos(x, y, z)); }
+
     /** Recheck the entire path, including air and reflective surfaces, before settlement. */
     public boolean validate() {
         if (blocked || visited.isEmpty() || !ownerReady()) return false;
@@ -83,7 +86,7 @@ public final class OpticalWorld implements Optics.World {
     private boolean ownerReady() {
         return level.getServer().isSameThread() && owner.serverLevel() == level
                 && owner.isAlive() && !owner.isRemoved() && !owner.isSpectator()
-                && level.getServer().getPlayerList().getPlayer(owner.getUUID()) == owner
+                && SpellCasters.isCurrent(owner)
                 && level.hasChunkAt(owner.blockPosition());
     }
 
@@ -102,12 +105,19 @@ public final class OpticalWorld implements Optics.World {
                 ? Optics.Material.FILTERED_GLASS : null;
     }
 
+    /** The light a solid block keeps as heat, by the colour it has on a map. */
+    static int absorbed(int units, ServerLevel level, BlockPos pos, BlockState state) {
+        var color = state.getMapColor(level, pos);
+        return color == MapColor.NONE ? 0 : Optics.absorbed(units, color.col);
+    }
+
     // Instruments describe the struck material; only dry panes opt into thin
     // geometry. Waterlogged solids and unrecognized shapes remain opaque.
     static Optics.Material material(BlockState state) {
         var plate = paneMaterial(state);
         if (plate != null) return plate;
-        if (state.isAir() || state.is(Blocks.LIGHT) || state.getBlock() instanceof MageLightBlock)
+        if (state.isAir() || state.is(Blocks.LIGHT) || state.getBlock() instanceof MageLightBlock
+                || state.getBlock() instanceof ManaGlowBlock)
             return Optics.Material.AIR;
         if (state.getBlock() instanceof LiquidBlock && state.getFluidState().is(FluidTags.WATER)
                 || state.is(Blocks.BUBBLE_COLUMN)

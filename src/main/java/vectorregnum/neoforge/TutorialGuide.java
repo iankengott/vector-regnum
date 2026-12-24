@@ -16,7 +16,7 @@ import java.util.List;
 /** First join gives a field note. The full player manual remains available on request. */
 public final class TutorialGuide {
     public static final String FIELD_MANUAL_TITLE_PREFIX = "Vector-Regnum Field Manual v";
-    private static final int CURRENT_GUIDE_VERSION = 16;
+    public static final int CURRENT_GUIDE_VERSION = 25;
     public static final String FIELD_MANUAL_TITLE = FIELD_MANUAL_TITLE_PREFIX + CURRENT_GUIDE_VERSION;
     private TutorialGuide() {
     }
@@ -73,8 +73,8 @@ public final class TutorialGuide {
                         + "3. Aim and right-click to cast.\n\n"
                         + "The spell uses your live look vector and stops when it strikes a block or creature."),
                 page("MANA\n\n"
-                        + "You begin with 0 μ and 0 capacity. Mana never regenerates. Craft a crystal source and shards. Use a shard on the source to grow capacity; then use the source with an empty hand to draw.\n\n"
-                        + "The last used source can feed later casts while its chunk is loaded; distance weakens each charge by inverse-square falloff. Tune your channel with /vectorregnum mana attune <element>."),
+                        + "You begin with 0 μ and 0 capacity. Mana never regenerates. Craft a crystal source and shards. Use a shard on the source to grow capacity by 300; then use the source with an empty hand to draw.\n\n"
+                        + "The last used source can feed later casts while its chunk is loaded; distance weakens each charge by inverse-square falloff. What does not reach you stays loose in the air: crouch there to gather it. Tune your channel with /vectorregnum mana attune <element>."),
                 page("ELEMENTAL IDENTITY\n\n"
                         + "Every character has exactly one permanent natural element. Channel attunement is mutable and changes source efficiency without changing that identity. Arcane is neutral raw mana; Void is rare. Ice is the cold resonance.\n\n"
                         + "Efficiency bands are symmetric: 100% aligned, 75% near, 50% distant, and 25% opposed (never lower). Try /vectorregnum mana attune ice to change your channel."),
@@ -88,7 +88,7 @@ public final class TutorialGuide {
                         + "Raw: 200 μ, 8 blocks, 80%\n"
                         + "Runed: 1,000 μ, 24 blocks, 95%\n"
                         + "Resonant: 8,000 μ, 64 blocks, 100%\n\n"
-                        + "Use a store for status; sneak-use to draw. Tune only while empty and idle."),
+                        + "Use a store for status; sneak-use to draw. Tune only while empty and idle. A store you mine keeps its mana. Vials and cells leak slowly."),
                 page("AUTHOR A CIRCLE\n\n"
                         + "/vectorregnum circle new <id>\n"
                         + "/vectorregnum circle place <ring> <slot> <SIGIL>\n"
@@ -107,23 +107,27 @@ public final class TutorialGuide {
                         + "/vectorregnum circle bind book\n"
                         + "/vectorregnum circle bind engraving\n"
                         + "/vectorregnum circle bind tablet\n\n"
-                        + "Scrolls are single-use. Books reuse. Engravings consume their construction when accepted and remain reusable while placed. Tablets become permanent installed circles."),
+                        + "Scrolls are single-use. Books reuse. Engravings consume their construction when accepted and remain reusable while placed. Tablets stay where you place them, but anyone can break one. It drops damaged. Mend it with a mana thread, made by using string on a charged crystal or reservoir."),
                 page("REAGENTS & ESCROW\n\n"
                         + "Stage optional reagents with /vectorregnum reagents stage <kind> <count>. Amethyst reduces mana, sugar casting time, glowstone upkeep, and fermented spider eye instability. Use /vectorregnum reagents clear to take them back.\n\n"
                         + "Stage quartz separately with /vectorregnum reagents stage offering <count>. It satisfies a solo ritual offering but grants no discount.\n\n"
                         + "/vectorregnum circle quote <method> shows requested and applied discounts, clipping, and the bounded final quote. /vectorregnum circle ritual requires the staged offering."),
                 page("SETTLEMENT\n\n"
-                        + "After admission, mana, staged reagents, and a scroll enter server escrow. Success and genuine spell faults or Wild Magic consume them. Policy, unloaded-target, rate, shutdown, owner-lifecycle, and internal failures refund or never withdraw them.\n\n"
+                        + "After admission, mana, staged reagents, and a scroll enter server escrow. Success and genuine spell faults consume them. A spell that breaks off keeps what it had finished and spills the rest of its mana around you. Policy, unloaded-target, rate, shutdown, owner-lifecycle, and internal failures refund or never withdraw them. A jump blocked after it starts spills its mana around you, and one that lands short leaves the unused part there.\n\n"
                         + "Books and world media remain reusable. Cooperative rituals use a separate exact reservation for every contributor."),
                 page("COOPERATIVE RITUALS\n\n"
                         + "Create a split or replicate ritual from your compiled circle with /vectorregnum ritual create <mode> <max_mana> <max_reagents> <max_upkeep>. The leader invites each named contributor with that contributor's exact maxima.\n\n"
                         + "Each contributor must stage their own exact reagent loadout and run /vectorregnum ritual approve <id>. Nothing starts until every invite is approved. Use ritual status, decline, cancel, or start with the short ritual ID."),
                 page("RITUAL SAFETY\n\n"
-                        + "Approval moves only that contributor's bounded maxima into checksummed server escrow. Split combines the approved resource pool into one circle. Replicate launches one bounded copy per contributor in stable order.\n\n"
+                        + "Approval moves only that contributor's bounded maxima into checksummed server escrow. Split combines the approved resource pool into one circle, which may also heat, move things or carry the leader through one jump. Replicate launches one bounded copy per contributor in stable order.\n\n"
                         + "A pre-start decline, disconnect, expiry, invalid launch, or restart mismatch cancels and refunds every reservation exactly once. After start, the normal success and genuine-fault settlement rules apply."),
                 page("PERSISTENT MAGIC\n\n"
                         + "Every continuing effect records its owner, program, dimension, endpoint, hard deadline, cleanup handles, and exact prepaid upkeep. Check yours with /vectorregnum effect status.\n\n"
-                        + "Unloaded chunks pause reconciliation until loaded; offline owners cannot drive world mutations. Natural conclusions clean exactly once. Unpaid or non-concluding magic collapses into bounded deterministic Wild Magic, then cleans."),
+                        + "Unloaded chunks pause reconciliation until loaded; offline players cannot drive world mutations. Natural conclusions clean exactly once. Unpaid or non-concluding magic collapses into bounded deterministic Wild Magic, then cleans."),
+                page("AUTOMATION\n\n"
+                        + "Program a relay with /vectorregnum automation program <x> <y> <z>, then power it with redstone. You pay while you are online nearby.\n\n"
+                        + "To let it work without you, crouch and use it with empty hands, then use a mana crystal or reservoir close by. Link a chest holding a spellbook the same way to cast that book. Anyone can break a relay, so guard it.\n\n"
+                        + "Claims only keep hostile mobs from damaging blocks."),
                 page("THE TICKED VM\n\n"
                         + "The new runtime has typed numbers, booleans, points, vectors, entities, and lists; Push/Pop memory; delay/duration; branches; and bounded loops.\n\n"
                         + "Load an editable typed example with /vectorregnum circle vm_starter. Use circle params for comma-separated vector/list/control parameters. VM_CREATE_FORM makes only temporary forms: its last boolean must be false; true is refused. VM_SEM_CREATE_FORM is always temporary. The VM yields safely at per-tick limits."),
@@ -134,11 +138,11 @@ public final class TutorialGuide {
                         + "The VM can select and raycast entities, then emit validated impulse, acceleration, damping, path, move-toward, and keep-distance effects.\n\n"
                         + "Typed sigils use the VM_ prefix and EXECUTE ends the program. Cost names physical work, range, duration, rarity, memory, perception, and control flow."),
                 page("SPELL LIBRARY\n\n"
-                        + "Study a shared circle instead of casting from a name. Hold an intact bound spellbook or unused scroll and choose Copy held in the circle editor. You can also study a shared journal.\n\n"
+                        + "Study a shared circle instead of casting from a name. Hold an intact bound spellbook or unused scroll and copy it in the grimoire (V). You can also study a shared journal.\n\n"
                         + "Revise the copy and use /vectorregnum circle quote before casting. No research purchase is needed."),
                 page("WILD MAGIC\n\n"
                         + "Compiler faults are physical. Depending on how far the spell progressed, failure may detonate internally, burst as an unstructured element, or become a violent miscast.\n\n"
-                        + "Use /vectorregnum guide if you need another manual. Admins can use /vectorregnum devkit in a test world."));
+                        + "Use /vectorregnum guide if you need another manual."));
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
                 Filterable.passThrough(FIELD_MANUAL_TITLE),
                 "The Realm of Direction",

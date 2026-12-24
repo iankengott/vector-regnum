@@ -43,13 +43,14 @@ The origin is the northwest floor corner. The three markers are at
 `(2,0,1)`, `(6,0,1)`, and `(10,0,1)`. Stand centered one block above each
 marker, facing south along positive Z. Center ray Y is two blocks above the
 floor origin. The two glass planes sit at Z=4; transparent lanes both end
-against matching opaque backstops at Z=7. Their expected light positions
+against matching quartz backstops at Z=7. Quartz is white, so it scatters
+the whole beam instead of keeping part as heat. Their expected light positions
 are `(2,2,6)` and `(6,2,6)`. With an input of 24, the controlled head-on
 run leaves 18 and 13 units respectively, yielding 180 and 130 server ticks
 of temporary light at the same relative endpoint. Blue stained glass is
 not the opaque vanilla block named Tinted Glass.
 
-The third lane's iron face is at Z=4 and back-return stone stop at Z=0.
+The third lane's iron face is at Z=4 and back-return quartz stop at Z=0.
 The same input reflects toward the entrance and leaves 17 units in the
 last traversable cell, `(10,2,1)`, yielding 170 server ticks of temporary
 light. These expected values are reference predictions; the structure does

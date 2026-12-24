@@ -315,6 +315,10 @@ public final class Priority27GameTests {
                     "test:combat");
             context.assertValueEqual(start.eventId(), terminal.eventId(),
                     "spell start and terminal events must share a stable event ID");
+            context.assertValueEqual("vector_regnum:story_test", start.subjectId(),
+                    "a namespaced spell keeps its own ID");
+            context.assertValueEqual("vector_regnum:fire_orb", VectorRegnumApi.spellIdentity("Fire Orb"),
+                    "a title becomes the same ID in cast contexts and events");
             context.assertValueEqual(start.revision() + 1L, terminal.revision(),
                     "spell terminal publication must advance the shared revision");
             context.assertTrue(!identity.deliveryKey().equals(progression.deliveryKey()),

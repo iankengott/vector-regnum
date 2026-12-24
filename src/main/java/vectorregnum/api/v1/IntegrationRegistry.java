@@ -25,6 +25,7 @@ public final class IntegrationRegistry {
 
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private final TreeMap<String, NaturalElementProvider> naturalElementProviders = new TreeMap<>();
+    private final TreeMap<String, CastingTypeProvider> castingTypeProviders = new TreeMap<>();
     private final TreeMap<String, CastModifierProvider> castModifierProviders = new TreeMap<>();
     private final TreeMap<String, StoryEventListener> storyListeners = new TreeMap<>();
 
@@ -37,6 +38,27 @@ public final class IntegrationRegistry {
         return register(sourceId, provider, naturalElementProviders,
                 MAX_NATURAL_ELEMENT_PROVIDERS);
     }
+
+    /** A mod that asks players how they cast. While one is registered, Vector-Regnum does not ask by itself. */
+    public RegistrationHandle registerCastingTypeProvider(String sourceId, CastingTypeProvider provider) {
+        return register(sourceId, provider, castingTypeProviders, MAX_NATURAL_ELEMENT_PROVIDERS);
+    }
+
+    /** The first known casting type in source-ID order: finger, hand, staff or orb. */
+    public Optional<String> castingType(UUID playerId) {
+        Objects.requireNonNull(playerId, "playerId");
+        for (CastingTypeProvider provider : snapshot(castingTypeProviders)) {
+            try {
+                String type = provider.castingType(playerId);
+                if (type != null && vectorregnum.core.casting.CastingType.byId(type).isPresent()) return Optional.of(type);
+            } catch (RuntimeException ignored) {
+                // An optional companion cannot take down the authoritative path.
+            }
+        }
+        return Optional.empty();
+    }
+
+    public int castingTypeProviderCount() { return count(castingTypeProviders); }
 
     public RegistrationHandle registerCastModifierProvider(String sourceId,
             CastModifierProvider provider) {
@@ -170,6 +192,12 @@ public final class IntegrationRegistry {
     @FunctionalInterface
     public interface NaturalElementProvider {
         String naturalElement(UUID playerId);
+    }
+
+    /** Answers with a choice that was already made, or null while there is none. */
+    @FunctionalInterface
+    public interface CastingTypeProvider {
+        String castingType(UUID playerId);
     }
 
     @FunctionalInterface

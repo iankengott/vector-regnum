@@ -12,7 +12,7 @@ paths below were verified when the repositories were created.
 | [`regnum-combat`](https://github.com/iankengott/regnum-combat) | Precision melee, combos, stances, parries, interrupts, reverse-unwriting | `/home/iank/Desktop/my mods/mods-editing/regnum-combat` | Scaffolded |
 | [`regnum-progression`](https://github.com/iankengott/regnum-progression) | Classes, professions, skill trees, patrons, reputation, boons | `/home/iank/Desktop/my mods/mods-editing/regnum-progression` | Scaffolded |
 | [`regnum-world-story`](https://github.com/iankengott/regnum-world-story) | Primordials, story state, regional weather/mana storms, dimensions and endings | `/home/iank/Desktop/my mods/mods-editing/regnum-world-story` | Scaffolded |
-| [`regnum-administration`](https://github.com/iankengott/regnum-administration) | Admin orb/pocket tools and SMP control surfaces | `/home/iank/Desktop/my mods/mods-editing/regnum-administration` | Scaffolded |
+| [`regnum-administration`](https://github.com/iankengott/regnum-administration) | Admin orb/pocket tools and SMP control surfaces | `/home/iank/Desktop/my mods/mods-editing/regnum-administration` | Admin House on the live server, not yet visited by a player; AI off |
 | [`regnum-smp-modpack`](https://github.com/iankengott/regnum-smp-modpack) | Third-party pack manifest/configuration, Veil/shader/Create compatibility, dependency licensing, and distribution | `/home/iank/.local/share/PrismLauncher/instances/1.21.1` | Live pack |
 
 The modpack repository is the one exception to the path convention above: it is

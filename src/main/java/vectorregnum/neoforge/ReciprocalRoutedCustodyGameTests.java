@@ -36,7 +36,7 @@ import vectorregnum.core.physics.LocalManaExchange.Bank;
 import vectorregnum.core.physics.LocalManaExchange.CellState;
 import vectorregnum.core.physics.LocalManaExchange.Snapshot;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
@@ -323,7 +323,7 @@ public final class ReciprocalRoutedCustodyGameTests {
                     "real shard use creates capacity, not free payment");
             actor.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
             test.assertValueEqual(ManaData.available(actor),0.0,"capacity alone does not fund the trial");
-            test.assertValueEqual(ManaData.capacity(actor),100.0,"ordinary shard gave observed capacity");
+            test.assertValueEqual(ManaData.capacity(actor),(double) ManaDrawRules.CAPACITY_PER_SHARD,"ordinary shard gave observed capacity");
         }
 
         InteractionResult click(ServerPlayer player,BlockHitResult hit) {
@@ -349,14 +349,14 @@ public final class ReciprocalRoutedCustodyGameTests {
 
         void setForeignClaim(BlockPos pos) {
             claim=MultiplayerLifecycleService.key(world,pos);
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var claimed=data.ledger().claim(claim,foreign,"",ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(claimed.accepted() && data.replace(claimed.ledger()),"actual foreign claim");
         }
 
         void releaseClaim() {
             if (claim==null) return;
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var released=data.ledger().release(claim,foreign,false);
             if (released.accepted()) data.replace(released.ledger());
             claim=null;

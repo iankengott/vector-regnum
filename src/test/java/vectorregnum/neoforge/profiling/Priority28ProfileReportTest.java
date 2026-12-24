@@ -515,7 +515,7 @@ class Priority28ProfileReportTest {
                         "no_source_result", "empty",
                         "starting_mana", 0,
                         "capacity_per_shard", ManaDrawRules.CAPACITY_PER_SHARD,
-                        "maximum_player_capacity", (int) ManaData.MAX_CAPACITY,
+                        "maximum_player_capacity", (int) vectorregnum.neoforge.automation.RelayOperator.PURSE,
                         "storage_capacities", "200/1000/8000",
                         "source_charge", 100,
                         "mature_charges", ManaSourceGrowthRules.capacityForStage(

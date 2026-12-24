@@ -26,8 +26,8 @@ class EnergyTest {
 
     @Test void refrigerationNeedsRoomForWasteHeat() {
         var r = run(256, 256, COPPER, new Step(PUMP, 80));
-        assertEquals(176, r.focus().heat());
-        assertEquals(356, r.cells().get(new Offset(Face.DOWN, 1)).heat());
+        assertEquals(194, r.focus().heat(), "20 of work lifts 62 over a gap that starts at nothing");
+        assertEquals(338, r.cells().get(new Offset(Face.DOWN, 1)).heat());
         assertEquals(20, r.converted());
         assertEquals(256, run(256, 1024, COPPER, new Step(PUMP, 80)).focus().heat());
     }
@@ -35,7 +35,8 @@ class EnergyTest {
     @Test void outputsCompeteForOneSupply() {
         var r = run(256, 256, COPPER, new Step(HEAT, 50), new Step(RADIATE, 30), new Step(LIFT, 30));
         assertEquals(30, r.light());
-        assertEquals(20, r.lift());
+        assertEquals(20, r.burned());
+        assertEquals(6, r.lift(), "20 of heat at 276 hold .74 of work");
         assertEquals(256, r.focus().heat());
         assertEquals(0, run(176, 256, COPPER, new Step(LIFT, 60)).lift());
     }
@@ -97,7 +98,7 @@ class EnergyTest {
                 List.of(new Step(SPAN, 3), new Step(PUMP, 48), new Step(SPAN, 2), new Step(PUMP, 64)));
         assertEquals(192, result.focus().heat());
         assertEquals(64, result.flows().get(new Edge(Offset.ZERO, new Offset(Face.DOWN, 1))));
-        assertEquals(16, result.converted());
+        assertEquals(18, result.converted(), "the work of each pump is rounded up by itself");
         assertThrows(IllegalArgumentException.class, () -> new Step(SPAN, 9));
     }
 
@@ -115,8 +116,8 @@ class EnergyTest {
                 link -> new Contact(new Cell(-link.y() == 1 ? 1024 : 256, 0, 0), COPPER),
                 List.of(new Step(SPAN, 2), new Step(PUMP, 128)));
         assertEquals(1024, result.cells().get(new Offset(Face.DOWN, 1)).heat());
-        assertEquals(416, result.cells().get(new Offset(Face.DOWN, 2)).heat());
-        assertEquals(128, result.focus().heat());
+        assertEquals(364, result.cells().get(new Offset(Face.DOWN, 2)).heat());
+        assertEquals(180, result.focus().heat());
         assertEquals(32, result.converted());
     }
 
@@ -209,10 +210,10 @@ class EnergyTest {
                 List.of(new Step(LINK, 6), new Step(TURN, 4), new Step(PUMP, 32),
                         new Step(LINK, 4), new Step(TURN, 6), new Step(TURN, 3), new Step(PUMP, 32)));
         assertEquals(3, result.cells().size());
-        assertEquals(192, result.focus().heat());
-        assertEquals(16, result.converted());
+        assertEquals(199, result.focus().heat());
+        assertEquals(13, result.converted());
         assertEquals(4, result.flows().size());
-        assertEquals(3, result.flows().get(new Edge(new Offset(1, 0, 0), new Offset(1, 0, 1))));
+        assertEquals(8, result.flows().get(new Edge(new Offset(1, 0, 0), new Offset(1, 0, 1))));
     }
 
     @Test void boundedMixturesConserveEnergy() {
@@ -229,7 +230,7 @@ class EnergyTest {
             var result = run(x, y, COPPER, steps);
             assertEquals(x + y * result.cells().size() + result.converted(), result.focus().heat()
                     + result.cells().values().stream().mapToInt(Cell::heat).sum()
-                    + result.light() + result.lift() + result.lost());
+                    + result.light() + result.burned() + result.lost());
         }
         assertThrows(IllegalArgumentException.class, () -> new Step(HEAT, 257));
     }

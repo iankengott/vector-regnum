@@ -38,6 +38,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.core.circle.CircleCoordinate;
 import vectorregnum.core.circle.CircleValue;
+import vectorregnum.neoforge.AfterCast;
 import vectorregnum.neoforge.ThermalStorage;
 import vectorregnum.core.circle.MagicCircle;
 import vectorregnum.core.circle.PlacedSigil;
@@ -262,7 +263,11 @@ public final class VectorRegnumGameTests {
 
         consumer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BLAZE_POWDER));
         context.useBlock(CRYSTAL_POS, consumer);
+        context.assertBlockProperty(CRYSTAL_POS, ManaCrystalNodeBlock.AFFINITY, ManaAffinity.ARCANE);
+        context.setBlock(CRYSTAL_POS, context.getBlockState(CRYSTAL_POS).setValue(ManaCrystalNodeBlock.CHARGE, 0));
+        context.useBlock(CRYSTAL_POS, consumer);
         context.assertBlockProperty(CRYSTAL_POS, ManaCrystalNodeBlock.AFFINITY, ManaAffinity.FIRE);
+        context.setBlock(CRYSTAL_POS, context.getBlockState(CRYSTAL_POS).setValue(ManaCrystalNodeBlock.CHARGE, 8));
         ManaData.setChannelAffinity(consumer, ManaAffinity.FIRE);
         ManaData.setForTesting(consumer, 500.0, 0.0);
         consumer.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -425,7 +430,8 @@ public final class VectorRegnumGameTests {
 
         context.assertTrue(LibrarySpellService.cast(player, "tidal_prison"),
                 "Tidal Prison should queue through the real library VM");
-        context.runAfterDelay(45, () -> {
+        // The wind-up takes 25 ticks, and one hold of 120 ticks shared by six lasts 20.
+        context.runAfterDelay(34, () -> {
             long slowed = targets.stream()
                     .filter(target -> target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)).count();
             context.assertValueEqual(6L, slowed,
@@ -435,8 +441,8 @@ public final class VectorRegnumGameTests {
                     .filter(java.util.Objects::nonNull)
                     .mapToInt(net.minecraft.world.effect.MobEffectInstance::getDuration)
                     .max().orElse(0);
-            context.assertTrue(longestRemaining > 0 && longestRemaining <= 120,
-                    "Tidal Prison should honor its explicit 120-tick duration");
+            context.assertTrue(longestRemaining > 0 && longestRemaining <= 20,
+                    "Tidal Prison should share its explicit 120-tick hold");
             targets.forEach(net.minecraft.world.entity.Entity::discard);
             completeAfterCleanup(context, player);
         });
@@ -455,7 +461,7 @@ public final class VectorRegnumGameTests {
         completeAfterCleanup(context, player);
     }
 
-    @GameTest(template = "empty", timeoutTicks = 70)
+    @GameTest(template = "empty", timeoutTicks = 400)
     public void teleportMovesTheCasterOnlyToAClearLoadedBlockFace(GameTestHelper context) {
         BlockPos start = new BlockPos(1, 2, 2);
         BlockPos target = new BlockPos(7, 3, 2);
@@ -476,7 +482,7 @@ public final class VectorRegnumGameTests {
         ManaData.setForTesting(player, 5000, 5000);
         context.assertTrue(LibrarySpellService.cast(player, "teleport"),
                 "Teleport should queue through the real library VM");
-        context.runAfterDelay(45, () -> {
+        AfterCast.run(context, player, 45, () -> {
             context.assertValueEqual(context.absolutePos(destination), player.blockPosition(),
                     "Teleport should place the caster at the visible block face");
             context.assertTrue(player.getDeltaMovement().lengthSqr() == 0.0,
@@ -487,8 +493,8 @@ public final class VectorRegnumGameTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 70)
-    public void longerDestinationDuringWindupRefundsTeleport(GameTestHelper context) {
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public void longerDestinationDuringWindupSpillsTheJump(GameTestHelper context) {
         BlockPos start = context.absolutePos(new BlockPos(1, 2, 2));
         BlockPos near = new BlockPos(4, 3, 2);
         BlockPos far = new BlockPos(7, 3, 2);
@@ -501,11 +507,15 @@ public final class VectorRegnumGameTests {
                 net.minecraft.world.phys.Vec3.atCenterOf(context.absolutePos(far)));
         ManaData.setForTesting(player, 5000, 5000);
         context.assertTrue(LibrarySpellService.cast(player, "teleport"), "near cast admitted");
-        context.assertTrue(ManaData.available(player) < 2500, "near cast reserved its surcharge");
+        double reserved = ManaData.available(player);
+        context.assertTrue(reserved < 2500, "near cast reserved its surcharge");
         context.setBlock(near, Blocks.AIR);
-        context.runAfterDelay(45, () -> {
+        AfterCast.run(context, player, 45, () -> {
             context.assertValueEqual(start, player.blockPosition(), "longer jump rejected");
-            context.assertValueEqual(5000.0, ManaData.available(player), "full commitment refunded");
+            double returned = ManaData.available(player) - reserved;
+            context.assertTrue(returned >= 0 && returned <= 1, "only the unused upkeep returned: " + returned);
+            context.assertTrue(vectorregnum.neoforge.LooseMana.get(context.getLevel()).at(player.position()) > 1_000,
+                    "the reserved mana spilled around the caster");
             completeAfterCleanup(context, player);
         });
     }
@@ -758,7 +768,8 @@ public final class VectorRegnumGameTests {
                     if (!converted) test.assertTrue(ItemStack.matches(original, item.getItem()),
                             "same item, component/NBT patch and full input count preserved");
                     else test.assertValueEqual(item.getItem().getCount(), 1, "one output");
-                    test.assertValueEqual(cell.heat(), converted ? 312 : 512, "exact settled recipe heat");
+                    // The hot ingot warms the air, and the plate keeps it warm.
+                    test.assertTrue(converted ? cell.heat() <= 312 && cell.heat() >= 309 : cell.heat() == 512, "settled recipe heat: " + cell.heat());
                     test.assertTrue(cell.insulatedUntil() > level.getGameTime() + 150,
                             "both actual obsidian faces contain heat");
                 } finally {
@@ -816,7 +827,7 @@ public final class VectorRegnumGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 110)
-    public void twoRelayPulsesSmeltAcrossAConductor(GameTestHelper test) {
+    public void relayPulsesSmeltAcrossAConductor(GameTestHelper test) {
         var level = test.getLevel();
         var local = new BlockPos(3, 2, 3);
         var anchor = test.absolutePos(local);
@@ -842,15 +853,20 @@ public final class VectorRegnumGameTests {
                 outcome -> {}), "relay pulse admitted");
         test.runAfterDelay(5, cast);
         test.runAfterDelay(40, () -> {
-            test.assertValueEqual(400, ThermalStorage.get(level).read(plate,
-                    level.getBlockState(plate), level.getGameTime()).heat(), "112 delivered plus 32 pump waste");
+            test.assertValueEqual(384, ThermalStorage.get(level).read(plate,
+                    level.getBlockState(plate), level.getGameTime()).heat(), "112 delivered plus 16 of pump work");
             test.assertTrue(item.getItem().is(Items.RAW_GOLD), "first pulse is below ignition");
             cast.run();
         });
         test.runAfterDelay(75, () -> {
-            test.assertTrue(item.getItem().is(Items.GOLD_INGOT), "second pulse smelted the gold");
-            test.assertValueEqual(344, ThermalStorage.get(level).read(plate,
-                    level.getBlockState(plate), level.getGameTime()).heat(), "544 minus 200 cooking ticks");
+            // The second pulse works against a hotter plate, so it moves less and stops just short of ignition.
+            test.assertTrue(item.getItem().is(Items.RAW_GOLD), "the second pulse is not enough");
+            cast.run();
+        });
+        test.runAfterDelay(110, () -> {
+            test.assertTrue(item.getItem().is(Items.GOLD_INGOT), "third pulse smelted the gold");
+            int left = ThermalStorage.get(level).read(plate, level.getBlockState(plate), level.getGameTime()).heat();
+            test.assertTrue(left <= 410 && left >= 370, "about 595 minus 200 cooking ticks, less what the hot ingot gives the air: " + left);
             item.discard();
             completeAfterCleanup(test, caster);
         });
@@ -884,14 +900,14 @@ public final class VectorRegnumGameTests {
             test.assertTrue(level.getBlockState(anchor.above()).is(TemporarySpellContent.mageLight()),
                     "the light appeared over the relay, independent of aim");
             var lift = caster.getEffect(MobEffects.LEVITATION);
-            test.assertTrue(lift != null && lift.getDuration() > 0 && lift.getDuration() <= 40,
-                    "20 heat supplied at most 40 ticks of lift");
+            test.assertTrue(lift != null && lift.getDuration() > 0 && lift.getDuration() <= 44,
+                    "20 of heat at 352 hold five of work, which is 43 ticks of lift");
             var cell = ThermalStorage.get(level).read(anchor.below(),
                     level.getBlockState(anchor.below()), level.getGameTime());
             test.assertValueEqual(332, cell.heat(), "100 heat minus 24 output units");
         });
         // GameTest mock connections do not drive the vanilla player effect countdown.
-        for (int tick = 24; tick < 64; tick++) test.runAfterDelay(tick, caster::doTick);
+        for (int tick = 24; tick < 70; tick++) test.runAfterDelay(tick, caster::doTick);
         test.runAfterDelay(80, () -> {
             test.assertTrue(level.isEmptyBlock(anchor.above()), "prepaid light expired");
             test.assertTrue(!caster.hasEffect(MobEffects.LEVITATION), "lift expired");

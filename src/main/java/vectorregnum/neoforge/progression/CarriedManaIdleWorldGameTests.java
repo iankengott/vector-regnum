@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -22,6 +23,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.neoforge.CastingResourceService;
@@ -30,7 +32,7 @@ import vectorregnum.neoforge.NeoForgeVmService;
 import vectorregnum.neoforge.PlayerAttachmentContent;
 import vectorregnum.neoforge.VectorRegnumMod;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 import vectorregnum.neoforge.progression.CarriedManaStockCodec.Cell;
@@ -56,9 +58,262 @@ public final class CarriedManaIdleWorldGameTests {
     @GameTest(templateNamespace = TRIAL_NAMESPACE, template = "empty", timeoutTicks = 46,
             batch = "finite_idle_air_pair_isolated")
     public static void realPostTicksMoveFiniteStockWhileOwnerIsIdleAway(GameTestHelper test) {
+        checkIdlePair(test, false);
+    }
+
+    @GameTest(templateNamespace = TRIAL_NAMESPACE, template = "empty", timeoutTicks = 46,
+            batch = "finite_idle_air_boundary_isolated")
+    public static void receiverClaimStopsPassiveFlowAcrossTwoTickingChunks(GameTestHelper test) {
+        checkIdlePair(test, true);
+    }
+
+    @GameTest(templateNamespace = TRIAL_NAMESPACE, template = "empty", timeoutTicks = 30,
+            batch = "finite_idle_air_unloaded_isolated")
+    public static void unloadedReceiverCannotOpenOrLoadItsChunk(GameTestHelper test) {
         var scene = new Scene(test);
         scene.guard(() -> {
-            scene.open();
+            scene.owner = scene.login();
+            scene.probeUnloadedReceiver();
+            scene.close();
+            test.succeed();
+        });
+    }
+
+    @GameTest(templateNamespace = TRIAL_NAMESPACE, template = "empty", timeoutTicks = 1200,
+            batch = "finite_idle_return_isolated")
+    public static void returningToReloadedChunkCannotReviveIdleStock(GameTestHelper test) {
+        var scene = new Scene(test);
+        scene.guard(() -> new Trip(scene).begin());
+    }
+
+    /** Only the normal player tracker supplies tickets. All destinations must already be loaded. */
+    private static final class Trip {
+        final Scene scene;
+        final GameTestHelper test;
+        final ServerLevel world;
+        final Consumer<ChunkEvent.Unload> observe = this::unload;
+        final BlockPos home;
+        final BlockPos site;
+        final Direction outward;
+        final CarriedManaTrialSavedData data;
+        final Wallet initial;
+        BlockPos here;
+        LevelChunk original;
+        Row frozen;
+        int transfers;
+        long deadline;
+        boolean unloaded;
+
+        Trip(Scene scene) {
+            this.scene = scene;
+            test = scene.test;
+            world = scene.world;
+            scene.owner = scene.login();
+            initial = Wallet.capture(actor());
+            var near = test.absolutePos(new BlockPos(3, 14, 3));
+            home = new BlockPos((near.getX() & ~15) + 6, near.getY(), (near.getZ() & ~15) + 6);
+            outward = home.getX() < 0 ? Direction.EAST : Direction.WEST;
+            site = home.relative(outward, 16 * 16);
+            var provision = new Provision(actor().getUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                    world.dimension().location().toString(), Scene.cell(site), Scene.cell(site.south()),
+                    CAPACITY_Q, CAPACITY_Q, CAPACITY_Q, 0, 0, 0, ISSUED_Q);
+            data = CarriedManaTrialSavedData.initialFixture(provision).orElseThrow();
+        }
+
+        ServerPlayer actor() { return scene.owner.actor(); }
+
+        LevelChunk loaded(BlockPos pos) {
+            return world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        }
+
+        void move(BlockPos next) {
+            var chunk = loaded(next);
+            test.assertTrue(chunk != null && Scene.isDryAir(chunk, next) && Scene.isDryAir(chunk, next.above()),
+                    "only visit an existing clear column");
+            scene.park(actor(), next);
+            world.getChunkSource().move(actor());
+            here = next;
+        }
+
+        void begin() {
+            deadline = world.getGameTime() + 1100;
+            test.assertTrue(loaded(site) == null, "start outside the template's loaded footprint");
+            move(home);
+            travel(site, this::enroll);
+        }
+
+        void later(Runnable action) {
+            test.assertTrue(world.getGameTime() < deadline, "bounded trip timed out at " + here
+                    + ", visible=" + (loaded(site) != null) + ", unloaded=" + unloaded + ", enrolled=" + (original != null) + ", frozen=" + (frozen != null));
+            scene.at(1, action);
+        }
+
+        void travel(BlockPos end, Runnable arrived) {
+            if (here.equals(end)) {
+                if (world.getChunkSource().isPositionTicking(ChunkPos.asLong(end))) arrived.run();
+                else later(() -> travel(end, arrived));
+                return;
+            }
+            var next = here.relative(end.equals(site) ? outward : outward.getOpposite(), 16);
+            if (loaded(next) != null) move(next);
+            later(() -> travel(end, arrived));
+        }
+
+        void enroll() {
+            original = loaded(site);
+            var row = data.current().orElseThrow();
+            scene.fixture = CarriedManaWorldFixture.openBacked(actor(), row.provision(), row, data).orElseThrow();
+            scene.idle = scene.fixture.enrollIdle(actor(), row).orElseThrow();
+            test.assertTrue(scene.fixture.reconnectAmbient(actor(), scene.idle, row).isEmpty(),
+                    "unchanged chunks cannot renew the idle clock");
+            scene.start = world.getGameTime();
+            scene.trip = this;
+            NeoForge.EVENT_BUS.addListener(ChunkEvent.Unload.class, observe);
+            NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, scene.hook);
+            scene.registered = true;
+            move(site.north(2));
+            scene.at(6, () -> {
+                scene.assertReceipt(0, 1, 384, 4);
+                move(site);
+                travel(home, this::waitForUnload);
+            });
+        }
+
+        void unload(ChunkEvent.Unload event) {
+            if (event.getChunk() == original) unloaded = true;
+        }
+
+        void waitForUnload() {
+            if (!unloaded || loaded(site) != null) {
+                later(this::waitForUnload);
+                return;
+            }
+            frozen = data.current().orElseThrow();
+            transfers = scene.receipts.size();
+            test.assertTrue(frozen.revision() == transfers && frozen.carrierQ() == 0
+                            && frozen.firstQ() + frozen.secondQ() == ISSUED_Q,
+                    "complete conserved record on real chunk unload");
+            long absent = world.getGameTime();
+            scene.at(10, () -> {
+                assertPostWindow(absent);
+                test.assertTrue(loaded(site) == null && scene.receipts.size() == transfers
+                                && data.current().orElseThrow() == frozen,
+                        "idle ticks neither reload nor advance the absent pair");
+                travel(site, this::returnToSite);
+            });
+        }
+
+        void assertPostWindow(long from) {
+            for (int offset = 1; offset <= 8; offset++) {
+                test.assertTrue(scene.posts.contains(from + offset), "two full periods of real Post callbacks");
+            }
+        }
+
+        void returnToSite() {
+            var replacement = loaded(site);
+            test.assertTrue(replacement != null && replacement != original && Scene.isDryAir(replacement, site)
+                            && Scene.isDryAir(replacement, site.south())
+                            && SpellSecurityPolicy.canModifyBlock(actor(), site, replacement.getBlockState(site))
+                            && SpellSecurityPolicy.canModifyBlock(actor(), site.south(), replacement.getBlockState(site.south())),
+                    "same location, fresh ticking chunk, permitted air and unchanged owner");
+            long returned = world.getGameTime();
+            scene.at(10, () -> {
+                assertPostWindow(returned);
+                test.assertTrue(world.getChunkSource().isPositionTicking(ChunkPos.asLong(site))
+                                && loaded(site) == replacement && scene.fixture.read(actor()).isEmpty()
+                                && scene.fixture.relax(actor(), frozen).isEmpty()
+                                && scene.receipts.size() == transfers && data.current().orElseThrow() == frozen
+                                && initial.equals(Wallet.capture(actor())), "reloaded air cannot adopt stale custody");
+                VectorRegnumMod.LOGGER.info("IDLE_RELOAD site={} revision={} first={} second={} carrier={}",
+                        site, frozen.revision(), frozen.firstQ(), frozen.secondQ(), frozen.carrierQ());
+                scene.at(1, () -> reconnect(replacement));
+            });
+        }
+
+        void reconnect(LevelChunk replacement) {
+            var old = scene.fixture;
+            var oldIdle = scene.idle;
+            var copy = new Row(frozen.provision(), frozen.revision(), frozen.carrierQ(), frozen.firstQ(), frozen.secondQ());
+            scene.guest = scene.login();
+            scene.park(scene.guest.actor(), site);
+            test.assertTrue(old.reconnectAmbient(scene.guest.actor(), oldIdle, frozen).isEmpty()
+                            && old.reconnectAmbient(actor(), oldIdle, copy).isEmpty(),
+                    "neither a different connection nor an equal row grants custody");
+            scene.pad = new Pad(site, site.south(), site.north(2), replacement, replacement);
+            scene.attachForeignClaim();
+            test.assertTrue(old.reconnectAmbient(actor(), oldIdle, frozen).isEmpty(),
+                    "current claim blocks contact renewal");
+            scene.releaseClaim();
+            move(site.north(2));
+            test.assertTrue(old.reconnectAmbient(actor(), oldIdle, frozen).isEmpty(), "owner must touch a site");
+            move(site);
+            scene.fixture = old.reconnectAmbient(actor(), oldIdle, frozen).orElseThrow();
+            test.assertTrue(old.read(actor()).isEmpty() && old.relax(actor(), frozen).isEmpty()
+                            && old.reconnectAmbient(actor(), oldIdle, frozen).isEmpty() && !oldIdle.disarm(actor())
+                            && scene.fixture.read(actor()).orElseThrow() == frozen
+                            && scene.fixture.relax(actor(), frozen).isEmpty(),
+                    "one registry slot, old scope retired, no transfer on renewal");
+            scene.start = world.getGameTime();
+            scene.idle = scene.fixture.enrollIdle(actor(), frozen).orElseThrow();
+            move(site.north(2));
+            scene.at(4, () -> test.assertTrue(scene.receipts.size() == transfers && data.current().orElseThrow() == frozen,
+                    "no catch-up before the first new due Post"));
+            scene.at(6, () -> {
+                move(site);
+                var after = scene.fixture.read(actor()).orElseThrow();
+                var receipt = scene.receipts.get(transfers);
+                long moved = frozen.firstQ() - after.firstQ();
+                scene.assertReceipt(transfers, frozen.revision() + 1, moved, 4);
+                test.assertTrue(scene.receipts.size() == transfers + 1 && moved > 0
+                                && (frozen.revision() != 1 || moved == 320)
+                                && after.secondQ() == frozen.secondQ() + moved && after.carrierQ() == 0
+                                && data.current().orElseThrow() == after && initial.equals(Wallet.capture(actor())),
+                        "one conservative step from the suspended balance, no wallet change");
+                VectorRegnumMod.LOGGER.info("IDLE_RECONNECTED site={} receipt={} first={} second={}",
+                        site, receipt, after.firstQ(), after.secondQ());
+                replaceConnection(after);
+            });
+        }
+
+        void replaceConnection(Row after) {
+            var former = actor();
+            var players = world.getServer().getPlayerList();
+            data.setDirty(false);
+            test.assertTrue(data.authorizes(after), "live ledger before logout");
+            players.remove(former);
+            // Rejoin before the very next Post. UUID presence alone must never
+            // cause the previous connection's enrollment to follow the player.
+            scene.owner = scene.login(former.getUUID());
+            scene.park(actor(), site);
+            test.assertTrue(actor() != former && actor().connection != former.connection
+                            && actor().getUUID().equals(former.getUUID())
+                            && players.getPlayer(former.getUUID()) == actor()
+                            && scene.fixture.read(actor()).isEmpty() && scene.fixture.read(former).isEmpty(),
+                    "same UUID at the original contact has a new connection and no live authority");
+            long joined = world.getGameTime();
+            scene.at(2, () -> test.assertTrue(scene.posts.contains(joined + 1) && !data.authorizes(after),
+                    "first Post after owner loss retires the record before another step"));
+            scene.at(10, () -> {
+                assertPostWindow(joined);
+                var successor = new Row(after.provision(), after.revision() + 1, 0, after.firstQ() - 1, after.secondQ() + 1);
+                test.assertTrue(!data.replaceExact(after, successor) && !data.isDirty()
+                                && data.current().orElseThrow() == after && scene.receipts.size() == transfers + 1
+                                && scene.fixture.reconnectAmbient(actor(), scene.idle, after).isEmpty()
+                                && scene.fixture.relax(actor(), after).isEmpty()
+                                && initial.equals(Wallet.capture(actor())),
+                        "no stock change, replay or wallet credit across same-profile login");
+                VectorRegnumMod.LOGGER.info("IDLE_LOGIN_SUSPENDED revision={} total={}",
+                        after.revision(), after.firstQ() + after.secondQ());
+                scene.close();
+                test.succeed();
+            });
+        }
+    }
+
+    private static void checkIdlePair(GameTestHelper test, boolean crossChunk) {
+        var scene = new Scene(test);
+        scene.guard(() -> {
+            scene.open(crossChunk);
 
             // Do not read or invoke a step while the owner is away. The only
             // scheduler calls are the actual NeoForge callbacks below.
@@ -102,17 +357,24 @@ public final class CarriedManaIdleWorldGameTests {
                 scene.park(scene.owner.actor(), scene.pad.idle());
             });
             scene.at(15, () -> {
-                test.assertTrue(scene.receipts.size() == 2 && scene.idle.disarm(scene.owner.actor()),
-                        "ordinary non-due resumption does not catch up, and exact idle owner can explicitly disarm");
+                test.assertTrue(scene.receipts.size() == 2,
+                        "ordinary non-due resumption does not catch up");
+            });
+            scene.at(18, () -> {
+                scene.assertNoActorsOrBlocksChanged();
+                test.assertTrue(scene.receipts.size() == 3, "one ordinary step after permission returns");
+                scene.assertReceipt(2, 3, 266, 16);
+                test.assertTrue(scene.idle.disarm(scene.owner.actor()), "exact owner disarms the scope");
             });
             scene.at(22, () -> {
                 scene.assertNoActorsOrBlocksChanged();
                 test.assertTrue(scene.posts.contains(scene.start + 16) && scene.posts.contains(scene.start + 20)
-                                && scene.receipts.size() == 2,
-                        "normal due Post events continue after disarm with zero new steps");
+                                && scene.receipts.size() == 3,
+                        "the next due Post after disarm produces no new step");
                 scene.park(scene.owner.actor(), scene.pad.first());
                 var row = scene.fixture.read(scene.owner.actor()).orElseThrow();
-                test.assertTrue(row == scene.settled && row.firstQ() + row.secondQ() == ISSUED_Q,
+                test.assertTrue(row.revision() == 3 && row.firstQ() == 3638 && row.secondQ() == 970
+                                && row.carrierQ() == 0 && row.firstQ() + row.secondQ() == ISSUED_Q,
                         "disarming leaves the exact private finite stock unchanged; no owner-offline persistence claimed");
                 scene.close();
                 test.succeed();
@@ -120,7 +382,7 @@ public final class CarriedManaIdleWorldGameTests {
         });
     }
 
-    private record Pad(BlockPos first, BlockPos second, BlockPos idle, LevelChunk chunk) {}
+    private record Pad(BlockPos first, BlockPos second, BlockPos idle, LevelChunk chunk, LevelChunk receiver) {}
     private record Connected(ServerPlayer actor, EmbeddedChannel channel) {}
     private record Wallet(double available, double capacity, double reserved, double ritual, int holds, boolean spell) {
         static Wallet capture(ServerPlayer actor) {
@@ -142,6 +404,7 @@ public final class CarriedManaIdleWorldGameTests {
         Connected owner, guest;
         Wallet ownerBefore, guestBefore;
         Pad pad;
+        Trip trip;
         ClaimLedger.ClaimKey foreignClaim;
         CarriedManaWorldFixture fixture;
         Idle idle;
@@ -152,11 +415,12 @@ public final class CarriedManaIdleWorldGameTests {
 
         Scene(GameTestHelper test) { this.test = test; world = test.getLevel(); }
 
-        void open() {
+        void open(boolean crossChunk) {
             test.assertValueEqual(Idle.PERIOD_TICKS, 4, "witness requires the exact explicit idle cadence");
             owner = login();
             guest = login();
-            pad = selectPad();
+            pad = selectPad(crossChunk);
+            test.assertTrue((pad.chunk() != pad.receiver()) == crossChunk, "requested chunk layout");
             park(owner.actor(), pad.first());
             park(guest.actor(), pad.idle().south());
             ownerBefore = Wallet.capture(owner.actor());
@@ -190,7 +454,7 @@ public final class CarriedManaIdleWorldGameTests {
                 posts.add(now);
                 var receipt = idle.onPostTick(event);
                 if (receipt.isEmpty()) return;
-                test.assertTrue(owner.actor().blockPosition().equals(pad.idle()),
+                test.assertTrue(trip != null || owner.actor().blockPosition().equals(pad.idle()),
                         "transport tick actually finished without owner touching either air cell");
                 test.assertValueEqual(receipt.orElseThrow().tick(), now, "receipt is from this real dispatched Post event");
                 receipts.add(receipt.orElseThrow());
@@ -208,29 +472,84 @@ public final class CarriedManaIdleWorldGameTests {
                     "same closed air face at exact positive period, revision " + revision + ": " + r);
         }
 
-        private Pad selectPad() {
+        private void probeUnloadedReceiver() {
+            var actor = owner.actor();
+            var original = actor.position();
+            var wallet = Wallet.capture(actor);
+            var chunks = world.getChunkSource();
+            var origin = test.absolutePos(new BlockPos(3, 12, 3));
+            // Examine only existing columns. Never teleport or leave the actor
+            // at the boundary for a tick, which would change the ticket set.
+            for (var side : List.of(Direction.EAST, Direction.WEST, Direction.SOUTH, Direction.NORTH)) {
+                var here = origin;
+                for (int i = 0; i < 38; i++) {
+                    var beyond = here.relative(side, 16);
+                    if (chunks.getChunkNow(beyond.getX() >> 4, beyond.getZ() >> 4) != null) {
+                        here = beyond;
+                        continue;
+                    }
+                    var loaded = chunks.getChunkNow(here.getX() >> 4, here.getZ() >> 4);
+                    if (loaded == null) break;
+                    int margin = switch (side) {
+                        case EAST -> 15 - (here.getX() & 15);
+                        case WEST -> here.getX() & 15;
+                        case SOUTH -> 15 - (here.getZ() & 15);
+                        case NORTH -> here.getZ() & 15;
+                        default -> throw new IllegalStateException();
+                    };
+                    var from = here.relative(side, margin);
+                    var to = from.relative(side);
+                    if (!isDryAir(loaded, from) || !world.getWorldBorder().isWithinBounds(to)) break;
+                    try {
+                        actor.setPos(Vec3.atBottomCenterOf(from));
+                        test.assertTrue(SpellSecurityPolicy.canModifyBlock(actor, from, loaded.getBlockState(from)),
+                                "source itself is permitted");
+                        var provision = new Provision(actor.getUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                                world.dimension().location().toString(), cell(from), cell(to),
+                                CAPACITY_Q, CAPACITY_Q, CAPACITY_Q, 0, 0, 0, ISSUED_Q);
+                        var data = CarriedManaTrialSavedData.initialFixture(provision).orElseThrow();
+                        var opening = data.current().orElseThrow();
+                        test.assertTrue(CarriedManaWorldFixture.openBacked(actor, provision, opening, data).isEmpty(),
+                                "missing receiver cannot participate even with an exact funded source");
+                        test.assertTrue(chunks.getChunkNow(to.getX() >> 4, to.getZ() >> 4) == null
+                                        && data.current().orElseThrow() == opening && !data.isDirty()
+                                        && Wallet.capture(actor).equals(wallet),
+                                "no chunk load, stock mutation or player credit on refusal");
+                        return;
+                    } finally {
+                        actor.setPos(original);
+                    }
+                }
+            }
+            test.fail("no loaded-to-unloaded dry-air edge in the bounded search");
+        }
+
+        private Pad selectPad(boolean crossChunk) {
             var near = test.absolutePos(new BlockPos(3, 3, 3));
             int baseX = near.getX() & ~15, baseZ = near.getZ() & ~15;
-            for (int altitude = 0; altitude < 5; altitude++) for (int x : new int[]{4, 8}) {
+            for (int altitude = 0; altitude < 5; altitude++) for (int x : crossChunk ? new int[]{15, 0} : new int[]{4, 8}) {
                 var first = new BlockPos(baseX + x, near.getY() + 2 + 5 * altitude, baseZ + 5);
-                var second = first.east();
+                var second = x == 0 ? first.west() : first.east();
                 var parked = first.south(4);
                 var chunk = world.getChunkSource().getChunkNow(first.getX() >> 4, first.getZ() >> 4);
-                var key = MultiplayerLifecycleService.key(world, first);
-                if (chunk == null || !world.getChunkSource().isPositionTicking(ChunkPos.asLong(first.getX() >> 4, first.getZ() >> 4))
-                        || ClaimSavedData.get(world).ledger().at(key).isPresent()) continue;
+                var receiver = world.getChunkSource().getChunkNow(second.getX() >> 4, second.getZ() >> 4);
+                if (chunk == null || receiver == null
+                        || !world.getChunkSource().isPositionTicking(ChunkPos.asLong(first))
+                        || !world.getChunkSource().isPositionTicking(ChunkPos.asLong(second))) continue;
                 boolean valid = true;
                 for (var p : List.of(first, second, parked, parked.above(), parked.south(), parked.south().above())) {
+                    var site = p.equals(second) ? receiver : chunk;
                     if (world.isOutsideBuildHeight(p) || !world.getWorldBorder().isWithinBounds(p)
-                            || !key.equals(MultiplayerLifecycleService.key(world, p)) || !isDryAir(chunk, p)
-                            || !SpellSecurityPolicy.canModifyBlock(owner.actor(), p, chunk.getBlockState(p))) {
+                            || SpellGroundTrial.get(world).ledger().at(MultiplayerLifecycleService.key(world, p)).isPresent()
+                            || !isDryAir(site, p)
+                            || !SpellSecurityPolicy.canModifyBlock(owner.actor(), p, site.getBlockState(p))) {
                         valid = false;
                         break;
                     }
                 }
-                if (valid) return new Pad(first, second, parked, chunk);
+                if (valid) return new Pad(first, second, parked, chunk, receiver);
             }
-            throw new IllegalStateException("No bounded already loaded, block-ticking, same-chunk dry-air fixture pad");
+            throw new IllegalStateException("No bounded already loaded, block-ticking, dry-air fixture pad, crossChunk=" + crossChunk);
         }
 
         private static boolean isDryAir(LevelChunk chunk, BlockPos pos) {
@@ -244,26 +563,30 @@ public final class CarriedManaIdleWorldGameTests {
             test.assertTrue(owner.actor().blockPosition().equals(pad.idle())
                             && guest.actor().blockPosition().equals(pad.idle().south())
                             && world.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) == pad.chunk()
-                            && isDryAir(pad.chunk(), position) && isDryAir(pad.chunk(), pad.second())
+                            && world.getChunkSource().getChunkNow(pad.second().getX() >> 4, pad.second().getZ() >> 4) == pad.receiver()
+                            && isDryAir(pad.chunk(), position) && isDryAir(pad.receiver(), pad.second())
                             && Wallet.capture(owner.actor()).equals(ownerBefore) && Wallet.capture(guest.actor()).equals(guestBefore),
                     "both genuine players, all actual escrows and both exact dry-air voxels stayed untouched");
         }
 
         private void attachForeignClaim() {
-            var key = MultiplayerLifecycleService.key(world, pad.first());
-            var data = ClaimSavedData.get(world);
+            var key = MultiplayerLifecycleService.key(world, pad.second());
+            var data = SpellGroundTrial.get(world);
             var change = data.ledger().claim(key, guest.actor().getUUID(), "", ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(change.accepted() && data.replace(change.ledger()), "only the fixture's real exclusive claim installed");
             foreignClaim = key;
-            test.assertTrue(!SpellSecurityPolicy.canModifyBlock(owner.actor(), pad.first(), pad.chunk().getBlockState(pad.first()))
-                            && !SpellSecurityPolicy.canModifyBlock(owner.actor(), pad.second(), pad.chunk().getBlockState(pad.second())),
-                    "actual permission now denies both same-chunk cells to the genuine owner");
+            boolean sourceAllowed = SpellSecurityPolicy.canModifyBlock(owner.actor(), pad.first(),
+                    pad.chunk().getBlockState(pad.first()));
+            test.assertTrue(sourceAllowed == (pad.chunk() != pad.receiver())
+                            && !SpellSecurityPolicy.canModifyBlock(owner.actor(), pad.second(),
+                                    pad.receiver().getBlockState(pad.second())),
+                    "only the claimed receiver chunk is denied, including its source if shared");
         }
 
         private void releaseClaim() {
             if (foreignClaim == null) return;
             var key = foreignClaim;
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             var existing = data.ledger().at(key);
             if (existing.filter(claim -> claim.owner().equals(guest.actor().getUUID())).isPresent()) {
                 var change = data.ledger().release(key, guest.actor().getUUID(), false);
@@ -272,8 +595,9 @@ public final class CarriedManaIdleWorldGameTests {
             foreignClaim = null;
         }
 
-        private Connected login() {
-            var id = UUID.randomUUID();
+        private Connected login() { return login(UUID.randomUUID()); }
+
+        private Connected login(UUID id) {
             var cookie = CommonListenerCookie.createInitial(
                     new GameProfile(id, "idle" + id.toString().substring(0, 8)), false);
             var link = new Connection(PacketFlow.SERVERBOUND);
@@ -319,6 +643,7 @@ public final class CarriedManaIdleWorldGameTests {
             if (closed) return;
             closed = true;
             if (registered) NeoForge.EVENT_BUS.unregister(hook);
+            if (trip != null) NeoForge.EVENT_BUS.unregister(trip.observe);
             try {
                 if (idle != null) idle.disarm(owner.actor());
                 if (fixture != null) fixture.close(owner.actor());

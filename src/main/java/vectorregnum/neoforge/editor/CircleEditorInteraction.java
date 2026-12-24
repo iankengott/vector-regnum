@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 import vectorregnum.core.circle.CircleCoordinate;
 import vectorregnum.core.circle.CircleValue;
+import vectorregnum.core.circle.NestedCircle;
 
 /**
  * Loader-neutral interaction rules shared by the native screen and focused
@@ -101,7 +102,12 @@ public final class CircleEditorInteraction {
 
     /** Turns editor input into the same typed tokens the server accepts in commands and packets. */
     static List<String> typedParameterTokens(SigilPalette.Entry entry, String input) {
-        return entry.parseParameters(parseParameterInput(input)).stream()
+        return typedTokens(entry, parseParameterInput(input));
+    }
+
+    /** The same for values that were typed into a field each. */
+    static List<String> typedTokens(SigilPalette.Entry entry, List<String> values) {
+        return entry.parseParameters(values).stream()
                 .map(value -> value instanceof CircleValue.TextValue text ? "text:" + text.value()
                         : formatParameter(value))
                 .toList();
@@ -114,7 +120,15 @@ public final class CircleEditorInteraction {
             case CircleValue.NumberValue number -> number.canonicalText();
             case CircleValue.BooleanValue bool -> Boolean.toString(bool.value());
             case CircleValue.TextValue text -> formatText(text.value());
+            case CircleValue.DesignValue design -> design.toString();
         };
+    }
+
+    /** What a field of its own shows for a stored value. Typing it again gives the same value. */
+    static String fieldText(CircleValue value) {
+        return value instanceof CircleValue.TextValue text && !text.value().isBlank() && text.value().equals(text.value().strip())
+                && !text.value().startsWith("text:") ? text.value()
+                : value instanceof CircleValue.TextValue odd ? "text:" + odd.value() : formatParameter(value);
     }
 
     /** Encodes already-tokenized values for the packet/command text boundary. */
@@ -123,6 +137,23 @@ public final class CircleEditorInteraction {
                 .map(CircleEditorInteraction::quoteToken)
                 .reduce((left, right) -> left + " " + right)
                 .orElse("");
+    }
+
+    /** What the inspector says about the design drawn at a position, or nothing for other sigils. */
+    static List<String> nestedLines(CircleEditorScreenModel.Slot slot) {
+        if (slot == null || !NestedCircle.TYPE.equals(slot.sigilId()) || slot.parameters().isEmpty()
+                || !(slot.parameters().getFirst() instanceof CircleValue.DesignValue design)) return List.of();
+        var inner = design.circle();
+        var lines = new ArrayList<String>();
+        lines.add("Inside: " + inner.name());
+        for (var sigil : inner.executionOrder()) {
+            if (sigil.type().equals("EXECUTE")) continue;
+            var line = new StringBuilder("- ").append(sigil.type().startsWith("VM_") ? sigil.type().substring(3) : sigil.type());
+            for (var value : sigil.parameters()) line.append(' ').append(formatParameter(value));
+            lines.add(line.toString());
+        }
+        lines.add("Shift+click opens it. Undo returns.");
+        return List.copyOf(lines);
     }
 
     private static CircleEditorScreenModel.Slot slot(CircleEditorScreenModel model,

@@ -23,6 +23,8 @@ import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 final class DevNaturalManaHearingWitness {
     private static final int JOIN_DELAY = 100;
     private static final int AFTER_RECEIPT = 80;
+    private static final int GROUND_SETTLES = 400;
+    private static final int WALK = 144, MAX_WALKS = 4;
     // One full normal countdown with delivery slack. The first natural
     // bearing is not selected by the witness; an unqualified one stays quiet.
     private static final long MAX_WAIT = 2_240;
@@ -150,7 +152,8 @@ final class DevNaturalManaHearingWitness {
         final List<BlockPos> candidates = new ArrayList<>();
         Site best, site;
         int visited, qualified;
-        long readyAt, sentAt = -1;
+        long readyAt, sentAt = -1, settledAt = -1, startAt;
+        int walked;
         boolean altered;
 
         Run(ServerPlayer actor) {
@@ -164,7 +167,32 @@ final class DevNaturalManaHearingWitness {
         }
 
         void open() {
-            var base = BlockPos.containing(priorFeet);
+            look(BlockPos.containing(priorFeet));
+            altered = true;
+            actor.setGameMode(GameType.SURVIVAL);
+            actor.setNoGravity(true);
+            actor.setItemSlot(EquipmentSlot.HEAD,net.minecraft.world.item.ItemStack.EMPTY);
+            // Rain is far louder than the cue and would hide it from the recording.
+            world.setWeatherParameters(24_000,0,false,false);
+            VectorRegnumMod.LOGGER.info("NATURAL_HEARING_PREFLIGHT limit={} real_coarse=true "
+                    + "normal_audio_wait_unchanged=true",candidates.size());
+        }
+
+        /** A quiet region is ordinary. Walk on a quarter of the field's period, as a player would. */
+        private void walkOn() {
+            require(++walked <= MAX_WALKS,"no real site with at least three coherent open COARSE bearings on the way");
+            var next = priorFeet.add(WALK * walked,0,0);
+            actor.moveTo(next.x,next.y,next.z,actor.getYRot(),0);
+            actor.connection.teleport(next.x,next.y,next.z,actor.getYRot(),0);
+            VectorRegnumMod.LOGGER.info("NATURAL_HEARING_WALK blocks={}",WALK * walked);
+            look(BlockPos.containing(next));
+        }
+
+        private void look(BlockPos base) {
+            candidates.clear();
+            visited = 0;
+            settledAt = -1;
+            startAt = world.getGameTime() + JOIN_DELAY;
             // A larger, fixed block grid is more honest than moving a band.
             // Only look at loaded columns. No blocks are placed or destroyed.
             for (int x : new int[]{-64,-48,-24,0,24,48,64})
@@ -173,12 +201,6 @@ final class DevNaturalManaHearingWitness {
                     candidates.add(base.offset(x,0,z));
                 }
             candidates.sort(Comparator.comparingDouble((BlockPos pos) -> base.distSqr(pos)).thenComparingLong(BlockPos::asLong));
-            altered = true;
-            actor.setGameMode(GameType.SURVIVAL);
-            actor.setNoGravity(true);
-            actor.setItemSlot(EquipmentSlot.HEAD,net.minecraft.world.item.ItemStack.EMPTY);
-            VectorRegnumMod.LOGGER.info("NATURAL_HEARING_PREFLIGHT limit={} real_coarse=true "
-                    + "normal_audio_wait_unchanged=true",candidates.size());
         }
 
         boolean eligible() {
@@ -231,6 +253,14 @@ final class DevNaturalManaHearingWitness {
         boolean advance() {
             require(eligible(),"listener is no longer eligible");
             if (site == null) {
+                // The first look makes the ground work out how it turns the current. Judge the places after that.
+                if (world.getGameTime() < startAt) return true;
+                if (settledAt < 0) {
+                    if (visited < candidates.size()) inspect(candidates.get(visited++));
+                    else { settledAt = world.getGameTime() + GROUND_SETTLES; visited = 0; }
+                    return true;
+                }
+                if (world.getGameTime() < settledAt) return true;
                 if (visited < candidates.size()) {
                     var candidate = inspect(candidates.get(visited++));
                     if (candidate != null) {
@@ -239,8 +269,10 @@ final class DevNaturalManaHearingWitness {
                     }
                 }
                 if (visited == candidates.size() || best != null && best.qualifiers == 4) {
-                    require(best != null && best.qualifiers >= 3,
-                            "no real site with at least three coherent open COARSE bearings among evaluated loaded positions");
+                    if (best == null || best.qualifiers < 3) {
+                        walkOn();
+                        return true;
+                    }
                     site = best;
                     place();
                     readyAt = world.getGameTime();

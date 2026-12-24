@@ -136,7 +136,7 @@ class PonderTimelineBuilderTest {
         Program program = new Program(List.of(Instruction.halt(at(0))));
         List<WorldEffect> effects = new ArrayList<>();
         for (int index = 0; index < 80; index++) {
-            effects.add(new WorldEffect.Impulse("entity-" + index, Vector3.ZERO, 1));
+            effects.add(new WorldEffect.Impulse("entity-" + index, Vector3.ZERO, 0, 1));
         }
         TickResult result = new TickResult(TickResult.Status.HALTED, 0, 1, effects,
                 Optional.empty());

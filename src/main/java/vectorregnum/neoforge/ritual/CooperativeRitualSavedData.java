@@ -127,6 +127,7 @@ public final class CooperativeRitualSavedData extends SavedData {
         tag.putString("status", participant.status().name());
         tag.putDouble("allocated_mana", participant.allocatedMana());
         tag.putDouble("allocated_upkeep", participant.allocatedUpkeep());
+        if (participant.spentMana() > 0) tag.putDouble("spent_mana", participant.spentMana());
         for (ReagentKind kind : ReagentKind.values()) {
             tag.putInt("reagent_" + kind.stableId(), participant.loadout().units(kind));
         }
@@ -170,7 +171,8 @@ public final class CooperativeRitualSavedData extends SavedData {
                         requireInt(tag, "max_reagents"), requireDouble(tag, "max_upkeep")),
                 CooperativeRitual.ParticipantStatus.valueOf(requireString(tag, "status")),
                 loadout, requireDouble(tag, "allocated_mana"),
-                requireDouble(tag, "allocated_upkeep"));
+                requireDouble(tag, "allocated_upkeep"),
+                tag.contains("spent_mana") ? requireDouble(tag, "spent_mana") : 0.0);
     }
 
     private static int requireInt(CompoundTag tag, String key) {

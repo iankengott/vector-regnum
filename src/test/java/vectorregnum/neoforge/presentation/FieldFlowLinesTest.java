@@ -56,6 +56,20 @@ class FieldFlowLinesTest {
     }
 
     @Test
+    void aPullPointsToItsCentreFromEverySideAndARepelAwayFromIt() {
+        for (int toward : new int[]{1, -1}) {
+            var field = List.of(new FieldSight.FieldView(Vec3.ZERO, EAST, 4, 0, 0, .8, UNIFORM, toward));
+            for (var at : List.of(new Vec3(2, 0, 0), new Vec3(0, -3, 0), new Vec3(-1, 1, 1))) {
+                var flow = FieldFlowLines.flowAt(field, at);
+                assertEquals(.8, flow.length(), 1e-9);
+                assertEquals(-toward, flow.normalize().dot(at.normalize()), 1e-9);
+            }
+            assertEquals(Vec3.ZERO, FieldFlowLines.flowAt(field, Vec3.ZERO));
+            assertFalse(FieldFlowLines.trace(field, new Vec3(-6, 1, 0), 24, p -> true).isEmpty());
+        }
+    }
+
+    @Test
     void aSecondOffCenterForceBendsTheFlowWithoutInventingASwirl() {
         var fields = List.of(view(Vec3.ZERO, EAST, 6, .45, UNIFORM),
                 view(new Vec3(1.1, 0, 0), SOUTH, 3.9, .9, LINEAR));
@@ -122,6 +136,20 @@ class FieldFlowLinesTest {
             Vec3 before = line.points().get(i - 1).position();
             double closestX = p.x >= 0 && before.x <= 0 ? 0 : Math.min(Math.abs(p.x), Math.abs(before.x));
             assertTrue(new Vec3(closestX, p.y, p.z).lengthSqr() >= .85 * .85 - 1.0e-9);
+        }
+    }
+
+    @Test
+    void mirroredFieldsShareTheLinesEvenWhenOneIsNearer() {
+        var right = view(new Vec3(-3.5, 0, 0), EAST, 6, 1, LINEAR);
+        var left = view(new Vec3(3.5, 0, 0), EAST.scale(-1), 6, 1, LINEAR);
+        for (int cap : new int[] {8, 15, 24}) for (double x : new double[] {-.5, 0, .5, 2}) {
+            var lines = FieldFlowLines.trace(List.of(right, left), new Vec3(x, 1.6, -11), cap, p -> true);
+            long pushedEast = lines.stream()
+                    .filter(line -> line.points().getLast().position().x > line.points().getFirst().position().x).count();
+            long other = lines.size() - pushedEast;
+            assertTrue(Math.min(pushedEast, other) * 3 >= lines.size(),
+                    "cap " + cap + " eye " + x + ": " + pushedEast + " against " + other);
         }
     }
 

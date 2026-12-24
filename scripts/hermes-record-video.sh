@@ -150,7 +150,7 @@ window_height="$(sed -n 's/^[[:space:]]*Height:[[:space:]]*//p' <<< "$window_inf
 
 ffmpeg -hide_banner -loglevel error -nostdin -y \
     -f x11grab -framerate 30 -window_id "$active_window" -i "$DISPLAY" \
-    -t "$duration" -an -c:v libvpx -deadline realtime -cpu-used 8 -crf 18 -b:v 0 \
+    -t "$duration" -an -c:v libvpx -deadline realtime -cpu-used 8 -crf 18 -b:v 40M \
     "$source_file"
 [[ -s "$source_file" ]] || {
     printf 'Xwayland did not produce a non-empty source recording\n' >&2

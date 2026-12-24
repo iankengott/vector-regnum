@@ -6,6 +6,7 @@
   "additive": true,
   "modules": [
     {"module": "drag", "strength": 0.92},
+    {"module": "color", "gradient": {"rgb_points": [{"percent": 0.0, "color": "0xD33EFF"}, {"percent": 1.0, "color": "0x321047"}], "alpha_points": [{"percent": 0.0, "alpha": 0.85}, {"percent": 1.0, "alpha": 0.0}]}, "interpolant": "0"},
     {"module": "color", "gradient": {
       "rgb_points": [{"percent": 0.0, "color": "0xD33EFF"}, {"percent": 1.0, "color": "0x321047"}],
       "alpha_points": [{"percent": 0.0, "alpha": 0.85}, {"percent": 1.0, "alpha": 0.0}]},

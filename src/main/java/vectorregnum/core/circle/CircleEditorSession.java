@@ -34,6 +34,10 @@ public final class CircleEditorSession {
     }
 
     public EditResult place(CircleCoordinate coordinate, String type) {
+        return place(coordinate, type, List.of());
+    }
+
+    public EditResult place(CircleCoordinate coordinate, String type, List<CircleValue> parameters) {
         Objects.requireNonNull(coordinate, "coordinate");
         try {
             coordinate.requireInside(current.ringCount(), current.slotsPerRing());
@@ -45,7 +49,7 @@ public final class CircleEditorSession {
         }
         try {
             List<PlacedSigil> changed = new ArrayList<>(current.sigils());
-            changed.add(new PlacedSigil(coordinate, type));
+            changed.add(new PlacedSigil(coordinate, type, parameters));
             apply(changed);
             return success();
         } catch (IllegalArgumentException e) {
@@ -102,6 +106,10 @@ public final class CircleEditorSession {
         if (existing == null) {
             return failure("POSITION_EMPTY", "Place a sigil before assigning parameters", coordinate);
         }
+        if (existing.type().equals(NestedCircle.TYPE)) {
+            return failure("NESTED_CIRCLE_PARAMETERS",
+                    "A nested circle has no values here. Open it to change the design inside", coordinate);
+        }
         try {
             List<PlacedSigil> changed = new ArrayList<>(current.sigils());
             changed.set(changed.indexOf(existing), existing.withParameters(parameters));
@@ -109,6 +117,24 @@ public final class CircleEditorSession {
             return success();
         } catch (IllegalArgumentException e) {
             return failure("INVALID_PARAMETERS", e.getMessage(), coordinate);
+        }
+    }
+
+    /** Every sigil keeps its ring and slot numbers, so a page cannot shrink past one that is in use. */
+    public EditResult resize(int rings, int slots) {
+        if (rings == current.ringCount() && slots == current.slotsPerRing()) {
+            return failure("SAME_SIZE", "The page is already that size", null);
+        }
+        for (var sigil : current.sigils()) {
+            if (sigil.coordinate().ring() >= rings || sigil.coordinate().clockwiseSlot() >= slots) {
+                return failure("SIGIL_IN_THE_WAY", "Move this sigil before making the page smaller", sigil.coordinate());
+            }
+        }
+        try {
+            apply(new MagicCircle(current.schemaVersion(), current.id(), current.name(), rings, slots, current.sigils()));
+            return success();
+        } catch (IllegalArgumentException e) {
+            return failure("INVALID_SIZE", e.getMessage(), null);
         }
     }
 

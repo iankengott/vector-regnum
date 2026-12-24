@@ -31,7 +31,10 @@ public final class MultiplayerLifecycleService {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) migrate(player, false);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            migrate(player, false);
+            CastingResourceService.returnHeld(player);
+        }
     }
 
     @SubscribeEvent
@@ -109,28 +112,20 @@ public final class MultiplayerLifecycleService {
                         .then(Commands.literal("security")
                                 .executes(context -> status(context.getSource()))
                                 .then(Commands.literal("claim")
-                                        .executes(context -> claim(context.getSource(),
-                                                ClaimLedger.Access.OWNER_ONLY))
+                                        .executes(context -> claim(context.getSource()))
+                                        // Older spelling. Every claim now does the same thing.
                                         .then(Commands.literal("private")
-                                                .executes(context -> claim(context.getSource(),
-                                                        ClaimLedger.Access.OWNER_ONLY)))
-                                        .then(Commands.literal("team")
-                                                .executes(context -> claim(context.getSource(),
-                                                        ClaimLedger.Access.TEAM))))
+                                                .executes(context -> claim(context.getSource()))))
                                 .then(Commands.literal("release")
                                         .executes(context -> release(context.getSource())))));
     }
 
-    private static int claim(CommandSourceStack source, ClaimLedger.Access access) {
+    private static int claim(CommandSourceStack source) {
         ServerPlayer player = source.getPlayer();
-        if (player == null) return reject(source, "A player must create a spell claim");
-        String team = SpellSecurityPolicy.teamName(player);
-        if (access == ClaimLedger.Access.TEAM && team.isEmpty()) {
-            return reject(source, "Join a scoreboard team before creating a team claim");
-        }
+        if (player == null) return reject(source, "A player must create a claim");
         ServerLevel world = player.serverLevel();
         ClaimLedger.Change change = claims(world).claim(key(world, player.blockPosition()),
-                player.getUUID(), team, access);
+                player.getUUID(), "", ClaimLedger.Access.OWNER_ONLY);
         if (change.accepted()) ClaimSavedData.get(world).replace(change.ledger());
         player.sendSystemMessage(Component.literal(change.message()).withStyle(change.accepted()
                 ? ChatFormatting.GREEN : ChatFormatting.RED));
@@ -139,7 +134,7 @@ public final class MultiplayerLifecycleService {
 
     private static int release(CommandSourceStack source) {
         ServerPlayer player = source.getPlayer();
-        if (player == null) return reject(source, "A player must release a spell claim");
+        if (player == null) return reject(source, "A player must release a claim");
         ServerLevel world = player.serverLevel();
         ClaimLedger.Change change = claims(world).release(key(world, player.blockPosition()),
                 player.getUUID(), source.hasPermission(2));
@@ -154,9 +149,8 @@ public final class MultiplayerLifecycleService {
         if (player == null) return reject(source, "A player is required");
         ServerLevel world = player.serverLevel();
         var claim = claims(world).at(key(world, player.blockPosition()));
-        String description = claim.map(value -> "Owner " + value.owner() + " • "
-                + value.access().name().toLowerCase() + (value.team().isEmpty()
-                ? "" : " • team " + value.team())).orElse("This chunk is unclaimed");
+        String description = claim.map(value -> "Protected from mob griefing • owner " + value.owner())
+                .orElse("This chunk is unclaimed");
         player.sendSystemMessage(Component.literal(description).withStyle(ChatFormatting.AQUA));
         return 1;
     }

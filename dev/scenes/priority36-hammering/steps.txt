@@ -1,0 +1,53 @@
+# Hammers work a lump of alloy that lies on a block, the maul slows whoever is no giant, and the new tooltips.
+run /function scene:setup
+wait 2
+key 1
+run /function scene:hot
+wait 1.5
+shot hot-before
+use
+wait 0.08
+shot hot-blow-a
+wait 0.15
+shot hot-blow-b
+wait 1
+shot hot-reading
+use
+wait 1.2
+use
+wait 1.2
+use
+wait 0.3
+shot hot-fourth
+run /function scene:cold
+wait 1.5
+use
+wait 0.15
+shot cold-blow
+wait 1
+key 2
+wait 1
+shot maul-slow
+use
+wait 0.3
+shot maul-blow
+wait 2
+key 3
+wait 2.5
+shot carver-not-slow
+use
+wait 0.3
+shot carver-blow
+wait 1
+key e
+wait 0.6
+point 496 494
+wait 0.4
+shot tip-hammer
+point 532 494
+wait 0.4
+shot tip-maul
+point 568 494
+wait 0.4
+shot tip-carver
+key Escape

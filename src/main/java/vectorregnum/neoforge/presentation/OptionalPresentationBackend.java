@@ -44,6 +44,8 @@ final class OptionalPresentationBackend {
         return backend != NONE;
     }
 
+    static boolean drawsMarks() { return backend.drawsMarks(); }
+
     static void cueStarted(PresentationCueContext cue, PresentationAccessibility accessibility) {
         invoke(() -> backend.cueStarted(cue, accessibility));
     }

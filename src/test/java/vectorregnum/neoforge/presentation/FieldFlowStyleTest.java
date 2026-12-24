@@ -41,7 +41,10 @@ final class FieldFlowStyleTest {
             assertTrue(compositeLuma(seam.core(), background) - compositeLuma(seam.shadowEdge(), background) > 80,
                     "the same two adjacent inks remain distinct across landscape values");
         }
-        assertTrue(FieldFlowStyle.sample(safe, 8, 17, 1, 1, 24).core().alpha() <= 105);
+        var steady = FieldFlowStyle.sample(safe, 8, 17, 1, 1, 24);
+        assertTrue(steady.core().alpha() <= 170, "softer than the moving view");
+        assertTrue(steady.core().alpha() >= 140 && steady.width() > seam.width() * 1.4,
+                "eight still lines have to be found without a moving head");
     }
 
     @Test
@@ -50,6 +53,8 @@ final class FieldFlowStyleTest {
         assertEquals(0, markCount(17, .069), "weak residuals do not acquire prominent directional marks");
         assertEquals(0, markCount(17, 0), "perfect cancellation has no marks");
         assertEquals(1, markCount(5, 1));
+        assertEquals(1, markCount(10, 1));
+        assertTrue(FieldFlowStyle.chevron(4, 10, 1, 1), "halfway from either end");
         assertEquals(3, markCount(17, 1), "several readable marks, not strands of constant arrows");
         assertFalse(FieldFlowStyle.chevron(2, 17, 1, Double.NaN));
         assertFalse(FieldFlowStyle.chevron(15, 17, 1, 1), "no accent at the tapered exit");

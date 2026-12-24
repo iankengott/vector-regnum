@@ -105,7 +105,8 @@ public final class SemanticImpulseSettlementGameTests {
                 semantic(0, SemanticOpcode.SET_DURATION, Map.of("ticks", new SemanticValue.NumberValue(120))),
                 semantic(1, SemanticOpcode.APPLY_FEATHERFALL, Map.of()),
                 semantic(2, SemanticOpcode.APPLY_IMPULSE, Map.of("target", new SemanticValue.TextValue("caster"))),
-                Instruction.halt(SourceLocation.at(3, "EXECUTE"))));
+                semantic(3, SemanticOpcode.APPLY_IMPULSE, Map.of("target", new SemanticValue.TextValue("caster"))),
+                Instruction.halt(SourceLocation.at(4, "EXECUTE"))));
         var outcome = new AtomicReference<ResourceEscrow.Outcome>();
         boolean admitted = NeoForgeVmService.startAuthored(p, program, true, "Unsafe status-impulse fixture",
                 outcome::set);

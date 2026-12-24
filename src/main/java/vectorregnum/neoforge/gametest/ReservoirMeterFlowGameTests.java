@@ -40,7 +40,7 @@ public final class ReservoirMeterFlowGameTests {
     private static final InteractionHand HAND = InteractionHand.MAIN_HAND;
     private static final String KEY = "message.vector_regnum.mana_meter.";
 
-    @GameTest(template = "empty", timeoutTicks = 80, batch = "reservoir_meter_round_trip_flow")
+    @GameTest(template = "empty", timeoutTicks = 110, batch = "reservoir_meter_round_trip_flow")
     public void samePhysicalMeterReportsRealNetSupplyDrawAndSameTickDeltaIndependently(GameTestHelper t) {
         var rig = new Rig(t);
         rig.guard(() -> {
@@ -52,24 +52,26 @@ public final class ReservoirMeterFlowGameTests {
             rig.personal("personal", "25.00", "300.00");
             rig.reservoir("reservoir", 0, 200);
             long first = t.getLevel().getGameTime();
-            // Raw crystal transports 25 units/tick at 80 percent efficiency.
+            // A full node pushes 25 units a tick through raw crystal at 80 percent efficiency, and less as the vial fills.
             // Two real source charges make 160 stored; no direct write to the vial.
             t.setBlock(VIAL.east(), ProgressionContent.rawCrystalConduit());
             t.setBlock(NODE, ProgressionContent.manaCrystalNode().defaultBlockState()
-                    .setValue(ManaCrystalNodeBlock.CHARGE, 2)
+                    .setValue(ManaCrystalNodeBlock.CHARGE, 8)
                     .setValue(ManaCrystalNodeBlock.AFFINITY, ManaAffinity.ARCANE)
                     .setValue(ManaCrystalNodeBlock.NATURAL, false));
 
-            t.runAfterDelay(20, () -> rig.guard(() -> {
+            t.runAfterDelay(50, () -> rig.guard(() -> {
                 long sampled = t.getLevel().getGameTime();
-                t.assertValueEqual(sampled - first, 20L, "real positive server sample interval");
-                t.assertValueEqual(t.getBlockState(NODE).getValue(ManaCrystalNodeBlock.CHARGE), 0,
+                t.assertValueEqual(sampled - first, 50L, "real positive server sample interval");
+                t.assertValueEqual(t.getBlockState(NODE).getValue(ManaCrystalNodeBlock.CHARGE), 6,
                         "ordinary conduit actually pulled two finite node charges");
                 t.assertValueEqual(rig.vial().stored(), 160, "the normal source and conduit filled the real vial");
-                rig.reservoir("reservoir_flow", 160, 200, "+160.00", 20L, "+160.00");
+                rig.reservoir("reservoir_flow", 160, 200, "+160.00", 50L, "+64.00");
 
+                // A drained vial would take a third charge.
+                t.setBlock(VIAL.east(), Blocks.AIR);
                 rig.draw(100);
-                rig.personal("flow", "125.00", "300.00", "+100.00", 20L, "+100.00");
+                rig.personal("flow", "125.00", "300.00", "+100.00", 50L, "+40.00");
                 t.runAfterDelay(20, () -> rig.guard(() -> {
                     t.assertValueEqual(t.getLevel().getGameTime() - sampled, 20L,
                             "reservoir elapsed is independent of intermediate personal use");

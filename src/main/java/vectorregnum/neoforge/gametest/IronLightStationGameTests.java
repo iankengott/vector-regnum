@@ -131,7 +131,7 @@ public final class IronLightStationGameTests {
 
     private static void assertUnchangedSurfaces(GameTestHelper t) {
         t.assertBlockPresent(Blocks.IRON_BLOCK, IRON);
-        t.assertBlockPresent(Blocks.STONE_BRICKS, REAR_STOP);
+        t.assertBlockPresent(Blocks.QUARTZ_BRICKS, REAR_STOP);
         t.assertBlockPresent(Blocks.STONE_BRICKS, FAR_STOP);
     }
 

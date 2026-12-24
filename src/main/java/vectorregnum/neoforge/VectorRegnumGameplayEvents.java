@@ -60,7 +60,7 @@ public final class VectorRegnumGameplayEvents {
                 var eye = player.getEyePosition();
                 var pos = BlockPos.containing(eye);
                 var state = world.getBlockState(pos);
-                if (state.isAir() && SpellSecurityPolicy.canModifyBlock(player, pos, state)) {
+                if (ManaGlowBlock.empty(state) && SpellSecurityPolicy.canModifyBlock(player, pos, state)) {
                     var air = ThermalStorage.get(world).read(pos, state, world.getGameTime());
                     var point = eye.add(player.getViewVector(1).scale(1.4));
                     var face = player.getNearestViewDirection().getOpposite();

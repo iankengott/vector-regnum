@@ -1,5 +1,14 @@
 {
-  "variants": {
-    "": { "model": "vector_regnum:block/automation_relay" }
+ "multipart": [
+  {
+   "apply": {
+    "model": "vector_regnum:block/automation_relay_frame"
+   }
+  },
+  {
+   "apply": {
+    "model": "vector_regnum:block/automation_relay_rune"
+   }
   }
+ ]
 }

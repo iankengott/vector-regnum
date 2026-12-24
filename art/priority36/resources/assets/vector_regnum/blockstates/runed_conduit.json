@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "powered=false": {
+   "model": "vector_regnum:block/runed_conduit"
+  },
+  "powered=true": {
+   "model": "vector_regnum:block/runed_conduit_closed"
+  }
+ }
+}

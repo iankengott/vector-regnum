@@ -1,6 +1,8 @@
 package vectorregnum.core.semantic;
 
 import java.util.Objects;
+import vectorregnum.core.physics.ManaLight;
+import vectorregnum.core.physics.Matter;
 import vectorregnum.core.vm2.Instruction;
 import vectorregnum.core.vm2.ManaCostModel;
 
@@ -26,11 +28,16 @@ public record CreationSpec(CreationMaterial material, CreationForm form, double 
         }
     }
 
-    /** Conservative cost input shared by VM and semantic backends. */
+    /** Whole blocks that go up. */
+    public int blocks() { return Math.min((int) Math.ceil(volume), (int) Math.floor(material.maximumVolume())); }
+
+    /** What binds the matter together, and the light it gives off while it stands. */
+    public double energy() {
+        return blocks() * (Matter.bonds(material.hardness()) + ManaLight.given(material.light(), durationTicks));
+    }
+
+    /** The price in both compilers. The energy counts one for one, and holding the shape up costs time. */
     public ManaCostModel.Input declaredCost() {
-        double permanenceMultiplier = permanent ? 4.0 : 1.0;
-        return new ManaCostModel.Input(volume * volume * permanenceMultiplier, 0,
-                durationTicks, material.rarity() * volume * permanenceMultiplier,
-                1, 0, 0);
+        return new ManaCostModel.Input(0, 0, durationTicks, energy() / 4, 1, 0, 0);
     }
 }

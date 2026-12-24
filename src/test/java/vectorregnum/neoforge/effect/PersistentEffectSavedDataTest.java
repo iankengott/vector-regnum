@@ -1,6 +1,7 @@
 package vectorregnum.neoforge.effect;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,6 +14,60 @@ import vectorregnum.core.effect.PersistentEffectContract;
 import vectorregnum.core.effect.PersistentEffectLedger;
 
 class PersistentEffectSavedDataTest {
+    @Test
+    void legacyPlacementCanBeDetachedAndNeverReappearsOnReload() {
+        String key = "b|1|2|3|vector_regnum:mage_light|";
+        UUID id = UUID.randomUUID();
+        var contract = PersistentEffectContract.active(id, UUID.randomUUID(), "legacy-light",
+                "minecraft:overworld", 10, 50, 50, 20, 4, 23, List.of(key + 50));
+        var original = new PersistentEffectSavedData(PersistentEffectLedger.EMPTY.register(contract).ledger());
+        var legacy = original.save(new CompoundTag(), null);
+        legacy.getList("effects", 10).getCompound(0).remove("owned_blocks");
+        var loaded = PersistentEffectSavedData.load(legacy, null);
+        assertEquals(id, loaded.placement(key));
+        assertEquals(50L, loaded.deadline(key));
+        loaded.detach(key);
+        loaded.detach(key);
+        var restarted = PersistentEffectSavedData.load(loaded.save(new CompoundTag(), null), null);
+        assertNull(restarted.placement(key));
+        assertEquals(contract, restarted.ledger().get(id));
+    }
+
+    @Test
+    void sameSizeLedgerSwapReleasesOnlyTheOutgoingPlacements() {
+        String key = "b|4|5|6|vector_regnum:oracle_signal|";
+        var old = PersistentEffectContract.active(UUID.randomUUID(), UUID.randomUUID(), "pulse",
+                "minecraft:overworld", 1, 80, 80, 10, 1, 5, List.of(key + 25));
+        var next = PersistentEffectContract.active(UUID.randomUUID(), UUID.randomUUID(), "another",
+                "minecraft:overworld", 2, 90, 90, 10, 1, 4, List.of(key + 44));
+        var data = new PersistentEffectSavedData(PersistentEffectLedger.EMPTY.register(old).ledger());
+        assertEquals(25L, data.deadline(key));
+        assertThrows(IllegalStateException.class, () -> data.claim(key, next.effectId(), 44));
+        assertEquals(old.effectId(), data.placement(key));
+        data.replace(PersistentEffectLedger.EMPTY.register(next).ledger());
+        assertEquals(next.effectId(), data.placement(key));
+        var restarted = PersistentEffectSavedData.load(data.save(new CompoundTag(), null), null);
+        assertEquals(44L, restarted.deadline(key));
+        assertEquals(next.effectId(), restarted.placement(key));
+        restarted.replace(PersistentEffectLedger.EMPTY);
+        assertNull(restarted.placement(key));
+    }
+
+    @Test
+    void failedRegistrationLeavesThePendingPlacementAvailableForRollback() {
+        String key = "b|1|2|3|vector_regnum:mage_light|";
+        UUID id = UUID.randomUUID();
+        var contract = PersistentEffectContract.active(id, UUID.randomUUID(), "pending",
+                "minecraft:overworld", 10, 50, 50, 20, 4, 23, List.of(key + 50));
+        var data = new PersistentEffectSavedData();
+        data.claim(key, id, 50);
+        assertThrows(IllegalStateException.class, () -> PersistentEffectService.persistRegistration(data,
+                data.ledger().register(contract).ledger(), () -> { throw new IllegalStateException("save failed"); }));
+        assertNull(data.ledger().get(id));
+        assertEquals(id, data.placement(key));
+        assertNull(PersistentEffectSavedData.load(data.save(new CompoundTag(), null), null).placement(key));
+    }
+
     @Test
     void emptyAndCollapseEmittedLedgersRoundTripAcrossRestart() {
         PersistentEffectSavedData original = new PersistentEffectSavedData();

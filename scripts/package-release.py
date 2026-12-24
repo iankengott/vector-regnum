@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package only this mod and its documentation on the guarded Hermes mirror."""
+"""Package only this mod and its documentation, on the guarded Hermes mirror or in a scripts/local-test.sh job."""
 import argparse
 import hashlib
 import json
@@ -78,9 +78,17 @@ def expanded_loader_metadata():
     return expected.encode()
 
 
-def require_hermes():
+def require_test_host():
+    """The same rules as scripts/lib/test-host.sh."""
+    if socket.gethostname() == 'nixos' and getpass.getuser() == 'iank':
+        marker = ROOT / '.vector-regnum-local-test'
+        if (not re.fullmatch(r'/home/iank/\.cache/vector-regnum-local-test(-[a-z0-9]+)?', str(ROOT))
+                or marker.is_symlink() or not marker.is_file()
+                or not Path('/proc/self/cgroup').read_text().strip().endswith('/vector-regnum-local-test.service')):
+            raise ValueError('on NixOS, package only inside scripts/local-test.sh')
+        return
     if socket.gethostname() != 'ian-kengott-GF63-Thin-11SC' or getpass.getuser() != 'ian-kengott':
-        raise ValueError('release packaging must run on Hermes as ian-kengott')
+        raise ValueError('release packaging must run on Hermes or in a NixOS test job')
     marker = ROOT / '.vector-regnum-hermes-worktree'
     if marker.is_symlink() or marker.read_text().strip() != 'vector-regnum-hermes-worktree-v1':
         raise ValueError('guarded worktree marker is missing or invalid')
@@ -102,6 +110,20 @@ def source_manifest():
             raise ValueError(f'unsafe or missing source: {path}')
         result[path.relative_to(ROOT).as_posix()] = digest(path.read_bytes())
     return result
+
+
+def family_shaders():
+    """The shader of each family of looks, as build.gradle makes them from drawn_effect."""
+    core = 'assets/vector_regnum/shaders/core/drawn_effect'
+    made = {}
+    for family in range(1, 10):
+        for kind, find in (('fsh', 'const int FAMILY = %s;'), ('json', '"fragment": "vector_regnum:drawn_effect%s"')):
+            text = (ROOT / 'src/main/resources' / f'{core}.{kind}').read_text()
+            old, new = (find % '0', find % family) if kind == 'fsh' else (find % '', find % f'_{family}')
+            if text.count(old) != 1:
+                raise ValueError(f'the effect shader cannot be narrowed: {old}')
+            made[f'{core}_{family}.{kind}'] = text.replace(old, new).encode()
+    return made
 
 
 def inspect_jar(path, version, sources=False):
@@ -130,12 +152,12 @@ def inspect_jar(path, version, sources=False):
                 expected_bytes = source if isinstance(source, bytes) else source.read_bytes()
                 if jar.read(name) != expected_bytes:
                     raise ValueError(f'stale packaged binary entry: {name}')
-            source_resources = tree_files(ROOT / 'src/main/resources')
+            source_resources = {**tree_files(ROOT / 'src/main/resources'), **family_shaders()}
             if set(resources) != set(source_resources):
                 raise ValueError('processed resources differ from current source resources')
             for name, source in source_resources.items():
                 expected_bytes = (expanded_loader_metadata() if name == 'META-INF/neoforge.mods.toml'
-                                  else source.read_bytes())
+                                  else source if isinstance(source, bytes) else source.read_bytes())
                 if resources[name].read_bytes() != expected_bytes:
                     raise ValueError(f'stale processed resource: {name}')
             if any(n.startswith(('net/minecraft/', 'foundry/veil/')) or n.endswith('.jar') for n in names):
@@ -258,7 +280,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true', help='verify the existing package against source')
     args = parser.parse_args()
-    require_hermes()
+    require_test_host()
     if args.check:
         check(ROOT / 'build/releases' / properties()['mod_version'])
     else:

@@ -1,0 +1,302 @@
+size 1920 1080
+# Quiet things that happen to single blocks, for players with Veil: water boils off, ice melts, water freezes, hot copper hisses,
+# mana is pressed through a wall. The last pictures show every sign beside the others with "showcase signs".
+server execute as Dev at @s run function scene:setup
+wait 4
+key F1
+key 1
+wait .5
+server execute as Dev at @s run function scene:source
+wait 2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+wait 1
+server execute as Dev at @s run function scene:make_felt
+wait 1
+server execute as Dev at @s run function scene:go
+wait 6
+server execute as Dev at @s run function scene:night
+server execute as Dev at @s run function scene:make_boil
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 4.5
+server tick step 3
+wait .7
+shot boil-night-3
+server tick step 5
+wait .7
+shot boil-night-8
+server tick step 6
+wait .7
+shot boil-night-14
+server tick step 10
+wait .7
+shot boil-night-24
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:night
+server execute as Dev at @s run function scene:make_melt
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 3
+wait .7
+shot melt-night-3
+server tick step 6
+wait .7
+shot melt-night-9
+server tick step 7
+wait .7
+shot melt-night-16
+server tick step 8
+wait .7
+shot melt-night-24
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:night
+server execute as Dev at @s run function scene:make_freeze
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 3
+wait .7
+shot freeze-night-3
+server tick step 6
+wait .7
+shot freeze-night-9
+server tick step 7
+wait .7
+shot freeze-night-16
+server tick step 14
+wait .7
+shot freeze-night-30
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:night
+server execute as Dev at @s run function scene:make_felt
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 4
+wait .7
+shot felt-night-4
+server tick step 8
+wait .7
+shot felt-night-12
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:night
+server execute as Dev at @s run function scene:make_hiss
+wait 1
+server execute as Dev at @s run function scene:go
+wait 2.6
+wait .35
+shot hiss-night-00
+wait .35
+shot hiss-night-01
+wait .35
+shot hiss-night-02
+wait .35
+shot hiss-night-03
+wait .35
+shot hiss-night-04
+wait .35
+shot hiss-night-05
+wait .35
+shot hiss-night-06
+wait .35
+shot hiss-night-07
+wait .35
+shot hiss-night-08
+wait .35
+shot hiss-night-09
+wait .35
+shot hiss-night-10
+wait .35
+shot hiss-night-11
+server execute as Dev at @s run function scene:night
+server execute as Dev at @s run function scene:make_signs
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:signs
+wait .5
+server tick step 4
+wait .7
+shot signs-night-4
+server tick step 6
+wait .7
+shot signs-night-10
+server tick step 8
+wait .7
+shot signs-night-18
+server tick step 10
+wait .7
+shot signs-night-28
+server tick step 12
+wait .7
+shot signs-night-40
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:day
+server execute as Dev at @s run function scene:make_signs
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:signs
+wait .5
+server tick step 4
+wait .7
+shot signs-day-4
+server tick step 6
+wait .7
+shot signs-day-10
+server tick step 8
+wait .7
+shot signs-day-18
+server tick step 10
+wait .7
+shot signs-day-28
+server tick step 12
+wait .7
+shot signs-day-40
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:day
+server execute as Dev at @s run function scene:make_boil
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 4.5
+server tick step 8
+wait .7
+shot boil-day-8
+server tick step 6
+wait .7
+shot boil-day-14
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:day
+server execute as Dev at @s run function scene:make_melt
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 9
+wait .7
+shot melt-day-9
+server tick step 7
+wait .7
+shot melt-day-16
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:day
+server execute as Dev at @s run function scene:make_freeze
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 9
+wait .7
+shot freeze-day-9
+server tick step 7
+wait .7
+shot freeze-day-16
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:night
+server execute as Dev at @s run function scene:make_seep
+wait 1
+server execute as Dev at @s run function scene:press
+wait 7
+shot seep-night-0
+wait 1.5
+shot seep-night-1
+wait 1.5
+shot seep-night-2
+wait 1.5
+server execute as Dev at @s run function scene:day
+wait 1
+shot seep-day
+server execute as Dev at @s run function scene:unseep
+wait 1

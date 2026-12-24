@@ -27,7 +27,7 @@ final class SettledImpactReceiptTest {
         var value = new SettledImpactPayload(200, Level.NETHER.location(), Kind.DIRECTED, PresentationElement.ICE,
                 Medium.WATER, start, impact, center, 3.25F, .425F);
         assertRoundTrip(value);
-        assertEquals(5, value.visualTicks());
+        assertEquals(1, value.visualTicks());
         assertEquals(start, value.start());
         assertEquals(impact, value.impact());
         assertEquals(center, value.areaCenter());
@@ -55,14 +55,14 @@ final class SettledImpactReceiptTest {
 
     @Test
     void actualMeasuredEffectControlsStrengthAndNoUnapprovedDraftCanFinish() {
-        assertEquals(.25F, SettledCastPresentation.measuredStrength(5, 0));
-        assertEquals(.6F, SettledCastPresentation.measuredStrength(2, 2.4), 1e-6F);
-        assertEquals(1, SettledCastPresentation.measuredStrength(75, 20));
-        assertEquals(0, SettledCastPresentation.measuredStrength(0, 0));
-        assertEquals(0, SettledCastPresentation.measuredStrength(-1, 1));
-        assertEquals(0, SettledCastPresentation.measuredStrength(Double.NaN, 1));
-        assertEquals(0, SettledCastPresentation.measuredStrength(1, Double.POSITIVE_INFINITY));
-        assertNull(SettledCastPresentation.finish(null, 20, 4));
+        assertEquals(5 * 2.56 / 96, SettledCastPresentation.measuredStrength(5, 0, 1), 1e-6);
+        assertEquals((2 * 2.56 + 16 * .5 * 1.44) / 96, SettledCastPresentation.measuredStrength(2, 1.2, .5), 1e-6, "harm and motion are one energy");
+        assertEquals(1, SettledCastPresentation.measuredStrength(75, 20, 1));
+        assertEquals(0, SettledCastPresentation.measuredStrength(0, 0, 1));
+        assertEquals(0, SettledCastPresentation.measuredStrength(-1, 1, 1));
+        assertEquals(0, SettledCastPresentation.measuredStrength(Double.NaN, 1, 1));
+        assertEquals(0, SettledCastPresentation.measuredStrength(1, Double.POSITIVE_INFINITY, 1));
+        assertNull(SettledCastPresentation.finish(null, 1, java.util.List.of()));
         assertFalse(SettledCastPresentation.observesTarget(null, null));
         assertNull(SettledCastPresentation.captureLocal(null, Vec3.ZERO, PresentationElement.AIR, 4));
         assertNull(SettledCastPresentation.captureDirected(null, null, Vec3.ZERO, PresentationElement.FIRE, 3));

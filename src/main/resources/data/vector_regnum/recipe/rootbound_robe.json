@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "W W",
+    "WTW",
+    "WWW"
+  ],
+  "key": {
+    "W": {
+      "item": "minecraft:green_wool"
+    },
+    "T": {
+      "item": "minecraft:moss_block"
+    }
+  },
+  "result": {
+    "id": "vector_regnum:rootbound_robe",
+    "count": 1
+  }
+}

@@ -29,7 +29,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.core.physics.LocalManaExchange;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
 import vectorregnum.neoforge.progression.ProgressionContent;
@@ -270,7 +270,7 @@ public final class ManaExchangeRouteGameTests {
             test.assertTrue(!key.equals(MultiplayerLifecycleService.key(world,focus))
                             && !key.equals(MultiplayerLifecycleService.key(world,node)),
                     "only the far independent copper receiver column is private");
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var change=data.ledger().claim(key,claimant,"",ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(change.accepted() && data.replace(change.ledger()),"real foreign receiver claim");
             claim=key;
@@ -278,7 +278,7 @@ public final class ManaExchangeRouteGameTests {
 
         void releaseClaim() {
             if (claim==null) return;
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var released=data.ledger().release(claim,claimant,false);
             if (released.accepted()) data.replace(released.ledger());
             claim=null;
@@ -289,8 +289,13 @@ public final class ManaExchangeRouteGameTests {
             test.assertTrue(chunk!=null,"fixture will not force a missing chunk");
             if (!before.containsKey(pos)) {
                 var old=chunk.getBlockState(pos);
+                // The route leaves its own plot. This batch runs alone, so a device out there was left by a test that is over.
+                if (old.hasBlockEntity() && world.getServer() instanceof net.minecraft.gametest.framework.GameTestServer) {
+                    world.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
+                    old=chunk.getBlockState(pos);
+                }
                 test.assertTrue(!old.hasBlockEntity() && chunk.getBlockEntities().get(pos)==null,
-                        "fixture won't overwrite a prior block entity");
+                        "fixture won't overwrite a prior block entity: " + old + " at " + pos + ", test at " + test.absolutePos(BlockPos.ZERO));
                 before.put(pos,old);
             }
             world.setBlock(pos,state,Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);

@@ -1,0 +1,20 @@
+{
+  "type": "vector_regnum:alloy_on_handle",
+  "pattern": [
+    "  A",
+    " S ",
+    "S  "
+  ],
+  "key": {
+    "A": {
+      "item": "vector_regnum:alloy_ingot"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "vector_regnum:alloy_staff",
+    "count": 1
+  }
+}

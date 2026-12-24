@@ -47,4 +47,29 @@ class ManaTransportRulesTest {
         assertEquals(target, result.destination());
         assertEquals(0, result.extracted());
     }
+
+    @Test
+    void aFullerSourcePushesHarderButDeliversTheSame() {
+        for (var tier : ManaTransportRules.ConduitTier.values()) for (var channel : ManaAffinity.values()) {
+            int full = -1, last = 0;
+            for (int level = 8; level >= 1; level--) {
+                var pending = new ManaReservoir(ManaReservoir.Tier.CRYSTAL_VIAL, ManaAffinity.FIRE, 100);
+                var target = new ManaReservoir(ManaReservoir.Tier.RUNED_CELL, channel, 0);
+                int ticks = 0, lost = 0;
+                while (pending.stored() > 0) {
+                    var step = ManaTransportRules.flow(pending, target, 100, 1, tier, level / 8.0);
+                    if (step.extracted() == 0) break;
+                    pending = step.source();
+                    target = step.destination();
+                    lost += step.dissipated();
+                    ticks++;
+                }
+                assertEquals(100, pending.stored() + target.stored() + lost, "every unit counted");
+                if (full < 0) full = target.stored();
+                assertEquals(full, target.stored(), tier + " to " + channel + " at " + level);
+                org.junit.jupiter.api.Assertions.assertTrue(ticks >= last, "a weaker source is never faster");
+                last = ticks;
+            }
+        }
+    }
 }

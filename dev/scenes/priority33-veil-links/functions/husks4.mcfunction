@@ -1,0 +1,4 @@
+summon husk 198.0 -60 204.8 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Health:500f,NoAI:1b,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.knockback_resistance",base:1}]}
+summon husk 199.6 -60 205.4 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Health:500f,NoAI:1b,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.knockback_resistance",base:1}]}
+summon husk 201.4 -60 205.4 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Health:500f,NoAI:1b,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.knockback_resistance",base:1}]}
+summon husk 203.0 -60 204.8 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Health:500f,NoAI:1b,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.knockback_resistance",base:1}]}

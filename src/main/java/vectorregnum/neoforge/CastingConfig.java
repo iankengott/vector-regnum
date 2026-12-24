@@ -28,6 +28,7 @@ public final class CastingConfig {
     private static final ModConfigSpec.IntValue MAXIMUM_PER_KIND;
     private static final ModConfigSpec.IntValue MAXIMUM_TOTAL;
     private static final ModConfigSpec.IntValue MAXIMUM_RITUAL_OFFERING;
+    private static final ModConfigSpec.BooleanValue LEY_WARMS_GROUND;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -73,11 +74,18 @@ public final class CastingConfig {
         MAXIMUM_RITUAL_OFFERING = builder.defineInRange("ritual_offering_units",
                 DEFAULTS.maxOfferingUnits(), 1, 64);
         builder.pop();
+
+        builder.comment("Natural mana outside of casts.").push("world");
+        LEY_WARMS_GROUND = builder.comment("Strong natural currents warm the open ground near players. Off, that ground cools within minutes.")
+                .define("ley_warms_ground", true);
+        builder.pop();
         SPEC = builder.build();
     }
 
     private CastingConfig() {
     }
+
+    public static boolean leyWarmsGround() { return !SPEC.isLoaded() || LEY_WARMS_GROUND.get(); }
 
     public static CastingPolicy policy() {
         BalanceTuning tuning = tuning();

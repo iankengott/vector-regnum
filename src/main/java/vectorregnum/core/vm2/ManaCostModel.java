@@ -46,6 +46,9 @@ public final class ManaCostModel {
 
     public record Breakdown(double base, double physicalWork, double range, double duration,
             double rarity, double memory, double perception, double controlFlow, double total) {
+        /** What the cast uses up at once. The rest is time: it is set aside, and what holds nothing gets it back. */
+        public double atOnce() { return total - duration; }
+
         public Breakdown {
             finiteNonNegative(base, "base"); finiteNonNegative(physicalWork, "physicalWork");
             finiteNonNegative(range, "range"); finiteNonNegative(duration, "duration");

@@ -42,7 +42,7 @@ class QuasarEmitterVocabularyTest {
                     .map(Path::toString)
                     .map(id -> id.substring(0, id.length() - ".json".length()))
                     .collect(java.util.stream.Collectors.toSet());
-            assertEquals(59, actual.size());
+            assertEquals(74, actual.size());
             assertEquals(REQUIRED_EMITTERS, actual);
         }
     }
@@ -75,6 +75,25 @@ class QuasarEmitterVocabularyTest {
         }
     }
 
+    /** Veil draws a new particle white until its first tick unless a constant colour is set at birth. */
+    @Test
+    void everyParticleHasItsColourFromBirth() throws IOException {
+        try (Stream<Path> files = Files.walk(QUASAR_ROOT.resolve("modules/particle_data"))) {
+            for (Path file : files.filter(entry -> entry.toString().endsWith(".json")).toList()) {
+                List<JsonObject> colours = new java.util.ArrayList<>();
+                JsonParser.parseString(Files.readString(file)).getAsJsonObject().getAsJsonArray("modules")
+                        .forEach(module -> {
+                            if (module.getAsJsonObject().get("module").getAsString().equals("color")) {
+                                colours.add(module.getAsJsonObject());
+                            }
+                        });
+                assertEquals(2, colours.size(), file.toString());
+                assertEquals("0", colours.getFirst().get("interpolant").getAsString(), file.toString());
+                assertEquals(colours.getFirst().get("gradient"), colours.getLast().get("gradient"), file.toString());
+            }
+        }
+    }
+
     private static void assertReferenceExists(Path emitter, String id, String resourceFolder) {
         if (!id.startsWith("vector_regnum:")) return;
         Path resource = QUASAR_ROOT.resolve(resourceFolder
@@ -90,8 +109,10 @@ class QuasarEmitterVocabularyTest {
             ids.add("ring/" + element);
             ids.add("beam/" + element);
             ids.add("burst/" + element);
+            ids.add("mark/" + element);
         }
         ids.add("smoke");
+        ids.add("steam");
         ids.add("spark");
         ids.add("light_motif");
         return java.util.Collections.unmodifiableSet(ids);

@@ -69,9 +69,9 @@ final class CarriedManaWorldFixture {
     private Idle idle;
     private long lastEvaluatedTick=Long.MIN_VALUE;
 
-    private CarriedManaWorldFixture(ServerPlayer actor,Provision expected,Row opening,AirSite first,AirSite second,
+    private CarriedManaWorldFixture(ServerPlayer actor,Ledger ledger,AirSite first,AirSite second,
             CarriedManaTrialSavedData backing,CarriedManaFixtureStackLease stackLease) {
-        provision=expected;
+        provision=ledger.row.provision();
         owner=new WeakReference<>(actor);
         connection=new WeakReference<>(actor.connection);
         level=new WeakReference<>(actor.serverLevel());
@@ -80,11 +80,16 @@ final class CarriedManaWorldFixture {
         this.backing=backing;
         this.stackLease=stackLease;
         linkedRole=stackLease==null ? null : new LinkedRole(this);
+        current=ledger;
+    }
+
+    private static Ledger initialLedger(Row opening) {
+        var expected=opening.provision();
         var model=new State(new Snapshot(GRID,List.of(
                 new CellState(opening.firstQ(),expected.firstReferenceQ(),LocalManaExchange.AMBIENT_MOBILITY_Q8),
                 new CellState(opening.secondQ(),expected.secondReferenceQ(),LocalManaExchange.AMBIENT_MOBILITY_Q8)),
                 NO_OTHER_STOCK),new FixtureCarrier(opening.carrierQ(),expected.carrierReferenceQ(),expected.carrierCapacityQ()));
-        current=new Ledger(opening,model);
+        return new Ledger(opening,model);
     }
 
     /**
@@ -118,7 +123,7 @@ final class CarriedManaWorldFixture {
             Row exactOpening,CarriedManaTrialSavedData backing,CarriedManaFixtureStackLease exactLease) {
         if (backing==null || exactOpening==null || !live(actor)) return Optional.empty();
         synchronized (backing) {
-            if (backing.current().orElse(null)!=exactOpening) return Optional.empty();
+            if (!backing.authorizes(exactOpening)) return Optional.empty();
             return open(actor,independentlyExpected,exactOpening,backing,exactLease);
         }
     }
@@ -141,7 +146,7 @@ final class CarriedManaWorldFixture {
         var first=capture(actor,a);
         var second=capture(actor,b);
         if (first==null || second==null) return Optional.empty();
-        var fixture=new CarriedManaWorldFixture(actor,independentlyExpected,exactOpening,first,second,backing,exactLease);
+        var fixture=new CarriedManaWorldFixture(actor,initialLedger(exactOpening),first,second,backing,exactLease);
         if (!fixture.authorized(actor)) return Optional.empty();
         var registered=BOOKS.computeIfAbsent(server,ignored->new ArrayList<>());
         if (exactLease!=null && !exactLease.attachRole(actor,fixture.linkedRole)) return Optional.empty();
@@ -247,7 +252,7 @@ final class CarriedManaWorldFixture {
 
     /**
      * An explicit one-time enrollment on the existing exact stock, never a
-     * region opener or the addition of a global tick listener. Same chunk only.
+     * region opener or the addition of a global tick listener. Both contacts must be block-ticking.
      */
     Optional<Idle> enrollIdle(ServerPlayer actor,Row exactPrior) {
         if (stackLease!=null || idle!=null || exactPrior==null || current.row!=exactPrior || !exactPrior.hasSuccessorRevision()
@@ -285,13 +290,14 @@ final class CarriedManaWorldFixture {
             if (world==null || event.getServer()!=world.getServer() || !event.getServer().isSameThread())
                 return Optional.empty();
             var actor=fixture.owner.get();
-            if (fixture.sealed || !fixture.sameOwner(actor)) {
-                stopped=true;
+            if (fixture.sealed) return Optional.empty();
+            if (!fixture.sameOwner(actor)) {
+                fixture.retire();
                 return Optional.empty();
             }
             long now=world.getGameTime();
             if (now<0 || now<lastPost) {
-                stopped=true; // No clock-reset resurrection or replay.
+                fixture.retire(); // No clock-reset resurrection or replay.
                 return Optional.empty();
             }
             if (now==lastPost) return Optional.empty();
@@ -314,17 +320,57 @@ final class CarriedManaWorldFixture {
         }
     }
 
+    /**
+     * Exchange the live idle scope for a fresh contact after chunk replacement.
+     * The private ambient ledger survives in this process. Neither a disk row
+     * nor an item can establish that continuity. Enrollment is explicit again.
+     */
+    Optional<CarriedManaWorldFixture> reconnectAmbient(ServerPlayer actor, Idle previous, Row exactPrior) {
+        if (!sameOwner(actor) || sealed || backing==null || stackLease!=null
+                || previous==null || previous!=idle || previous.stopped
+                || exactPrior!=current.row || exactPrior.carrierQ()!=0 || !exactPrior.hasSuccessorRevision()
+                || contact(actor.blockPosition(),first.position,second.position)<0) return Optional.empty();
+        var world=actor.serverLevel();
+        long now=world.getGameTime();
+        if (now<previous.lastPost || now<=lastEvaluatedTick || !blockTicking(world)) return Optional.empty();
+        var a=capture(actor,first.position);
+        var b=capture(actor,second.position);
+        if (a==null || b==null || a.state!=first.state || b.state!=second.state
+                || (a.chunk.get()==first.chunk.get() && b.chunk.get()==second.chunk.get())) return Optional.empty();
+
+        var book=BOOKS.get(world.getServer());
+        int slot=book==null ? -1 : book.indexOf(this);
+        if (slot<0) return Optional.empty();
+        synchronized (backing) {
+            if (!backing.authorizes(exactPrior)) return Optional.empty();
+            var next=new CarriedManaWorldFixture(actor,current,a,b,backing,null);
+            if (!next.authorized(actor)) return Optional.empty();
+            // Move the existing ledger and its single registry slot. Old callbacks
+            // cannot spend against the new contacts, even before the next Post.
+            next.lastEvaluatedTick=now;
+            previous.stopped=true;
+            sealed=true;
+            book.set(slot,next);
+            return Optional.of(next);
+        }
+    }
+
     private boolean blockTicking(ServerLevel world) {
         long a=ChunkPos.asLong(first.position), b=ChunkPos.asLong(second.position);
-        return a==b && world.getChunkSource().isPositionTicking(a);
+        return world.getChunkSource().isPositionTicking(a) && (a==b || world.getChunkSource().isPositionTicking(b));
     }
 
     boolean close(ServerPlayer actor) {
         if (sealed || !sameOwner(actor)) return false;
-        sealed=true;
-        if (idle!=null) idle.stopped=true;
+        retire();
         if (stackLease!=null) stackLease.close(actor);
         return true;
+    }
+
+    private void retire() {
+        sealed=true;
+        if (idle!=null) idle.stopped=true;
+        if (backing!=null) backing.retire();
     }
 
     private Step beginStep(ServerPlayer actor,Row exactPrior) {
@@ -390,7 +436,7 @@ final class CarriedManaWorldFixture {
     private boolean authorized(ServerPlayer actor) {
         return !sealed && sameOwner(actor) && (stackLease==null || stackLease.currentFor(actor))
                 && sameAir(actor,first) && sameAir(actor,second)
-                && (backing==null || backing.current().orElse(null)==current.row);
+                && (backing==null || backing.authorizes(current.row));
     }
 
     private boolean sameOwner(ServerPlayer actor) {

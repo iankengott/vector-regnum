@@ -8,26 +8,29 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import vectorregnum.core.EffectCommand;
 import vectorregnum.core.Element;
-import vectorregnum.core.WildMagicCategory;
+import vectorregnum.core.physics.ThrownMatter;
+import vectorregnum.core.physics.Strike;
 import vectorregnum.core.security.WildMagicEnvelope;
 import vectorregnum.core.circle.CircleDiagnostic;
 import vectorregnum.core.circle.MagicCircle;
+import vectorregnum.core.circle.NestedCircle;
 import vectorregnum.core.circle.PlacedSigil;
 import vectorregnum.core.presentation.PresentationElement;
 import vectorregnum.core.presentation.PresentationParticleStyle;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
+import vectorregnum.neoforge.presentation.CastStagePayload;
 import vectorregnum.neoforge.presentation.CirclePreviewPayload;
 import vectorregnum.neoforge.presentation.ServerTraces;
+import vectorregnum.neoforge.presentation.SpellAuraPayload;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -45,7 +48,7 @@ import java.util.stream.Collectors;
 public final class SpellVisualManager {
     static final int DEV_SHOWCASE_DURATION_TICKS = 300;
     static final int MAX_ACTIVE_VISUALS = 96;
-    private static final int MAX_PREVIEW_SIGILS = CirclePreviewPayload.MAX_SIGILS;
+    private static final double PROJECTILE_RANGE = 24.75;
     private static final List<ActiveVisual> ACTIVE = new ArrayList<>();
     private static boolean initialized;
 
@@ -59,32 +62,55 @@ public final class SpellVisualManager {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
-        ServerTraces.tickBudget(server.overworld().getGameTime());
         tick(server);
+        SpellFlights.tick();
+        SpellAuras.tick();
+        ServerTraces.flush(server);
     }
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         ACTIVE.clear();
+        ServerTraces.clear();
+        SpellAuras.clear();
+        SpellFlights.clear();
         initialized = false;
     }
 
-    public static void apply(ServerPlayer caster, EffectCommand command) {
+    public static void apply(ServerPlayer caster, EffectCommand command) { apply(caster, command, 0); }
+
+    /** @param spilled mana that got out of a spell that came apart */
+    static void apply(ServerPlayer caster, EffectCommand command, double spilled) {
         if (caster == null || command == null || ACTIVE.size() >= MAX_ACTIVE_VISUALS) return;
         switch (command) {
             case EffectCommand.Projectile projectile -> {
-                ACTIVE.add(new ProjectileVisual(caster, projectile));
-                caster.playSound(SoundEvents.BLAZE_SHOOT, 0.8F, 1.15F);
+                shoot(caster, projectile);
+                ServerTraces.sound(caster, SoundEvents.BLAZE_SHOOT, Strike.loudness(projectile.energy()), 1.15F);
             }
             case EffectCommand.Aura aura -> {
                 ACTIVE.add(new AuraVisual(caster, aura));
-                caster.playSound(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.0F, 0.8F);
+                ServerTraces.sound(caster, SoundEvents.AMETHYST_BLOCK_RESONATE, Strike.loudness(aura.energy()), 0.8F);
             }
             case EffectCommand.WildMagic wildMagic -> {
-                ACTIVE.add(new WildMagicVisual(caster, wildMagic));
-                caster.playSound(SoundEvents.EVOKER_PREPARE_SUMMON, 1.0F, 0.65F);
+                ACTIVE.add(new WildMagicVisual(caster, wildMagic, spilled));
+                ServerTraces.sound(caster, SoundEvents.EVOKER_PREPARE_SUMMON, Math.max(.4F, Strike.loudness(spilled)), 0.65F);
             }
         }
+    }
+
+    /** Matter flies as fast as its weight lets it. Light, a discharge or raw mana is at the end of its way at once. */
+    private static void shoot(ServerPlayer caster, EffectCommand.Projectile command) {
+        var element = command.element().orElse(Element.ARCANE);
+        double power = command.magnitude(), margin = Math.clamp(command.radius(), .4, 2.5);
+        var matter = ThrownMatter.of(element, power, command.energy());
+        var eye = toMinecraft(command.origin());
+        SpellFlights.launch(caster, element, matter == null ? new ThrownMatter(0, .16 + .04 * Math.min(4, power), PROJECTILE_RANGE) : matter, command.energy(),
+                toMinecraft(command.origin()), toMinecraft(command.direction()), PROJECTILE_RANGE, margin, landing -> {
+                    if (landing.body() == null || !(landing.body().getEntity() instanceof LivingEntity target) || !SpellSecurityPolicy.canAffectEntity(caster, target)) return false;
+                    SpellStrikes.deliver(caster, target, element, Strike.bolt(element, power, command.energy(), landing.at().distanceTo(eye), SpellStrikes.body(target)),
+                            landing.normal().scale(-1));
+                    return false;
+                });
     }
 
     public static void startShowcase(ServerPlayer player) {
@@ -103,20 +129,20 @@ public final class SpellVisualManager {
                 DEV_SHOWCASE_DURATION_TICKS, world.getGameTime()));
     }
 
-    public static void showAuthoredCircle(
-            ServerPlayer player, MagicCircle circle, List<CircleDiagnostic> diagnostics) {
-        broadcastPreview(player, circle, diagnostics, null, null);
+    public static void showAuthoredCircle(ServerPlayer player, MagicCircle circle,
+            List<CircleDiagnostic> diagnostics, double rimLoad) {
+        broadcastPreview(player, circle, diagnostics, rimLoad, null, null);
     }
 
     public static void showAuthoredCircleAt(ServerPlayer player, MagicCircle circle,
-            List<CircleDiagnostic> diagnostics, Vec3 center) {
-        broadcastPreview(player, circle, diagnostics, center, null);
+            List<CircleDiagnostic> diagnostics, double rimLoad, Vec3 center) {
+        broadcastPreview(player, circle, diagnostics, rimLoad, center, null);
     }
 
     /** Draws a fixed editor preview parallel to a server-captured block face. */
     public static void showAuthoredCircleOnFace(ServerPlayer player, MagicCircle circle,
-            List<CircleDiagnostic> diagnostics, Vec3 center, Direction face) {
-        broadcastPreview(player, circle, diagnostics, center, face);
+            List<CircleDiagnostic> diagnostics, double rimLoad, Vec3 center, Direction face) {
+        broadcastPreview(player, circle, diagnostics, rimLoad, center, face);
     }
 
     private static void tick(MinecraftServer server) {
@@ -136,7 +162,7 @@ public final class SpellVisualManager {
 
     /** Broadcasts one verified circle descriptor; the client animates it locally. */
     private static void broadcastPreview(ServerPlayer player, MagicCircle circle,
-            List<CircleDiagnostic> diagnostics, Vec3 anchoredCenter, Direction anchorFace) {
+            List<CircleDiagnostic> diagnostics, double rimLoad, Vec3 anchoredCenter, Direction anchorFace) {
         ServerLevel world = player.serverLevel();
         Vec3 forward;
         Vec3 right;
@@ -157,6 +183,23 @@ public final class SpellVisualManager {
         }
         Vec3 center = authoredPreviewCenter(player.getEyePosition(), forward,
                 anchoredCenter, anchorFace != null);
+        // Each edit redraws the page in the author's hands. A cast at a place of its own leaves the others alone.
+        long id = anchoredCenter == null || anchorFace != null ? editorPreview(player.getUUID()) : ServerTraces.nextInstanceId();
+        ServerTraces.circlePreview(world, describe(id, circle, diagnostics,
+                rimLoad, center, right, up, world.getGameTime()));
+    }
+
+    /** One drawing for each author, out of the way of the numbers counted up from one. */
+    static long editorPreview(java.util.UUID author) {
+        return (author.getMostSignificantBits() ^ author.getLeastSignificantBits()) >>> 2 | 1L << 62;
+    }
+
+    /** A page still to be described, and the position that holds it. */
+    private record Inside(MagicCircle circle, int parent, int position, int depth) { }
+
+    /** Everything one page shows, within what a preview may hold. */
+    static CirclePreviewPayload describe(long id, MagicCircle circle, List<CircleDiagnostic> diagnostics,
+            double rimLoad, Vec3 center, Vec3 right, Vec3 up, long seed) {
         Set<vectorregnum.core.circle.CircleCoordinate> errors = diagnostics.stream()
                 .filter(diagnostic -> diagnostic.severity() == CircleDiagnostic.Severity.ERROR)
                 .flatMap(diagnostic -> diagnostic.location().stream())
@@ -166,21 +209,38 @@ public final class SpellVisualManager {
         for (int ring = 0; ring < ringCount; ring++) {
             radii.add((float) radius(ring, circle));
         }
-        List<CirclePreviewPayload.SigilDot> sigils = new ArrayList<>(MAX_PREVIEW_SIGILS);
-        for (PlacedSigil placed : circle.executionOrder()) {
-            if (sigils.size() >= MAX_PREVIEW_SIGILS) break;
-            int coordinateRing = placed.coordinate().ring();
-            if (coordinateRing >= ringCount) continue;
-            int visual = errors.contains(placed.coordinate())
-                    ? CirclePreviewPayload.VISUAL_FAULT : visualFor(placed.type());
-            sigils.add(new CirclePreviewPayload.SigilDot(coordinateRing,
-                    placed.coordinate().clockwiseSlot(), visual));
+        List<CirclePreviewPayload.SigilDot> own = List.of();
+        List<CirclePreviewPayload.NestedPage> nested = new ArrayList<>();
+        int room = CirclePreviewPayload.MAX_SIGILS, included = 0;
+        // Shallow pages come first, so a deep one never takes their place.
+        var open = new ArrayDeque<Inside>();
+        open.add(new Inside(circle, -1, 0, 0));
+        for (int index = -1; !open.isEmpty(); index++) {
+            var page = open.remove();
+            List<CirclePreviewPayload.SigilDot> sigils = new ArrayList<>();
+            for (PlacedSigil placed : page.circle().executionOrder()) {
+                if (sigils.size() >= room) break;
+                int visual = index < 0 && errors.contains(placed.coordinate())
+                        ? CirclePreviewPayload.VISUAL_FAULT : visualFor(placed.type());
+                var inner = NestedCircle.in(placed);
+                if (inner != null && page.depth() < CirclePreviewPayload.MAX_DEPTH
+                        && included < CirclePreviewPayload.MAX_NESTED) {
+                    included++;
+                    open.add(new Inside(inner, index, sigils.size(), page.depth() + 1));
+                    if (visual != CirclePreviewPayload.VISUAL_FAULT) visual = CirclePreviewPayload.VISUAL_CIRCLE;
+                }
+                sigils.add(new CirclePreviewPayload.SigilDot(placed.coordinate().ring(),
+                        placed.coordinate().clockwiseSlot(), visual, CirclePreviewPayload.sendableId(placed.type())));
+            }
+            room -= sigils.size();
+            if (index < 0) own = sigils;
+            else nested.add(new CirclePreviewPayload.NestedPage(page.parent(), page.position(),
+                    page.circle().ringCount(), page.circle().slotsPerRing(), sigils));
         }
-        ServerTraces.circlePreview(world, new CirclePreviewPayload(
-                ServerTraces.nextInstanceId(), false,
+        return new CirclePreviewPayload(id, false,
                 center.x, center.y, center.z, right.x, right.y, right.z, up.x, up.y, up.z,
                 radii, Math.min(circle.slotsPerRing(), CirclePreviewPayload.MAX_SLOTS_PER_RING),
-                sigils, DEV_SHOWCASE_DURATION_TICKS, world.getGameTime()));
+                own, DEV_SHOWCASE_DURATION_TICKS, seed, (float) rimLoad, nested);
     }
 
     static Vec3 authoredPreviewCenter(Vec3 eye, Vec3 forward, Vec3 anchor, boolean fixedFace) {
@@ -192,7 +252,9 @@ public final class SpellVisualManager {
         return anchor;
     }
 
-    private static int visualFor(String type) {
+    static int visualFor(String sigil) {
+        // The shared semantic sigils mean the same as their older twins, so they look the same.
+        String type = sigil.startsWith("VM_SEM_") ? sigil.substring("VM_SEM_".length()) : sigil;
         if (type.startsWith("ELEMENT_")) {
             return Element.fromId(type.substring("ELEMENT_".length()))
                     .map(SpellVisualManager::visualForElement)
@@ -234,11 +296,11 @@ public final class SpellVisualManager {
     private static boolean casterAvailable(ServerPlayer caster, ServerLevel world) {
         return caster != null && !caster.isRemoved() && caster.isAlive()
                 && caster.serverLevel() == world
-                && caster.getServer().getPlayerList().getPlayer(caster.getUUID()) == caster
+                && SpellCasters.isCurrent(caster)
                 && world.isLoaded(caster.blockPosition());
     }
 
-    private static PresentationElement trailElement(Element element) {
+    static PresentationElement trailElement(Element element) {
         return switch (element) {
             case FIRE -> PresentationElement.FIRE;
             case ICE -> PresentationElement.ICE;
@@ -257,80 +319,23 @@ public final class SpellVisualManager {
         };
     }
 
-    private static final class ProjectileVisual implements ActiveVisual {
-        private static final int CADENCE_TICKS = 2;
-        private final ServerPlayer caster;
-        private final ServerLevel world;
-        private final Vec3 origin;
-        private final Vec3 direction;
-        private final Element element;
-        private final double radius;
-        private final double magnitude;
-        private int age;
-
-        private ProjectileVisual(ServerPlayer caster, EffectCommand.Projectile command) {
-            this.caster = caster;
-            this.world = caster.serverLevel();
-            this.origin = toMinecraft(command.origin());
-            this.direction = toMinecraft(command.direction()).normalize();
-            this.element = command.element().orElse(Element.ARCANE);
-            this.radius = Math.max(0.4, Math.min(command.radius(), 2.5));
-            this.magnitude = command.magnitude();
-        }
-
-        @Override
-        public boolean tick() {
-            if (age++ >= 45 || !casterAvailable(caster, world)) {
-                return false;
-            }
-            Vec3 position = origin.add(direction.scale(age * 0.55));
-            Vec3 previous = origin.add(direction.scale((age - 1) * 0.55));
-            HitResult blockHit = world.clip(new ClipContext(
-                    previous,
-                    position,
-                    ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.NONE,
-                    caster));
-            if (blockHit.getType() != HitResult.Type.MISS) {
-                Vec3 hitPosition = blockHit.getLocation();
-                ServerTraces.burst(world, hitPosition, PresentationParticleStyle.SMOKE,
-                        trailElement(element), 0.5F, 0.7F, 12);
-                return false;
-            }
-            if (age % CADENCE_TICKS == 0) {
-                ServerTraces.motes(world, position, PresentationParticleStyle.MOTES,
-                        trailElement(element), (float) (radius * 0.5), 0.85F, 10);
-                ServerTraces.motes(world, position, PresentationParticleStyle.END_ROD,
-                        PresentationElement.ARCANE, 0.08F, 0.4F, 8);
-            }
-            List<LivingEntity> hits = world.getEntitiesOfClass(
-                    LivingEntity.class,
-                    new AABB(position, position).inflate(radius),
-                    entity -> entity != caster && entity.isAlive()
-                            && SpellSecurityPolicy.canAffectEntity(caster, entity));
-            if (!hits.isEmpty()) {
-                LivingEntity target = hits.getFirst();
-                target.hurt(world.damageSources().magic(), (float) Math.min(40.0, 4.0 * magnitude));
-                if (element == Element.FIRE) {
-                    target.igniteForSeconds((float) Math.min(10.0, 3.0 * magnitude));
-                } else if (element == Element.ICE) {
-                    target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 1));
-                }
-                ServerTraces.burst(world, position, PresentationParticleStyle.EXPLOSION,
-                        trailElement(element), 0.8F, 1.0F, 10);
-                return false;
-            }
-            return true;
-        }
-    }
-
+    /**
+     * Work that spreads from the caster. The spell gives it the same energy every tick, so the area it has reached grows
+     * evenly and its edge gets slower: half the way takes a quarter of the time. Everybody is struck once, when it
+     * comes to them.
+     */
     private static final class AuraVisual implements ActiveVisual {
+        private static final int SPREADS = 32;
         private final ServerPlayer caster;
         private final ServerLevel world;
         private final Vec3 center;
         private final Element element;
         private final double targetRadius;
-        private final double magnitude;
+        private final double magnitude, energy;
+        /** What nobody has taken up yet. */
+        private double left;
+        private final Set<java.util.UUID> struck = new java.util.HashSet<>();
+        private int age;
 
         private AuraVisual(ServerPlayer caster, EffectCommand.Aura command) {
             this.caster = caster;
@@ -339,47 +344,37 @@ public final class SpellVisualManager {
             this.element = command.element().orElse(Element.ARCANE);
             this.targetRadius = Math.max(1.0, Math.min(command.radius(), 12.0));
             this.magnitude = command.magnitude();
-            // One authoritative ring descriptor replaces per-tick particle streaming;
-            // clients grow the ring across the aura window themselves.
-            ServerTraces.ring(this.world, this.center, (float) this.targetRadius,
-                    trailElement(this.element), 80, 0.8F);
+            this.energy = this.left = command.energy();
+            long shown = SpellAuras.reach(world, center, targetRadius, () -> energy, trailElement(element), SPREADS, SPREADS + 1, null, () -> casterAvailable(caster, world));
+            // Clients that do not know the edge grow a plain ring. It takes half its time to get there.
+            ServerTraces.ring(this.world, shown, this.center, (float) this.targetRadius,
+                    trailElement(this.element), 2 * SPREADS, Math.max(.2F, Strike.width(energy)));
         }
 
         @Override
         public boolean tick() {
-            if (!casterAvailable(caster, world)) {
-                return false;
-            }
-            if (++age > 80) {
-                return false;
-            }
-            if (age == 32) {
-                applyBurst();
+            if (!casterAvailable(caster, world) || ++age > SPREADS) return false;
+            double reached = targetRadius * Math.sqrt(age / (double) SPREADS);
+            var waiting = world.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(targetRadius),
+                    entity -> entity != caster && entity.isAlive() && !struck.contains(entity.getUUID())
+                            && SpellReach.within(center, targetRadius, entity) && SpellSecurityPolicy.canAffectEntity(caster, entity));
+            // Everybody still in its reach gets an equal part of what is left, so it is shared however they move.
+            double part = left / Math.max(1, waiting.size());
+            for (LivingEntity target : waiting) {
+                if (!SpellReach.within(center, reached, target)) continue;
+                struck.add(target.getUUID());
+                left -= part;
+                var way = target.getBoundingBox().getCenter().subtract(center).multiply(1, 0, 1);
+                SpellStrikes.deliver(caster, target, element, Strike.place(element, magnitude, part, part / energy, way.length(), SpellStrikes.body(target)), way);
             }
             return true;
-        }
-
-        private int age;
-
-        private void applyBurst() {
-            List<LivingEntity> targets = world.getEntitiesOfClass(
-                    LivingEntity.class,
-                    new AABB(center, center).inflate(targetRadius, 2.5, targetRadius),
-                    entity -> entity != caster
-                            && entity.isAlive()
-                            && SpellSecurityPolicy.canAffectEntity(caster, entity)
-                            && entity.distanceToSqr(center) <= targetRadius * targetRadius);
-            for (LivingEntity target : targets) {
-                if (element == Element.ICE) {
-                    target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 140, 2));
-                }
-                target.hurt(world.damageSources().magic(), (float) Math.min(20.0, 2.0 * magnitude));
-            }
         }
     }
 
     private static final class WildMagicVisual implements ActiveVisual {
         private static final int CADENCE_TICKS = 4;
+        /** The older traces carry it too. Clients that are told what went off leave them out. */
+        private final long id = ServerTraces.nextInstanceId();
         private final ServerPlayer caster;
         private final ServerLevel world;
         private final EffectCommand.WildMagic command;
@@ -387,9 +382,12 @@ public final class SpellVisualManager {
         private final Vec3 origin;
         private final Vec3 violentDirection;
         private final WildMagicEnvelope envelope;
+        /** Mana that got out. It is loose now and does what loose mana does. Nothing else is done to the caster. */
+        private final double spilled;
         private int age;
 
-        private WildMagicVisual(ServerPlayer caster, EffectCommand.WildMagic command) {
+        private WildMagicVisual(ServerPlayer caster, EffectCommand.WildMagic command, double spilled) {
+            this.spilled = spilled;
             this.caster = caster;
             this.world = caster.serverLevel();
             this.command = command;
@@ -405,36 +403,32 @@ public final class SpellVisualManager {
             if (age++ >= envelope.durationTicks() || !casterAvailable(caster, world)) {
                 return false;
             }
-            if (age == 1 && command.category() == WildMagicCategory.INTERNAL_MANA_DETONATION) {
-                caster.hurt(world.damageSources().magic(), (float) envelope.magnitude());
-                ServerTraces.burst(world, origin, PresentationParticleStyle.EXPLOSION_EMITTER,
-                        PresentationElement.ARCANE, (float) envelope.radius(), 1.0F, 15);
-            }
+            if (age == 1) goOff();
             if (age % CADENCE_TICKS != 0) {
                 return true;
             }
             switch (command.category()) {
-                case INTERNAL_MANA_DETONATION -> ServerTraces.burst(world,
+                case INTERNAL_MANA_DETONATION -> ServerTraces.burst(world, id,
                         new Vec3(caster.getX(), caster.getY() + caster.getBbHeight() * 0.6,
                                 caster.getZ()),
                         PresentationParticleStyle.TOTEM, PresentationElement.ARCANE,
-                        1.2F, 0.9F, 8);
+                        1.2F, Math.max(.2F, Strike.width(spilled)), 8);
                 case UNSTRUCTURED_ELEMENT_BURST -> {
                     List<Vec3> points = new ArrayList<>(envelope.targetLimit());
                     for (int i = 0; i < envelope.targetLimit(); i++) {
                         points.add(origin.add(randomDirection(random)
                                 .scale(0.4 + random.nextDouble() * envelope.radius())));
                     }
-                    ServerTraces.burstAll(world, points, PresentationParticleStyle.WITCH,
+                    ServerTraces.burstAll(world, id, points, PresentationParticleStyle.WITCH,
                             PresentationElement.VOID, 0.25F, 0.7F, 10);
                 }
                 case VIOLENT_MISCAST -> {
                     Vec3 tip = origin.add(violentDirection.scale(
                             Math.min(envelope.radius(), age * 0.48)));
-                    ServerTraces.beam(world, origin, tip,
+                    ServerTraces.beam(world, id, origin, tip,
                             PresentationParticleStyle.LARGE_SMOKE, PresentationElement.VOID,
                             0.3F, 10, 0.8F);
-                    ServerTraces.beam(world, origin, tip,
+                    ServerTraces.beam(world, id, origin, tip,
                             PresentationParticleStyle.MOTES, PresentationElement.FIRE,
                             0.15F, 10, 0.6F);
                 }
@@ -443,6 +437,21 @@ public final class SpellVisualManager {
                         PresentationElement.ARCANE, 10, .8F);
             }
             return true;
+        }
+
+        /** What really happens happens once, and is told once. */
+        private void goOff() {
+            var element = command.element().map(SpellVisualManager::trailElement).orElse(PresentationElement.ARCANE);
+            switch (command.category()) {
+                case INTERNAL_MANA_DETONATION -> {
+                    SpellBursts.detonated(id, caster, spilled);
+                    ServerTraces.burst(world, id, origin, PresentationParticleStyle.EXPLOSION,
+                            PresentationElement.ARCANE, (float) envelope.radius(), Math.max(.2F, Strike.width(spilled)), 4);
+                }
+                case UNSTRUCTURED_ELEMENT_BURST -> SpellBursts.escaped(id, world, origin, element, envelope.radius());
+                case VIOLENT_MISCAST -> SpellBursts.miscast(id, world, origin, violentDirection.scale(envelope.radius()), element);
+                case COERCIVE_ATTENTION -> { }
+            }
         }
     }
 

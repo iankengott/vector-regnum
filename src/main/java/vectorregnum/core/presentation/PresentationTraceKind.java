@@ -19,7 +19,11 @@ public enum PresentationTraceKind {
     HEAT_FLOW,
     THERMAL_DIAL,
     MOTION,
-    OPTICAL;
+    OPTICAL,
+    /** Edges around a creature the caster sensed. */
+    SENSED_BODY,
+    /** Edges around a block the caster sensed, seen through other blocks. */
+    SENSED_BLOCK;
 
     private static final PresentationTraceKind[] VALUES = values();
 

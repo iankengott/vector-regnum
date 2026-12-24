@@ -67,8 +67,8 @@ public final class Priority28GameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND,
                 new ItemStack(ProgressionContent.manaCrystalShard()));
         context.useBlock(SOURCE_POS, player);
-        context.assertValueEqual(100.0, ManaData.capacity(player),
-                "one consumed capacity shard must add exactly 100 capacity");
+        context.assertValueEqual((double) vectorregnum.neoforge.progression.ManaDrawRules.CAPACITY_PER_SHARD, ManaData.capacity(player),
+                "one consumed capacity shard must add exactly its share of capacity");
         context.assertValueEqual(0.0, ManaData.available(player),
                 "growing capacity must not mint available mana");
         context.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty(),
@@ -288,7 +288,7 @@ public final class Priority28GameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND,
                 new ItemStack(ProgressionContent.manaCrystalShard()));
         context.useBlock(SOURCE_POS, player);
-        context.assertValueEqual(100.0, ManaData.capacity(player),
+        context.assertValueEqual((double) vectorregnum.neoforge.progression.ManaDrawRules.CAPACITY_PER_SHARD, ManaData.capacity(player),
                 "each contention participant must receive one fixture capacity shard");
     }
 

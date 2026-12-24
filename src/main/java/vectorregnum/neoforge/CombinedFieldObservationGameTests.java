@@ -57,6 +57,13 @@ public final class CombinedFieldObservationGameTests {
     private static final BlockPos SUPPORT = new BlockPos(6, 2, 3);
     private static final double FUNDS = 5000;
 
+    // Exact readings are compared while blocks move and chunks load, so the ground's part is held still.
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "combined_field_observation_isolated")
+    public static void holdGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).holdStill(); }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "combined_field_observation_isolated")
+    public static void releaseGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).release(); }
+
     @GameTest(template = "empty", batch = "combined_field_observation_isolated", timeoutTicks = 112)
     public void negotiatedPaidFieldAndMiddleGogglesCanBeToggledIndependently(GameTestHelper test) {
         var f = new Fixture(test);
@@ -283,7 +290,7 @@ public final class CombinedFieldObservationGameTests {
             String version = NeoForgeNetworking.PROTOCOL_VERSION;
             ChannelAttributes.setPayloadSetup(connection, new NetworkPayloadSetup(Map.of(ConnectionProtocol.PLAY, Map.of(
                     J, new NetworkChannel(J, version), g, new NetworkChannel(g, ManaGogglesSight.VERSION),
-                    ambient, new NetworkChannel(ambient, ManaGogglesSight.VERSION), fields, new NetworkChannel(fields, "3")))));
+                    ambient, new NetworkChannel(ambient, ManaGogglesSight.VERSION), fields, new NetworkChannel(fields, "4")))));
             var gPackets = new ArrayList<ManaGogglesSight.Snapshot>();
             var jPackets = new ArrayList<FieldSight.Snapshot>();
             new ServerGamePacketListenerImpl(server, connection, p, cookie) {

@@ -45,6 +45,14 @@ final class GeometryControlsCompilerTest {
     }
 
     @Test
+    void aFieldThatSelectsNobodyMustBeAShapedThrust() {
+        assertTrue(compile("BODY 4", "ANCHOR 1", "FIELD_RADIUS 8", "AXIS 1", "THRUST 40").diagnostics().isEmpty());
+        for (var result : List.of(compile("BODY 4", "FORCE 10"), compile("BODY 4", "ANCHOR 1", "THRUST 40"),
+                compile("BODY 4", "ANCHOR 1", "FIELD_RADIUS 8", "GRAVITY 40")))
+            assertEquals("INVALID_EMPTY_FIELD", result.diagnostics().getFirst().code());
+    }
+
+    @Test
     void requiresASingleProfileBetweenRadiusAndFinalForce() {
         for (var result : List.of(compile("FIELD_PROFILE 1", "THRUST 1"),
                 compile("ANCHOR 1", "FIELD_PROFILE 1", "FIELD_RADIUS 2", "THRUST 2"),

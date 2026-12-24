@@ -11,6 +11,9 @@ interface ClientPresentationBackend {
     void cueTick(PresentationCueContext cue, PresentationAccessibility accessibility,
             int localAge, int duration, double envelope);
 
+    /** Whether every mark of a diagram has reached the screen so far, so nothing has to stand in for it. */
+    default boolean drawsMarks() { return false; }
+
     void cueEnded(long cueId);
 
     void resourceReloaded();

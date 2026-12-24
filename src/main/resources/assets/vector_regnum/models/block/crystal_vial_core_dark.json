@@ -1,0 +1,7 @@
+{
+ "parent": "vector_regnum:block/crystal_vial_core",
+ "textures": {
+  "gem": "vector_regnum:block/p36/crystal_vial_gem_dark",
+  "particle": "vector_regnum:block/p36/crystal_vial_gem_dark"
+ }
+}

@@ -12,6 +12,7 @@ Usage: scripts/hermes-sync.sh [--dry-run]
 Synchronize the local Vector-Regnum working tree to its guarded Hermes
 development directory. The first real sync will mark an empty target as owned
 by this workflow. Every rsync deletion requires that marker to match.
+Each real sync backs up displaced files under the excluded Hermes .audit/ directory.
 
 Options:
   -n, --dry-run  Preview changes. Requires an already-marked remote directory.
@@ -36,6 +37,16 @@ if [[ "$dry_run" == true ]]; then
     vr_require_remote_marker
 else
     vr_bootstrap_remote_marker
+    vr_require_remote_marker
+    backup_dir="$(vr_ssh bash -s -- "$VR_REMOTE_DIR" <<'REMOTE'
+set -euo pipefail
+cd -- "$1"
+[[ ! -L .audit ]]
+mkdir -p -- .audit
+mktemp -d ".audit/sync-XXXXXXXXXX"
+REMOTE
+)"
+    [[ "$backup_dir" =~ ^\.audit/sync-[A-Za-z0-9]{10}$ ]] || vr_die "invalid Hermes backup path"
 fi
 
 # This check is intentionally adjacent to rsync: no --delete operation runs
@@ -60,7 +71,12 @@ rsync_args=(
     --exclude='*.class'
     --exclude='*.log'
 )
-[[ "$dry_run" == true ]] && rsync_args+=(--dry-run)
+if [[ "$dry_run" == true ]]; then
+    rsync_args+=(--dry-run)
+else
+    vr_note "Backup of displaced Hermes files: $VR_REMOTE_DIR/$backup_dir/"
+    rsync_args+=(--backup "--backup-dir=$backup_dir")
+fi
 
 export RSYNC_RSH="ssh -o BatchMode=yes -o ConnectTimeout=$VR_SSH_TIMEOUT -o ServerAliveInterval=15 -o ServerAliveCountMax=2"
 vr_note "Syncing $repo_root/ to $VR_HERMES_HOST:$VR_REMOTE_DIR/"

@@ -5,7 +5,7 @@ import java.util.Objects;
 
 /** Typed, persistence-safe sigil parameter. */
 public sealed interface CircleValue permits CircleValue.NumberValue,
-        CircleValue.TextValue, CircleValue.BooleanValue {
+        CircleValue.TextValue, CircleValue.BooleanValue, CircleValue.DesignValue {
 
     record NumberValue(BigDecimal value) implements CircleValue {
         public NumberValue {
@@ -35,6 +35,18 @@ public sealed interface CircleValue permits CircleValue.NumberValue,
     }
 
     record BooleanValue(boolean value) implements CircleValue {
+    }
+
+    /** A whole circle drawn inside one position of another. See {@link NestedCircle}. */
+    record DesignValue(MagicCircle circle) implements CircleValue {
+        public DesignValue {
+            Objects.requireNonNull(circle, "circle");
+        }
+
+        @Override
+        public String toString() {
+            return circle.name() + " (" + NestedCircle.strokes(circle) + " strokes)";
+        }
     }
 
     static CircleValue number(double value) {

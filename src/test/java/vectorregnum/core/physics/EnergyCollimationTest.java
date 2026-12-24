@@ -22,7 +22,8 @@ class EnergyCollimationTest {
         assertEquals(plain.lost(), shaped.lost());
         assertEquals(AMBIENT, shaped.focus().heat());
         assertEquals(30, shaped.light());
-        assertEquals(20, shaped.lift());
+        assertEquals(20, shaped.burned());
+        assertEquals(6, shaped.lift());
         assertEquals(50, shaped.converted());
         assertEquals(0, shaped.lost());
     }

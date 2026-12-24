@@ -59,7 +59,7 @@ final class ClientHeatFlows {
         var up = Math.abs(normal.y) > .95 ? new Vec3(0, 0, -1) : new Vec3(0, 1, 0);
         var right = up.cross(normal).normalize();
         DIALS.removeIf(dial -> dial.center.distanceToSqr(center) < .001);
-        if (DIALS.size() >= 12) DIALS.removeFirst();
+        if (!NearestFirst.room(DIALS, 12, NearestFirst.distance(center), dial -> NearestFirst.distance(dial.center))) return;
         DIALS.addLast(new Dial(level, level.getGameTime(), center, right, normal.cross(right),
                 Math.round(payload.intensity() * 1024)));
     }
@@ -72,7 +72,7 @@ final class ClientHeatFlows {
         var control = payload.extraPoints().getFirst();
         var bend = new Vec3(control[0], control[1], control[2]);
         if (from.distanceToSqr(to) > 2 || from.distanceToSqr(bend) > 2) return;
-        if (ACTIVE.size() >= 64) ACTIVE.removeFirst();
+        if (!NearestFirst.room(ACTIVE, 64, NearestFirst.distance(from), flow -> NearestFirst.distance(flow.arc.from()))) return;
         // The last 20 ticks are the visible arc. Earlier ticks are travel time to this segment.
         int delay = Math.clamp(payload.durationTicks() - HeatFlowGeometry.VISIBLE_TICKS, 0, 28);
         var arc = new HeatFlowGeometry.Arc(from, bend, to);
@@ -81,14 +81,36 @@ final class ClientHeatFlows {
                 payload.element() == vectorregnum.core.presentation.PresentationElement.ICE));
     }
 
+    private static void expire(ClientLevel level, long now) {
+        ACTIVE.removeIf(f -> f.level != level || now - f.birth >= HeatFlowGeometry.VISIBLE_TICKS || now + 28 < f.birth);
+    }
+
+    static void collect(java.util.List<Shown> shown, Vec3 eye, double partial) {
+        if (ACTIVE.isEmpty()) return;
+        var level = Minecraft.getInstance().level;
+        long now = level.getGameTime();
+        expire(level, now);
+        var settings = ClientPresentationRuntime.accessibility();
+        boolean still = settings.reducedMotion() || settings.photosensitive();
+        for (Flow flow : ACTIVE) {
+            boolean link = flow.arc.isLink();
+            if (now < flow.birth || link && (flow.magnitude <= 0 || !linkLoaded(level, flow.arc))) continue;
+            var frame = HeatFlowGeometry.linkFrame(now - flow.birth + partial, !still);
+            double head = still ? 1 : frame.head(), light = frame.fade() * (settings.photosensitive() ? .65 : 1) * (link ? 1 : .8), t = still ? 0 : (now - flow.birth + partial) / 20;
+            var from = flow.arc.from();
+            var ink = CastForms.ink(flow.frost ? vectorregnum.core.presentation.PresentationElement.ICE : vectorregnum.core.presentation.PresentationElement.FIRE, SettledImpactPayload.Medium.AIR);
+            shown.add(Shown.near(eye, from, 1.5, (out, detail) -> LinkForms.heat(out.at(from.subtract(eye), ink, 1, still ? 0 : detail), flow.arc.to().subtract(from),
+                    flow.arc.bend().subtract(from.lerp(flow.arc.to(), .5)).scale(.5), flow.magnitude, flow.frost, head, light, t, Math.abs(from.x * .37 + from.z * .61 + from.y * .23) % 1)));
+        }
+    }
+
     static void render(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || (ACTIVE.isEmpty() && DIALS.isEmpty())) return;
         var client = Minecraft.getInstance();
         var level = client.level;
         if (level == null) { clear(); return; }
         long now = level.getGameTime();
-        ACTIVE.removeIf(f -> f.level != level || now - f.birth >= HeatFlowGeometry.VISIBLE_TICKS
-                || now + 28 < f.birth);
+        expire(level, now);
         DIALS.removeIf(d -> d.level != level || now - d.birth >= 50 || now < d.birth);
         if (ACTIVE.isEmpty() && DIALS.isEmpty()) return;
         var settings = ClientPresentationRuntime.accessibility();
@@ -98,7 +120,9 @@ final class ClientHeatFlows {
         var out = buffers.getBuffer(type);
         var pose = event.getPoseStack().last().pose();
         double partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        boolean drawn = ClientDrawnEffects.available();
         for (Flow f : ACTIVE) {
+            if (drawn) break;
             double distance = camera.distanceToSqr(f.arc.from());
             if (now < f.birth || distance > 48 * 48) continue;
             double elapsed = now - f.birth + partial;

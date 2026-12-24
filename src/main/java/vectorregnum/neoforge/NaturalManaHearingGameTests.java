@@ -34,13 +34,20 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import vectorregnum.core.physics.AmbientManaField.Scale;
 import vectorregnum.core.vm2.Vector3;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 /** Actual unaided observer and load-free COARSE authority, independent of the rare scheduler. */
 @GameTestHolder("vector_regnum")
 @PrefixGameTestTemplate(false)
 public final class NaturalManaHearingGameTests {
+    // Exact readings are compared while blocks move and chunks load, so the ground's part is held still.
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "natural_mana_hearing_authority_isolated")
+    public static void holdGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).holdStill(); }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "natural_mana_hearing_authority_isolated")
+    public static void releaseGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).release(); }
+
     @GameTest(template = "empty", timeoutTicks = 70, batch = "natural_mana_hearing_authority_isolated")
     public static void unaidedCoarseSampleRespectsRealAuthorityAndOptedInGoggles(GameTestHelper test) {
         var arena=new Arena(test);
@@ -194,14 +201,14 @@ public final class NaturalManaHearingGameTests {
         void claimNeighbor() {
             denied=MultiplayerLifecycleService.key(world,BlockPos.containing(point));
             test.assertFalse(denied.equals(MultiplayerLifecycleService.key(world,rest)),"listener remains permitted");
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var change=data.ledger().claim(denied,privateOwner,"",ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(change.accepted() && data.replace(change.ledger()),"foreign claim genuinely active");
         }
 
         void releaseClaim() {
             if (denied==null) return;
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var change=data.ledger().release(denied,privateOwner,false);
             if (change.accepted()) data.replace(change.ledger());
             denied=null;

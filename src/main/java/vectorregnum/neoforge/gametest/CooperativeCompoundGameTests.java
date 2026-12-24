@@ -50,9 +50,9 @@ public final class CooperativeCompoundGameTests {
         try {
             design(t, leader, false);
             var circle = CircleAuthoringService.session(leader).current();
-            var baseline = CircleAuthoringService.cooperativeBaseline(leader, circle).orElseThrow();
+            var baseline = CircleAuthoringService.cooperativeBaseline(leader, circle, mode == CooperativeRitual.Mode.SPLIT).orElseThrow();
             if (mode == CooperativeRitual.Mode.REPLICATE) {
-                baseline = baseline.plus(CircleAuthoringService.cooperativeBaseline(second, circle).orElseThrow());
+                baseline = baseline.plus(CircleAuthoringService.cooperativeBaseline(second, circle, false).orElseThrow());
             }
             t.assertTrue(leader.getInventory().add(new ItemStack(Items.QUARTZ)), "ordinary survival supplies one offering");
             t.assertTrue(CastingResourceService.stageOffering(leader, 1), "stake the real ritual quartz");
@@ -60,7 +60,9 @@ public final class CooperativeCompoundGameTests {
                     CastingResourceService.staged(leader));
             // Independent quote forces both parties to contribute even though the stable
             // allocator fills the leader's maximum before assigning the remainder.
-            double share = quote.finalCost().mana() / 2;
+            // The energy of the barrier is paid in full on top. No offering covers it.
+            double mana = quote.finalCost().mana() + CircleAuthoringService.cooperativeStrike(leader, circle) * (mode == CooperativeRitual.Mode.REPLICATE ? 2 : 1);
+            double share = mana / 2;
             double upkeepShare = quote.finalCost().upkeep() / 2;
             var lTerms = new CooperativeRitual.Terms(share, 1, upkeepShare);
             var rTerms = new CooperativeRitual.Terms(share + 10, 0, upkeepShare + 10);
@@ -82,6 +84,7 @@ public final class CooperativeCompoundGameTests {
             design(t, leader, true);
             t.assertTrue(CooperativeRitualService.start(leader, code), "funded frozen circle launches after both approvals");
             t.assertValueEqual(CooperativeRitual.State.STARTED, record(t, ritual).state(), "typed compound VM queued");
+            t.assertTrue(!vectorregnum.neoforge.TutorialProgress.reached(leader, "shared_ritual"), "a start is not a completed ritual");
             t.runAfterDelay(82, () -> {
                 try {
                     var terminal = record(t, ritual);
@@ -97,9 +100,11 @@ public final class CooperativeCompoundGameTests {
                         balance(t, p, FUNDS - exact, "no peer pays another member's recorded allocation");
                         t.assertValueEqual(0, CastingResourceService.ritualEscrows(p).escrows().size(),
                                 "no duplicate player escrow after success");
+                        t.assertTrue(vectorregnum.neoforge.TutorialProgress.reached(p, "shared_ritual"),
+                                "everyone who paid finished the shared step");
                         totalCharges += exact;
                     }
-                    t.assertTrue(near(totalCharges, quote.finalCost().mana() + quote.finalCost().upkeep()),
+                    t.assertTrue(near(totalCharges, mana + quote.finalCost().upkeep()),
                             "all verified debits sum to the independently computed approved quote");
                     t.assertValueEqual(0, leader.getInventory().countItem(Items.QUARTZ), "one quartz offering spent");
                     assertCompoundEffect(t, leader, ritual);
@@ -172,13 +177,13 @@ public final class CooperativeCompoundGameTests {
 
     private static void assertCompoundEffect(GameTestHelper t, ServerPlayer p, CooperativeRitual ritual) {
         double absorption = p.getAbsorptionAmount();
-        t.assertTrue(p.hasEffect(MobEffects.SLOW_FALLING) && p.hasEffect(MobEffects.DAMAGE_RESISTANCE)
+        t.assertTrue(p.hasEffect(MobEffects.SLOW_FALLING) && !p.hasEffect(MobEffects.DAMAGE_RESISTANCE)
                         && p.hasEffect(MobEffects.ABSORPTION) && absorption > 0,
-                "real world caster received both featherfall and the barrier modifiers");
+                "real world caster received both featherfall and the barrier");
         var leases = PersistentEffectService.ownedBy(p);
         t.assertValueEqual(1, leases.size(), "one owned persistent lease for that cast's compound plan");
         var lease = leases.getFirst();
-        t.assertValueEqual(3, lease.handles().size(), "all three distinct continuing status modifications are recorded");
+        t.assertValueEqual(2, lease.handles().size(), "both distinct continuing status modifications are recorded");
         t.assertValueEqual(PersistentEffectService.cooperativeEffectId(ritual.ritualId(), p.getUUID()), lease.effectId(),
                 "effect was cast by the approved participant through the paid ritual");
     }
@@ -191,7 +196,7 @@ public final class CooperativeCompoundGameTests {
         CircleAuthoringService.newCircle(p, malformed ? "incompatible_effects" : "compound_guarded_landing");
         var sigils = malformed
                 ? List.of("VM_SEM_FILTER_HOSTILE", "VM_SEM_SET_DURATION", "VM_SEM_APPLY_FEATHERFALL",
-                        "VM_SEM_APPLY_SLOW", "EXECUTE")
+                        "VM_SEM_APPLY_DAMAGE", "VM_SEM_APPLY_SLOW", "EXECUTE")
                 : List.of("VM_SEM_SHAPE_BARRIER", "VM_SEM_SET_DURATION", "VM_SEM_APPLY_FEATHERFALL", "EXECUTE");
         for (int i = 0; i < sigils.size(); i++) {
             t.assertTrue(CircleAuthoringService.place(p, 0, i, sigils.get(i)), "survival authors " + sigils.get(i));

@@ -26,6 +26,26 @@ public final class Program {
     public ManaCostModel.Input declaredCost() { return declaredCost; }
     public ManaCostModel.Breakdown manaCost() { return manaCost; }
 
+    /** Adds up something every instruction has, with loops and iterators counted as often as the price counts them. */
+    public double repeated(java.util.function.IntToDoubleFunction each) {
+        double total = 0;
+        for (int index = 0; index < instructions.size(); index++) {
+            total += each.applyAsDouble(index);
+            Instruction instruction = instructions.get(index);
+            int from = index, to = index, more = 0;
+            if (instruction.opcode() == Opcode.LOOP) {
+                from = instruction.argument();
+                more = instruction.secondArgument() - 1;
+            } else if (instruction.opcode() == Opcode.ITERATOR_BEGIN) {
+                from = index + 1;
+                to = findIteratorNext(instructions, iterator(instruction).name(), from) + 1;
+                more = iterator(instruction).maximumSteps() - 1;
+            }
+            for (int body = from; body < to; body++) total += more * each.applyAsDouble(body);
+        }
+        return total;
+    }
+
     private static List<Instruction> copyAndValidate(List<Instruction> input) {
         List<Instruction> copy = List.copyOf(Objects.requireNonNull(input, "instructions"));
         if (copy.size() > MAX_INSTRUCTIONS) {

@@ -18,6 +18,7 @@ import vectorregnum.core.Element;
 import vectorregnum.core.circle.CircleAuthoringCompiler;
 import vectorregnum.core.circle.CircleValue;
 import vectorregnum.core.circle.MagicCircle;
+import vectorregnum.core.circle.NestedCircle;
 import vectorregnum.core.circle.Vm2CircleCompiler;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.core.semantic.SemanticInstruction;
@@ -82,13 +83,7 @@ public final class ElementalPrismItem extends Item {
 
     private static Optional<List<Element>> elements(MagicCircle circle) {
         var ordered = circle.executionOrder();
-        if (ordered.isEmpty() || ordered.size() > MAX_SIGILS
-                || ordered.stream().flatMap(sigil -> sigil.parameters().stream()).anyMatch(parameter -> switch (parameter) {
-                    case CircleValue.NumberValue number -> number.value().precision() > 128
-                            || Math.abs((long) number.value().scale()) > 512;
-                    case CircleValue.TextValue text -> text.value().length() > 256;
-                    case CircleValue.BooleanValue ignored -> false;
-                })) return Optional.empty();
+        if (ordered.isEmpty() || NestedCircle.strokes(circle) > MAX_SIGILS || oversized(circle)) return Optional.empty();
 
         var elements = EnumSet.noneOf(Element.class);
         if (Vm2CircleCompiler.isVm2Circle(circle)) {
@@ -105,6 +100,16 @@ public final class ElementalPrismItem extends Item {
         }
         if (elements.isEmpty()) elements.add(Element.ARCANE);
         return Optional.of(List.copyOf(elements));
+    }
+
+    private static boolean oversized(MagicCircle circle) {
+        return circle.sigils().stream().flatMap(sigil -> sigil.parameters().stream()).anyMatch(parameter -> switch (parameter) {
+            case CircleValue.NumberValue number -> number.value().precision() > 128
+                    || Math.abs((long) number.value().scale()) > 512;
+            case CircleValue.TextValue text -> text.value().length() > 256;
+            case CircleValue.BooleanValue ignored -> false;
+            case CircleValue.DesignValue design -> oversized(design.circle());
+        });
     }
 
     private static void collect(EnumSet<Element> elements, SemanticInstruction step) {

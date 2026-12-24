@@ -35,11 +35,56 @@ class OpticsTest {
         assertEquals(Optics.Stop.OPAQUE, ray.stop());
         assertEquals(2, ray.x());
         assertEquals(78, ray.remaining());
+        assertEquals(new Optics.Voxel(3, 0, 0), ray.struck());
         assertEquals(3, ray.segments().getLast().to().x(), 1e-10);
         var denied = Optics.trace(CENTER, EAST, 80, (x, y, z) -> x == 3 ? Optics.Material.BLOCKED : AIR);
         assertEquals(Optics.Stop.BLOCKED, denied.stop());
         assertEquals(0, denied.remaining());
         assertTrue(Optics.trace(CENTER, EAST, 80, (x, y, z) -> Optics.Material.OPAQUE).segments().isEmpty());
+    }
+
+    @Test void darkSurfacesKeepLightAsHeatAndBrightOnesScatterIt() {
+        assertEquals(100, Optics.absorbed(100, 0x000000));
+        assertEquals(0, Optics.absorbed(100, 0xFFFFFF));
+        assertEquals(50, Optics.absorbed(100, 0x7F7F7F));
+        assertEquals(43, Optics.absorbed(100, 0xD87F33));
+    }
+
+    @Test void denseManaTakesUpLightAndAHazeDoesNot() {
+        java.util.function.DoubleFunction<Optics.Trace> through = mana -> Optics.trace(CENTER, EAST, 200, new Optics.World() {
+            @Override public Optics.Material at(int x, int y, int z) { return x == 10 ? Optics.Material.OPAQUE : AIR; }
+            @Override public double mana(int x, int y, int z) { return x >= 4 && x < 7 ? mana : 0; }
+        });
+        var clear = through.apply(0);
+        assertEquals(191, clear.remaining());
+        assertTrue(clear.dimmed().isEmpty());
+        assertEquals(clear.remaining(), through.apply(.4).remaining(), "an ordinary haze is clear");
+        int before = clear.remaining();
+        for (double mana : new double[] {8, 16, 32, 64}) {
+            var ray = through.apply(mana);
+            int taken = ray.dimmed().stream().mapToInt(Optics.Dimmed::units).sum();
+            assertEquals(200, ray.remaining() + taken + (ray.lost() - taken), "every unit is accounted for");
+            assertTrue(ray.dimmed().stream().allMatch(d -> d.units() > 0 && d.at().x() >= 4 && d.at().x() < 7));
+            assertTrue(ray.remaining() < before, mana + " takes more than less mana");
+            before = ray.remaining();
+            if (mana < 64) {
+                assertEquals(Optics.Stop.OPAQUE, ray.stop());
+                assertEquals(196 * (1 - Optics.passing(mana, 3)), taken, 3);
+            } else {
+                assertEquals(Optics.Stop.EXHAUSTED, ray.stop());
+                assertNull(ray.struck());
+                assertEquals(0, ray.remaining());
+            }
+        }
+    }
+
+    @Test void aThinHazeAddsUpOverALongWay() {
+        var ray = Optics.trace(CENTER, EAST, 200, new Optics.World() {
+            @Override public Optics.Material at(int x, int y, int z) { return AIR; }
+            @Override public double mana(int x, int y, int z) { return 2; }
+        });
+        assertTrue(Optics.passing(2, 1) > .99, "one block takes less than a unit");
+        assertEquals(200 - 24 - 17, ray.remaining(), 2);
     }
 
     @Test void touchingEdgesCannotRevealCellsBehindAWall() {
@@ -48,6 +93,7 @@ class OpticsTest {
         assertEquals(Optics.Stop.OPAQUE, ray.stop());
         assertEquals(0, ray.x());
         assertEquals(0, ray.y());
+        assertNull(ray.struck());
         var corner = Optics.trace(CENTER, new Vector3(-1, -1, -1), 80,
                 (x, y, z) -> x == -1 && z == -1 && y == 0 ? Optics.Material.BLOCKED : AIR);
         assertEquals(Optics.Stop.BLOCKED, corner.stop());

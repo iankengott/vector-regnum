@@ -28,7 +28,12 @@ public final class PresentationNetworking {
                 .playToClient(CirclePreviewPayload.TYPE, CirclePreviewPayload.CODEC,
                         PresentationNetworking::ignoreCirclePreview);
         registrar.optional().versioned(SettledImpactPayload.VERSION).playToClient(
-                SettledImpactPayload.TYPE, SettledImpactPayload.CODEC, (payload, context) -> {});
+                SettledImpactPayload.TYPE, SettledImpactPayload.CODEC, (payload, context) -> {})
+                .playToClient(CastStagePayload.TYPE, CastStagePayload.CODEC, (payload, context) -> {})
+                .playToClient(SpellLinkPayload.TYPE, SpellLinkPayload.CODEC, (payload, context) -> {})
+                .playToClient(SpellAuraPayload.TYPE, SpellAuraPayload.CODEC, (payload, context) -> {})
+                .playToClient(SpellBurstPayload.TYPE, SpellBurstPayload.CODEC, (payload, context) -> {})
+                .playToClient(WorldSignPayload.TYPE, WorldSignPayload.CODEC, (payload, context) -> {});
     }
 
     /** Retained for callers from the pre-port lifecycle bootstrap. */

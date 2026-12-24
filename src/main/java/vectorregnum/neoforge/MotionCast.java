@@ -21,9 +21,13 @@ import net.minecraft.world.phys.Vec3;
 import vectorregnum.core.physics.CounterfieldAttenuation;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.core.physics.FieldGeometry;
+import vectorregnum.core.physics.FieldJam;
+import vectorregnum.core.physics.FineMana;
+import vectorregnum.core.physics.LooseManaPockets;
 import vectorregnum.core.physics.Motion;
 import vectorregnum.core.vm2.Vector3;
 import vectorregnum.neoforge.automation.AutomationRelayBlockEntity;
+import vectorregnum.neoforge.effect.PersistentEffectService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 import vectorregnum.neoforge.presentation.ServerTraces;
 
@@ -38,6 +42,7 @@ final class MotionCast implements Energy.MechanicalExchange {
     private final BlockState support, device;
     private final AutomationRelayBlockEntity.LiveProgram relayProgram;
     private final SpellTabletBlockEntity.LiveInstallation tabletInstallation;
+    /** Null for a field that selects nobody and only moves mana. */
     private LivingEntity body;
     private boolean anchored, selected, thermal, sustained;
     private int axis, ticks, fieldRadius;
@@ -46,6 +51,13 @@ final class MotionCast implements Energy.MechanicalExchange {
     private FieldGeometry.Sphere footprint;
     private FieldGeometry.Falloff profile;
     private double budget;
+    /** What sudden pushes were paid for but found no use for. */
+    private double idle;
+    /** Set once the cast has really been paid. Only then is there something left to let out. */
+    private boolean paid;
+    /** Share of this field's push that other fields' mana let through on its last tick. */
+    private double kept = 1;
+    private ManaForce manaForce;
     private Motion.Frame initial, current;
 
     MotionCast(ServerPlayer player, BlockPos focus, BlockPos installation) {
@@ -72,17 +84,12 @@ final class MotionCast implements Energy.MechanicalExchange {
         if (!ok) throw new Energy.InvalidRoute("Invalid motion target, support or sequence");
     }
 
-    private static double mass(LivingEntity entity) {
-        // Standing dimensions keep crouching and swimming from resizing a player's energy store.
-        var size = entity.getDimensions(net.minecraft.world.entity.Pose.STANDING);
-        double volume = size.width() * size.width() * size.height();
-        return Math.clamp(volume / .648 * (1 + entity.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE)), .25, 4);
-    }
+    private static double mass(LivingEntity entity) { return SpellStrikes.mass(entity); }
 
     private static Vector3 vector(Vec3 v) { return new Vector3(v.x, v.y, v.z); }
 
     private static Vector3 velocity(LivingEntity entity) {
-        var v = entity instanceof ServerPlayer player ? player.getKnownMovement() : entity.getDeltaMovement();
+        var v = BodyMotion.of(entity);
         require(v.length() <= Motion.SPEED_LIMIT);
         return vector(v);
     }
@@ -92,24 +99,24 @@ final class MotionCast implements Energy.MechanicalExchange {
     private boolean valid() { return valid(false); }
 
     private boolean valid(boolean requireLoadedSight) {
-        if (!owner.isAlive() || owner.isSpectator() || owner.serverLevel() != world || !body.isAlive()
-                || body.isPassenger() || body.isVehicle() || owner.isPassenger() || body.isSpectator()
-                || !SpellSecurityPolicy.canAffectEntity(owner, owner)
+        if (!owner.isAlive() || owner.isSpectator() || owner.serverLevel() != world || owner.isPassenger()
+                || !SpellSecurityPolicy.canAffectEntity(owner, owner)) return false;
+        if (body != null && (!body.isAlive() || body.isPassenger() || body.isVehicle() || body.isSpectator()
                 || !SpellSecurityPolicy.canAffectEntity(owner, body, 24)
-                || !world.getWorldBorder().isWithinBounds(body.blockPosition())) return false;
-        if (fieldRadius > 0 && world.getServer().getPlayerList().getPlayer(owner.getUUID()) != owner)
+                || !world.getWorldBorder().isWithinBounds(body.blockPosition()))) return false;
+        if (fieldRadius > 0 && !SpellCasters.isCurrent(owner))
             return false;
         if (relayProgram != null && !relayProgram.mayContinue(owner)) return false;
         if (tabletInstallation != null && !tabletInstallation.mayContinue(owner)) return false;
         if (installation != null && (!world.hasChunkAt(installation)
                 || world.getBlockState(installation) != device
                 || !SpellSecurityPolicy.canModifyBlock(owner, installation, device)
-                || !installation.closerToCenterThan(body.position(), 3))) return false;
-        if (installation == null && body != owner && (requireLoadedSight && !ownerSightLoaded()
+                || body != null && !installation.closerToCenterThan(body.position(), 3))) return false;
+        if (installation == null && body != null && body != owner && (requireLoadedSight && !ownerSightLoaded()
                 || !owner.hasLineOfSight(body))) return false;
         return !anchored || focus != null && world.hasChunkAt(focus)
-                && world.getBlockState(focus) == support && support.isSolidRender(world, focus)
-                && focus.closerToCenterThan(body.position(), 24)
+                && world.getBlockState(focus) == support && CarvedShape.solid(support, world, focus)
+                && focus.closerToCenterThan((body == null ? owner : body).position(), 24)
                 && SpellSecurityPolicy.canModifyBlock(owner, focus, support);
     }
 
@@ -123,6 +130,8 @@ final class MotionCast implements Energy.MechanicalExchange {
         if (axis == 0 && gravity) return new Vector3(0, 1, 0);
         if (axis == 0 || axis == 7) return vector(owner.getViewVector(1)).normalized();
         if (axis <= 6) return vector(Vec3.atLowerCornerOf(Direction.from3DDataValue(axis - 1).getNormal()));
+        // Without a body, pull and repel have no one direction. Each part of the field finds its own.
+        if (body == null) return new Vector3(0, 1, 0);
         if (body == owner || anchored) require(focus != null && world.hasChunkAt(focus)
                 && SpellSecurityPolicy.canModifyBlock(owner, focus, support));
         var center = body != owner && !anchored ? owner.position() :
@@ -139,8 +148,8 @@ final class MotionCast implements Energy.MechanicalExchange {
             case BODY -> {
                 require(!selected && current == null);
                 selected = true;
-                body = SemanticSpellExecutor.motionTarget(owner, n, focus, installation);
-                require(body != null);
+                body = n == Energy.NO_BODY ? null : SemanticSpellExecutor.motionTarget(owner, n, focus, installation);
+                require(body != null || n == Energy.NO_BODY);
                 return heat;
             }
             case AXIS -> { axis = n; return heat; }
@@ -160,10 +169,17 @@ final class MotionCast implements Energy.MechanicalExchange {
                 };
                 return heat;
             }
-            default -> { if (current == null) initial = current = sample(); }
+            default -> {
+                if (body == null) require(step.op() == Energy.Op.THRUST && fieldRadius > 0 && valid());
+                else if (current == null) initial = current = sample();
+            }
         }
         switch (step.op()) {
-            case FORCE -> current = current.push(direction(false), n / 100.0, n);
+            case FORCE -> {
+                double before = current.energy();
+                current = current.push(direction(false), n / 100.0, n);
+                idle += n - Math.clamp(current.energy() - before, 0, n);
+            }
             case SPIN -> current = current.spin(direction(false), n);
             case DRAG -> current = current.drag(n);
             case CAPTURE, DRIVE -> {
@@ -179,6 +195,8 @@ final class MotionCast implements Energy.MechanicalExchange {
                 if (fieldRadius > 0) footprint = new FieldGeometry.Sphere(fieldId,
                         vector(Vec3.atCenterOf(focus).add(0, .5, 0)), fieldRadius, thrust,
                         profile == null ? FieldGeometry.Falloff.LINEAR : profile);
+                // Loose mana has no weight, so gravity does not move it.
+                if (footprint != null && !gravity) manaForce = new ManaForce();
                 sustained = true;
                 ticks = n;
                 budget = 3.0 * n;
@@ -194,7 +212,7 @@ final class MotionCast implements Energy.MechanicalExchange {
 
     private Vector3 localThrust() {
         if (footprint == null) return thrust;
-        return thrust.scaled(footprint.weightAt(vector(body.getBoundingBox().getCenter())));
+        return thrust.scaled(kept * footprint.weightAt(vector(body.getBoundingBox().getCenter())));
     }
 
     private void accelerate() {
@@ -207,15 +225,15 @@ final class MotionCast implements Energy.MechanicalExchange {
 
     void validate() {
         require(fieldRadius == 0 || sustained);
-        if (current == null) return;
+        if (current == null && !sustained) return;
         require(valid() && (ticks == 0 || ACTIVE.size() < 128 &&
                 ACTIVE.stream().filter(m -> m.owner == owner).count() < 4));
     }
 
     /** Returns only the cardinal axis of an actual self impulse published in this write. */
     int publish() {
-        if (current == null) return 0;
-        boolean bodyMoved = publishPulse(thermal);
+        if (current == null && !sustained) return 0;
+        boolean bodyMoved = body != null && publishPulse(thermal);
         if (ticks > 0) {
             last = world.getGameTime();
             ACTIVE.add(this);
@@ -227,6 +245,32 @@ final class MotionCast implements Energy.MechanicalExchange {
         var before = initial.velocity();
         Vec3 published = owner.getKnownMovement().subtract(before.x(), before.y(), before.z());
         return published.dot(cardinal) > 1e-9 ? axis : 0;
+    }
+
+    /** Hands on what the pushes had no use for. A lasting one keeps its own until it ends. */
+    void leaveUnspent(PersistentEffectService.Batch batch) {
+        if (idle > 0) batch.leaveUnspent(body.getBoundingBox().getCenter(), idle);
+        idle = 0;
+        if (sustained) batch.stagePaid(() -> {
+            paid = true;
+            if (ticks <= 0) end();
+        });
+    }
+
+    /** The reserve of a lasting force stays with whoever feeds it. However it ends, the rest is let go there. */
+    private void end() {
+        if (paid && budget > 0) LooseMana.get(world).letGo(owner, installation != null ? Vec3.atCenterOf(installation)
+                : owner.serverLevel() == world ? owner.getBoundingBox().getCenter() : Vec3.atCenterOf(focus == null ? body.blockPosition() : focus), budget);
+        ticks = 0;
+        budget = 0;
+    }
+
+    private static void endIf(java.util.function.Predicate<MotionCast> over) {
+        ACTIVE.removeIf(cast -> {
+            if (!over.test(cast)) return false;
+            cast.end();
+            return true;
+        });
     }
 
     private boolean publishPulse(boolean conversion) {
@@ -243,14 +287,7 @@ final class MotionCast implements Energy.MechanicalExchange {
     private static boolean move(LivingEntity entity, Vector3 before, Vector3 after, boolean thermal) {
         if (before.minus(after).length() < 1e-9) return false;
         var velocity = new Vec3(after.x(), after.y(), after.z());
-        if (before.y() < 0 && after.y() > before.y()) {
-            double fraction = Math.max(0, after.y() / before.y());
-            entity.fallDistance *= (float) (fraction * fraction);
-        }
-        entity.setDeltaMovement(velocity);
-        if (entity instanceof ServerPlayer player) player.setKnownMovement(velocity);
-        entity.hasImpulse = true;
-        entity.hurtMarked = true;
+        BodyMotion.set(entity, velocity);
         var delta = after.minus(before);
         ServerTraces.motion((ServerLevel) entity.level(), entity.getBoundingBox().getCenter(),
                 new Vec3(delta.x(), delta.y(), delta.z()), thermal);
@@ -265,19 +302,144 @@ final class MotionCast implements Energy.MechanicalExchange {
 
     static void tick() {
         PersonalCounterfield.prune();
+        jam();
         Map<LivingEntity, List<MotionCast>> fixed = new IdentityHashMap<>();
         for (MotionCast cast : ACTIVE) {
-            if (cast.due() && !cast.recoil()) fixed.computeIfAbsent(cast.body, ignored -> new ArrayList<>()).add(cast);
+            if (cast.body != null && cast.due() && !cast.recoil()) fixed.computeIfAbsent(cast.body, ignored -> new ArrayList<>()).add(cast);
         }
         // Tick in original cast order. A body group settles at its earliest fixed field.
         // An unanchored caster/body pair retains the original equal-and-opposite path.
         for (MotionCast cast : ACTIVE) {
             if (!cast.due()) continue;
+            if (cast.body == null) {
+                cast.last = cast.world.getGameTime();
+                cast.ticks = cast.valid() ? cast.ticks - 1 : 0;
+                continue;
+            }
             List<MotionCast> group = cast.recoil() ? null : fixed.remove(cast.body);
             if (group == null || group.size() == 1 && !cast.hasPersonalCounterfield()) cast.tickOne();
             else tickFixed(group);
         }
-        ACTIVE.removeIf(cast -> cast.ticks <= 0 || cast.budget <= 0);
+        endIf(cast -> cast.ticks <= 0 || cast.budget <= 0);
+    }
+
+    /**
+     * A shaped Thrust reaches its body through the mana around it. Where another shaped Thrust drives that
+     * mana the other way, less of the push arrives, whichever body the other field selected. It never pushes
+     * a body it did not select. Gravity needs no mana, and an unshaped Thrust has no field, so neither is
+     * touched. Fields on the same body already add up in {@link #tickFixed}.
+     */
+    private static void jam() {
+        List<MotionCast> carried = new ArrayList<>();
+        for (MotionCast cast : ACTIVE) {
+            if (cast.manaForce == null || !cast.due()) continue;
+            cast.kept = 1;
+            carried.add(cast);
+        }
+        if (carried.size() < 2) return;
+        Map<LivingEntity, List<MotionCast>> pushed = new IdentityHashMap<>();
+        for (MotionCast cast : carried)
+            if (cast.body != null) pushed.computeIfAbsent(cast.body, ignored -> new ArrayList<>()).add(cast);
+        Map<MotionCast, Boolean> valid = new IdentityHashMap<>();
+        List<List<MotionCast>> groups = new ArrayList<>();
+        List<FieldJam.Body> bodies = new ArrayList<>();
+        for (MotionCast first : carried) {
+            var group = pushed.remove(first.body);
+            if (group == null) continue;
+            var at = vector(first.body.getBoundingBox().getCenter());
+            var flows = new ArrayList<Vector3>(carried.size());
+            boolean reached = false;
+            for (MotionCast other : carried) {
+                var flow = other.world != first.world || other.body == first.body ? Vector3.ZERO : other.flowAt(at);
+                // A caster who may not touch this body may not decide how it moves either.
+                if (flow.length() > 0 && !(valid.computeIfAbsent(other, MotionCast::valid)
+                        && SpellSecurityPolicy.canAffectEntity(other.owner, first.body))) flow = Vector3.ZERO;
+                reached |= flow.length() > 0;
+                flows.add(flow);
+            }
+            if (!reached) continue;
+            group.removeIf(cast -> !valid.computeIfAbsent(cast, MotionCast::valid));
+            if (group.isEmpty()) continue;
+            var push = Vector3.ZERO;
+            for (MotionCast cast : group) push = push.plus(cast.localThrust());
+            try {
+                bodies.add(new FieldJam.Body(push, velocity(first.body), mass(first.body), flows));
+                groups.add(group);
+            } catch (Energy.InvalidRoute tooFast) {
+                // Its own settlement ends the push this tick.
+            }
+        }
+        if (bodies.isEmpty()) return;
+        var result = FieldJam.settle(bodies, carried.stream().map(cast -> cast.budget).toList());
+        for (int i = 0; i < groups.size(); i++) for (MotionCast cast : groups.get(i)) cast.kept = result.kept().get(i);
+        for (int i = 0; i < carried.size(); i++) {
+            var cast = carried.get(i);
+            cast.budget = Math.max(0, cast.budget - result.spent().get(i));
+        }
+    }
+
+    /** 1 when this field pulls to its centre, -1 when it pushes away, 0 for one direction throughout. */
+    private int toward() { return axis == 8 ? 1 : axis == 9 ? -1 : 0; }
+
+    /** Momentum this shaped field would give in one tick at a point. Pull and repel point along the radius. */
+    private Vector3 flowAt(Vector3 point) {
+        double weight = footprint.weightAt(point);
+        if (weight == 0) return Vector3.ZERO;
+        if (toward() == 0) return thrust.scaled(weight);
+        var inward = footprint.center().minus(point);
+        return inward.length() < 1e-6 ? Vector3.ZERO
+                : inward.scaled(toward() * weight * thrust.length() / inward.length());
+    }
+
+    /**
+     * What this shaped field does to loose mana. A body has one place, so pull and repel become one
+     * direction for it, but mana is everywhere in the field and each part moves toward or away from the
+     * centre. The work comes out of the same prepaid budget as the body's.
+     */
+    final class ManaForce implements FineMana.Force {
+        @Override public double speed(double x, double y, double z, int along) {
+            var force = flowAt(new Vector3(x, y, z));
+            return MANA_SPEED * (along == 0 ? force.x() : along == 1 ? force.y() : force.z());
+        }
+
+        @Override public Vector3 center() { return footprint.center(); }
+
+        @Override public void spend(double work) {
+            budget = Math.max(0, budget - work);
+            if (work > 0 && !moved) {
+                moved = true;
+                TutorialProgress.awardForSurvival(owner, TutorialProgress.Step.GATHERING);
+            }
+        }
+
+        private boolean moved;
+
+        /** Cubes the field reaches. */
+        List<LooseManaPockets.Cell> reach() {
+            var c = footprint.center();
+            double r = footprint.radius();
+            var low = LooseManaPockets.Cell.containing(c.x() - r, c.y() - r, c.z() - r);
+            var high = LooseManaPockets.Cell.containing(c.x() + r, c.y() + r, c.z() + r);
+            var cells = new ArrayList<LooseManaPockets.Cell>();
+            for (int x = low.x(); x <= high.x(); x++) for (int y = low.y(); y <= high.y(); y++)
+                for (int z = low.z(); z <= high.z(); z++) cells.add(new LooseManaPockets.Cell(x, y, z));
+            return cells;
+        }
+
+        double budgetLeft() { return budget; }
+
+        ServerPlayer caster() { return owner; }
+    }
+
+    /** Blocks a second that one unit of force gives loose mana. An ordinary Thrust reaches two. Provisional. */
+    private static final double MANA_SPEED = 25;
+
+    /** Paid shaped fields that push on loose mana in this world now. */
+    static List<ManaForce> manaForces(ServerLevel world) {
+        List<ManaForce> found = new ArrayList<>();
+        for (MotionCast cast : ACTIVE)
+            if (cast.manaForce != null && cast.world == world && cast.ticks > 0 && cast.budget > 0) found.add(cast.manaForce);
+        return found;
     }
 
     private boolean due() { return ticks > 0 && budget > 0 && last != world.getGameTime(); }
@@ -419,7 +581,7 @@ final class MotionCast implements Energy.MechanicalExchange {
         for (MotionCast field : ACTIVE) {
             LivingEntity body = field.body;
             if (field.world != viewer.serverLevel() || field.ticks <= 0 || field.budget <= 0
-                    || viewer.distanceToSqr(body) > 24 * 24 || body.isInvisibleTo(viewer)
+                    || body != null && (viewer.distanceToSqr(body) > 24 * 24 || body.isInvisibleTo(viewer))
                     || field.owner.isInvisibleTo(viewer)) continue;
             Vec3 center = field.footprint == null ? body.getBoundingBox().getCenter()
                     : Vec3.atCenterOf(field.focus).add(0, .5, 0);
@@ -430,6 +592,14 @@ final class MotionCast implements Energy.MechanicalExchange {
                 .thenComparing(candidate -> candidate.cast.fieldId), outputCap, candidate -> {
             MotionCast field = candidate.cast;
             LivingEntity body = field.body;
+            if (body == null) {
+                // Nobody to hide, so the visible centre is enough.
+                if (!field.valid(true) || !visibleCenter.test(candidate.center, field.installation)) return Optional.empty();
+                var way = field.thrust.normalized();
+                double peak = Math.min(1, field.thrust.length() / .32);
+                return Optional.of(new FieldSight.FieldView(candidate.center, new Vec3(way.x(), way.y(), way.z()),
+                        field.footprint.radius(), field.toward() == 0 ? peak : 0, 0, peak, field.footprint.falloff(), field.toward()));
+            }
             if (!field.valid(true) || !SpellSecurityPolicy.canAffectEntity(viewer, body, 24))
                 return Optional.empty();
             BlockPos position = body.blockPosition();
@@ -447,7 +617,7 @@ final class MotionCast implements Energy.MechanicalExchange {
             return Optional.of(new FieldSight.FieldView(candidate.center, new Vec3(dir.x(), dir.y(), dir.z()),
                     shape == null ? 1.0 : shape.radius(), Math.min(1, field.localThrust().length() / .32), 0,
                     shape == null ? 0 : Math.min(1, shape.force().length() / .32),
-                    shape == null ? FieldGeometry.Falloff.UNIFORM : shape.falloff()));
+                    shape == null ? FieldGeometry.Falloff.UNIFORM : shape.falloff(), shape == null ? 0 : field.toward()));
         });
     }
 
@@ -465,11 +635,11 @@ final class MotionCast implements Energy.MechanicalExchange {
     }
 
     static void cancel(UUID id) {
-        ACTIVE.removeIf(m -> id.equals(m.owner.getUUID()) || id.equals(m.body.getUUID()));
+        endIf(m -> id.equals(m.owner.getUUID()) || m.body != null && id.equals(m.body.getUUID()));
         PersonalCounterfield.cancel(id);
     }
     static void clear() {
-        ACTIVE.clear();
+        endIf(cast -> true);
         PersonalCounterfield.clear();
     }
 }

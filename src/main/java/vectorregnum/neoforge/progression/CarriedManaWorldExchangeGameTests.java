@@ -30,7 +30,7 @@ import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.NeoForgeVmService;
 import vectorregnum.neoforge.VectorRegnumMod;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 import vectorregnum.neoforge.progression.CarriedManaStockCodec.Cell;
@@ -195,8 +195,8 @@ public final class CarriedManaWorldExchangeGameTests {
             for (int offset : new int[]{15, 7}) for (int band = 0; band < 5; band++) {
                 var at = new BlockPos(x, point.getY() + 2 + 7 * band, z + offset);
                 if (clearLoadedPad(world, at)
-                        && ClaimSavedData.get(world).ledger().at(MultiplayerLifecycleService.key(world, at)).isEmpty()
-                        && ClaimSavedData.get(world).ledger().at(MultiplayerLifecycleService.key(world, at.south())).isEmpty())
+                        && SpellGroundTrial.get(world).ledger().at(MultiplayerLifecycleService.key(world, at)).isEmpty()
+                        && SpellGroundTrial.get(world).ledger().at(MultiplayerLifecycleService.key(world, at.south())).isEmpty())
                     return at;
             }
             throw new IllegalStateException("No bounded already-loaded, unclaimed dry-air pair near " + point);
@@ -317,7 +317,7 @@ public final class CarriedManaWorldExchangeGameTests {
 
         void claimSecond() {
             var key = MultiplayerLifecycleService.key(world, second);
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             test.assertTrue(data.ledger().at(key).isEmpty(), "only claim a preflighted empty key");
             var added = data.ledger().claim(key, guest.getUUID(), "", ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(added.accepted() && data.replace(added.ledger()), "actual exclusive claim by connected second player");
@@ -330,7 +330,7 @@ public final class CarriedManaWorldExchangeGameTests {
 
         void releaseClaim() {
             if (temporaryClaim == null) return;
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             var restored = data.ledger().release(temporaryClaim, guest.getUUID(), false);
             test.assertTrue(restored.accepted() && data.replace(restored.ledger()), "release only this fixture's temporary claim");
             temporaryClaim = null;

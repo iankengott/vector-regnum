@@ -81,6 +81,10 @@ def bounded_vector(data, n, minimum, maximum):
     )
 
 
+# Vanilla string and ingots are flat, and so are these on purpose.
+FLAT_ITEMS = {"mana_thread", "alloy_ingot", "casting_ring", "linked_rings", "casting_gloves", "casting_orb"}
+
+
 def fits_after_rotation(start, end, rotation):
     angle = math.radians(rotation["angle"])
     cos, sin = math.cos(angle), math.sin(angle)
@@ -173,14 +177,14 @@ def main():
     parser.add_argument("--require-sculpted", action="append", default=[], metavar="ID",
                         help="Require deliberate poses for an item and multi-part geometry (repeatable).")
     parser.add_argument("--all-player-content", action="store_true",
-                        help="Require sculpted models for every registered item, including all player-placeable blocks.")
+                        help="Require sculpted models for every registered item except the deliberately flat ones, including all player-placeable blocks.")
     args = parser.parse_args()
     strict = set(args.require_sculpted)
     registry = load(RESOURCE / "data/vector_regnum/registration_parity.json")["registries"]
     items, blocks = ({x.removeprefix(f"{NAMESPACE}:") for x in registry[key]}
                      for key in ("items", "blocks"))
     if args.all_player_content:
-        strict |= items
+        strict |= items - FLAT_ITEMS
     if unknown := strict - items - blocks:
         parser.error(f"unknown content: {', '.join(sorted(unknown))}")
     cache, textures_checked, errors = {}, set(), []

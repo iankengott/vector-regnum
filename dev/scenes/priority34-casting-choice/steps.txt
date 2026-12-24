@@ -1,0 +1,16 @@
+size 640 480
+# The choice of a way to cast on a small screen, and a choice that arrives from a command while it is open.
+server execute as @a[name=Dev] at @s run function scene:ask
+wait 3
+shot 640-ask
+point 166 170
+wait .6
+shot 640-pointed
+attack
+wait .5
+point 2 2
+wait .5
+shot 640-picked
+server execute as @a[name=Dev] at @s run function scene:elsewhere
+wait 1.5
+shot 640-elsewhere

@@ -447,7 +447,7 @@ public final class ReciprocalPrecedingCurrentGameTests {
             var shard = new ItemStack(ProgressionContent.manaCrystalShard());
             actor.setItemInHand(InteractionHand.MAIN_HAND, shard);
             test.assertTrue(click(aimNode()).consumesAction() && shard.isEmpty()
-                            && ManaData.capacity(actor) == 100 && ManaData.available(actor) == 0,
+                            && ManaData.capacity(actor) == vectorregnum.neoforge.progression.ManaDrawRules.CAPACITY_PER_SHARD && ManaData.available(actor) == 0,
                     "ordinary shard only supplies capacity");
             actor.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             assertEmptyHands();

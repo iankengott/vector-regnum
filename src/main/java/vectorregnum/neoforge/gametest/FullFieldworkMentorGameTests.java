@@ -44,7 +44,7 @@ import vectorregnum.neoforge.TemporarySpellContent;
 import vectorregnum.neoforge.ThermalStorage;
 import vectorregnum.neoforge.effect.PersistentEffectService;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 /** All report evidence earned in-world by the same pupil, never written by the fixture. */
@@ -217,7 +217,7 @@ public final class FullFieldworkMentorGameTests {
             put(SCREEN.above(),Blocks.AIR.defaultBlockState());
 
             var key=MultiplayerLifecycleService.key(world,mentor.blockPosition());
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var claimed=data.ledger().claim(key,claimOwner,"",ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(claimed.accepted() && data.replace(claimed.ledger()),"actual foreign claim at visible mentor");
             deniedMentor=key;
@@ -340,7 +340,7 @@ public final class FullFieldworkMentorGameTests {
 
         void releaseClaim() {
             if (deniedMentor==null) return;
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var released=data.ledger().release(deniedMentor,claimOwner,false);
             if (released.accepted()) data.replace(released.ledger());
             deniedMentor=null;

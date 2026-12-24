@@ -11,6 +11,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -23,18 +24,25 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import vectorregnum.neoforge.channel.CastingOrbItem;
 import vectorregnum.neoforge.world.ManaCrystalGeology;
 
-/** An immovable, finite source node. Players construct and attune infrastructure around it. */
-public final class ManaCrystalNodeBlock extends BaseEntityBlock {
+/** An immovable, finite source node that fills from the ley while it touches natural rock. A crafted one starts empty. */
+public final class ManaCrystalNodeBlock extends BaseEntityBlock implements vectorregnum.neoforge.CarvedShape {
     public static final MapCodec<ManaCrystalNodeBlock> CODEC = simpleCodec(ManaCrystalNodeBlock::new);
     public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, 8);
+    public static final int MAX_CHARGE = 8;
     public static final IntegerProperty GROWTH_STAGE = IntegerProperty.create("growth_stage", 0,
             ManaSourceGrowthRules.MAX_GROWTH_STAGE);
     public static final BooleanProperty NATURAL = BooleanProperty.create("natural");
     public static final EnumProperty<ManaAffinity> AFFINITY =
             EnumProperty.create("affinity", ManaAffinity.class);
-    public static final int MANA_PER_CHARGE = 100;
+    public static final int MANA_PER_CHARGE = ManaSourceGrowthRules.MANA_PER_CHARGE;
+
+    /** Once a minute, like carried stores. */
+    private static final int FEED_INTERVAL = ManaVesselItem.LEAK_INTERVAL;
+    /** Share of the difference in potential that seeps in from loose mana in a minute, as with a Crystal Vial. Provisional. */
+    private static final double SEEPS = .01;
 
     public ManaCrystalNodeBlock(Properties properties) {
         super(properties);
@@ -66,29 +74,46 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock {
     }
 
     @Override
+    public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+        return defaultBlockState().setValue(CHARGE, 0);
+    }
+
+    @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (!state.getValue(NATURAL)) {
+        if (!(level.getBlockEntity(pos) instanceof ManaCrystalNodeBlockEntity crystal)) {
             return;
         }
+        var loose = vectorregnum.neoforge.LooseMana.get(level);
+        double inflow = vectorregnum.neoforge.LooseMana.inflow(level, pos);
         ManaSourceGrowthRules.Environment environment = new ManaSourceGrowthRules.Environment(
-                true, geologicallySupported(level, pos), nearbyNaturalSources(level, pos));
-        BlockEntity blockEntity = level.getBlockEntity(pos);
-        if (!(blockEntity instanceof ManaCrystalNodeBlockEntity crystal)) {
-            return;
-        }
+                true, geologicallySupported(level, pos), nearbySources(level, pos), inflow);
         ManaSourceGrowthRules.SourceState current = crystal.sourceState(state);
+        // Crystals used to be looked at once a day. The first look, on a new or an older one, still stands for a day.
         ManaSourceGrowthRules.SourceState next = ManaSourceGrowthRules.advance(current,
-                environment, ManaSourceGrowthRules.TICKS_PER_DAY);
-        if (!current.equals(next)) {
+                environment, crystal.watched() || !state.getValue(NATURAL) ? FEED_INTERVAL : ManaSourceGrowthRules.TICKS_PER_DAY);
+        loose.suppliedByLey(ManaSourceGrowthRules.mana(next, environment) - ManaSourceGrowthRules.mana(current, environment));
+        // Loose mana seeps in as it does into a vial, whenever there is relatively more of it outside.
+        if (environment.geologicallySupported()) {
+            var center = Vec3.atCenterOf(pos);
+            int capacity = ManaSourceGrowthRules.capacityForStage(next.growthStage()) * MANA_PER_CHARGE;
+            int stored = (int) Math.min(capacity, Math.ceil(ManaSourceGrowthRules.mana(next, environment)));
+            int taken = -vectorregnum.core.physics.VesselLeak.outflow(stored, capacity, SEEPS * inflow, loose.potential(center),
+                    loose.at(center), random.nextDouble());
+            if (taken > 0) {
+                next = ManaSourceGrowthRules.soak(next, environment, taken);
+                loose.exchange(center, -taken);
+            }
+        }
+        double shone = ManaSourceGrowthRules.mana(next, environment);
+        next = ManaSourceGrowthRules.shine(next, environment, vectorregnum.core.physics.ManaLight.held(shone) * FEED_INTERVAL / 20);
+        loose.shine(shone - ManaSourceGrowthRules.mana(next, environment));
+        if (next.growthStage() != current.growthStage() || next.charges() != current.charges()) {
             level.setBlock(pos, state.setValue(GROWTH_STAGE, next.growthStage())
                     .setValue(CHARGE, next.charges()), Block.UPDATE_ALL);
-            crystal.setProgress(next);
-        } else {
-            // The block entity is the persistence boundary for sub-day progress;
-            // it must survive a temporarily unsupported or unloaded vein.
-            crystal.setProgress(current);
         }
-        level.scheduleTick(pos, this, ManaSourceGrowthRules.TICKS_PER_DAY);
+        // The block entity keeps the started charge, also while the vein is unsupported or unloaded.
+        crystal.setProgress(next);
+        level.scheduleTick(pos, this, FEED_INTERVAL);
     }
 
     private static boolean geologicallySupported(ServerLevel level, BlockPos pos) {
@@ -103,7 +128,7 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock {
     }
 
     /** Dense veins recharge more slowly: up to four days per 100-mana charge. */
-    private static int nearbyNaturalSources(ServerLevel level, BlockPos origin) {
+    private static int nearbySources(ServerLevel level, BlockPos origin) {
         int competing = 0;
         for (BlockPos candidate : BlockPos.betweenClosed(origin.offset(-4, -2, -4),
                 origin.offset(4, 2, 4))) {
@@ -112,7 +137,7 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock {
             }
             BlockState nearby = level.getBlockState(candidate);
             if (nearby.is(ProgressionContent.MANA_CRYSTAL_NODE.get())
-                    && nearby.getValue(NATURAL) && ++competing == 3) {
+                    && ++competing == 3) {
                 break;
             }
         }
@@ -124,12 +149,38 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock {
             BlockPos pos, Player player, net.minecraft.world.InteractionHand hand,
             BlockHitResult hit) {
         if (level.isClientSide()) {
-            return stack.is(ProgressionContent.MANA_CRYSTAL_SHARD.get()) || tuningAffinity(stack) != null
+            return stack.is(ProgressionContent.MANA_CRYSTAL_SHARD.get()) || stack.is(Items.STRING) || AlloyItem.canCharge(stack) || CastingOrbItem.canCharge(stack) || tuningAffinity(stack) != null
                     ? ItemInteractionResult.SUCCESS
                     : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+
+        // CONSUME on refusal, or the string would be placed against the crystal instead.
+        if (stack.is(Items.STRING)) {
+            if (!ManaDeviceAccess.directNode(serverPlayer, level, pos, state)) return ItemInteractionResult.CONSUME;
+            int charges = state.getValue(CHARGE);
+            if (charges == 0 || !level.setBlock(pos, state.setValue(CHARGE, charges - 1), Block.UPDATE_ALL)) {
+                serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.node_empty"), true);
+                return ItemInteractionResult.CONSUME;
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+            ManaThreadItem.wind(serverPlayer, stack, pos);
+            return ItemInteractionResult.SUCCESS;
+        }
+
+        if (AlloyItem.canCharge(stack) || CastingOrbItem.canCharge(stack)) {
+            if (!ManaDeviceAccess.directNode(serverPlayer, level, pos, state)) return ItemInteractionResult.CONSUME;
+            int charges = state.getValue(CHARGE);
+            if (charges == 0 || !level.setBlock(pos, state.setValue(CHARGE, charges - 1), Block.UPDATE_ALL)) {
+                serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.node_empty"), true);
+                return ItemInteractionResult.CONSUME;
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+            if (CastingOrbItem.canCharge(stack)) CastingOrbItem.charge(serverPlayer, stack, pos);
+            else AlloyItem.charge(serverPlayer, stack, pos);
+            return ItemInteractionResult.SUCCESS;
         }
 
         ManaAffinity tuning = tuningAffinity(stack);
@@ -138,6 +189,10 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock {
             return ItemInteractionResult.FAIL;
         }
         if (tuning != null) {
+            if (state.getValue(CHARGE) > 0) {
+                serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.node_tune_requires_empty"), true);
+                return ItemInteractionResult.CONSUME;
+            }
             var tuned = state.setValue(AFFINITY, tuning);
             if (tuned != state && !level.setBlock(pos, tuned, Block.UPDATE_ALL)) {
                 return ItemInteractionResult.FAIL;
@@ -200,6 +255,8 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock {
         ProgressionContent.manaBridge().attune(serverPlayer, pos, sourceAffinity);
         level.setBlock(pos, state.setValue(CHARGE, charges - 1), Block.UPDATE_ALL);
         level.updateNeighbourForOutputSignal(pos, this);
+        vectorregnum.neoforge.LooseMana.loseDraw(serverPlayer.serverLevel(), pos, serverPlayer.position(), MANA_PER_CHARGE,
+                ManaDrawRules.compatibility(sourceAffinity, requested), distance, offered, offered);
         vectorregnum.neoforge.TutorialProgress.award(serverPlayer,
                 vectorregnum.neoforge.TutorialProgress.Step.SOURCE);
         vectorregnum.neoforge.TutorialProgress.award(serverPlayer,

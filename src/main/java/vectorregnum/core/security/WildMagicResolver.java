@@ -11,13 +11,13 @@ public final class WildMagicResolver {
         double variation = ((mixed >>> 11) & 0x3ff) / 1023.0;
         return switch (category) {
             case INTERNAL_MANA_DETONATION -> new WildMagicEnvelope(category,
-                    2.0 + variation, 3.0 + variation * 2.0, 20, 1, mixed);
+                    2.0 + variation, 20, 1, mixed);
             case UNSTRUCTURED_ELEMENT_BURST -> new WildMagicEnvelope(category,
-                    3.0 + variation * 2.0, 1.0 + variation, 40, 8, mixed);
+                    3.0 + variation * 2.0, 40, 8, mixed);
             case VIOLENT_MISCAST -> new WildMagicEnvelope(category,
-                    4.0 + variation * 2.0, 2.0 + variation * 3.0, 50, 4, mixed);
+                    4.0 + variation * 2.0, 50, 4, mixed);
             case COERCIVE_ATTENTION -> new WildMagicEnvelope(category,
-                    6.0 + variation * 2.0, 0.8, 30, 4, mixed);
+                    6.0 + variation * 2.0, 30, 4, mixed);
         };
     }
 

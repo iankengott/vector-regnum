@@ -1,10 +1,13 @@
 package vectorregnum.neoforge;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import vectorregnum.neoforge.automation.RelayOperator;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
 import vectorregnum.neoforge.progression.ManaDrawRules;
@@ -18,7 +21,8 @@ import vectorregnum.core.NaturalElementSelector;
 public final class ManaData {
     public static final double STARTING_MANA = 0.0;
     public static final double STARTING_CAPACITY = 0.0;
-    public static final double MAX_CAPACITY = 5_000.0;
+    /** Only a damaged save holds more than this. What a body can really keep follows from {@link vectorregnum.core.physics.HeldMana}. */
+    public static final double MAX_CAPACITY = 1.0e9;
 
     private ManaData() {
     }
@@ -61,6 +65,27 @@ public final class ManaData {
         return true;
     }
 
+    /** Free capacity after every pending refund has its place. */
+    static double room(ServerPlayer player) {
+        return Math.max(0, capacity(player) - available(player) - CastingResourceService.reservedMana(player.getUUID())
+                - CastingResourceService.reservedRitualMana(player));
+    }
+
+    /**
+     * Gives back mana a cast was holding. What no longer fits, because the player was refilled or lost
+     * capacity meanwhile, spills where they stand. Returns the spilled part.
+     */
+    static double refund(ServerPlayer player, double amount) {
+        if (tryCreditExact(player, amount)) return 0;
+        double fits = Math.min(amount, room(player));
+        player.setData(PlayerAttachmentContent.MANA, available(player) + fits);
+        LooseMana.get(player.serverLevel()).spill(player.position(), amount - fits);
+        // Less than one mana spills too, but is not worth a line in the chat.
+        if (amount - fits >= 1) player.sendSystemMessage(Component.translatable("message.vector_regnum.refund_spilled",
+                LooseMana.amount(amount - fits)).withStyle(ChatFormatting.YELLOW), false);
+        return amount - fits;
+    }
+
     public static boolean growCapacity(ServerPlayer player, double amount) {
         if (!Double.isFinite(amount) || amount <= 0.0) {
             throw new IllegalArgumentException("Capacity growth must be finite and positive");
@@ -100,6 +125,16 @@ public final class ManaData {
     public static double adjustedUpkeep(ServerPlayer player, double base, Element spellElement) {
         Element spell = spellElement == null ? Element.ARCANE : spellElement;
         return ElementalAffinityMatrix.canonical().upkeepCost(base, naturalElement(player), spell);
+    }
+
+    /**
+     * What part of a price comes back to a caster whose nature does not match the spell.
+     *
+     * @param price adjusted price at once, with the delivered energy still in it
+     */
+    static vectorregnum.core.casting.Reflected reflected(ServerPlayer player, double price, double delivered, double upkeep, Element spellElement) {
+        return vectorregnum.core.casting.Reflected.of(price, delivered, ElementalAffinityMatrix.canonical().efficiency(
+                naturalElement(player), spellElement == null ? Element.ARCANE : spellElement), upkeep > 0);
     }
 
     /** Affinity-derived instability units. Aligned casts are 1.0 and opposed casts are 4.0. */
@@ -168,6 +203,7 @@ public final class ManaData {
         if (!Double.isFinite(required) || required < 0.0) {
             throw new IllegalArgumentException("Required mana must be finite and non-negative");
         }
+        if (player instanceof RelayOperator operator) return operator.fund(required);
         double current = available(player);
         if (current + 1.0e-9 >= required) return true;
         double capacity = capacity(player);
@@ -197,6 +233,9 @@ public final class ManaData {
             world.setBlock(source, state, Block.UPDATE_ALL);
             return false;
         }
+        LooseMana.loseDraw(world, source, player.position(), (double) ManaCrystalNodeBlock.MANA_PER_CHARGE * chargesNeeded,
+                ManaDrawRules.compatibility(state.getValue(ManaCrystalNodeBlock.AFFINITY), channelAffinity(player)),
+                distance, (double) offered * chargesNeeded, accepted);
         return true;
     }
 

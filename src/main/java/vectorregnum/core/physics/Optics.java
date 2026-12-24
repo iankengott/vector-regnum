@@ -9,6 +9,8 @@ import vectorregnum.core.vm2.Vector3;
 public final class Optics {
     public static final int MAX_ENERGY = 256, MAX_STEPS = 64, RANGE = 24;
     private static final double EPS = 1e-8;
+    /** Mana in a block at which light gets through one block of it with 1/e left. Provisional. */
+    public static final double MANA_DEPTH = 32;
 
     private Optics() {}
 
@@ -36,6 +38,9 @@ public final class Optics {
 
         /** Optional thin plate in an already-authorized air cell. No additional world reads. */
         default PanelContact panel(int x, int y, int z, Vector3 from, Vector3 to) { return null; }
+
+        /** Loose mana in an already-authorized cell. */
+        default double mana(int x, int y, int z) { return 0; }
     }
 
     /** Position along a positive-length segment, in [0,1). Glass panes act as straight-through plates. */
@@ -78,17 +83,43 @@ public final class Optics {
 
     public record Segment(Vector3 from, Vector3 to, int energy, Material material) {}
 
-    /** x,y,z identify the last traversed voxel, never the wall beyond it.
+    public record Voxel(int x, int y, int z) {}
+
+    /** Light that the loose mana in one cell took up. */
+    public record Dimmed(Voxel at, int units) {}
+
+    /**
+     * The share of light that passes this much mana. Mana shines with the cube of its density, so each
+     * unit of it with the square, and it takes up light by the same measure: a haze is clear and a ball is not.
+     */
+    public static double passing(double mana, double blocks) {
+        return Math.exp(-blocks * mana * mana / (MANA_DEPTH * MANA_DEPTH));
+    }
+
+    /** x,y,z identify the last traversed voxel. The wall it met face on, if any, is {@code struck}.
      * A blocked origin has no segments; BLOCKED and LIMIT cannot deliver energy. */
-    public record Trace(List<Segment> segments, int x, int y, int z, int remaining, int lost, Stop stop) {
-        public Trace { segments = List.copyOf(segments); }
+    public record Trace(List<Segment> segments, int x, int y, int z, int remaining, int lost, Stop stop,
+            Voxel struck, List<Dimmed> dimmed) {
+        public Trace { segments = List.copyOf(segments); dimmed = List.copyOf(dimmed); }
+        public Trace(List<Segment> segments, int x, int y, int z, int remaining, int lost, Stop stop) {
+            this(segments, x, y, z, remaining, lost, stop, null, List.of());
+        }
+    }
+
+    /**
+     * The part of the light reaching an opaque surface that becomes heat in it. The rest scatters and is seen.
+     * A black surface keeps nearly all of it and a white one none.
+     */
+    public static int absorbed(int units, int rgb) {
+        double brightness = (.3 * (rgb >> 16 & 255) + .59 * (rgb >> 8 & 255) + .11 * (rgb & 255)) / 255;
+        return (int) Math.floor(units * (1 - brightness) + EPS);
     }
 
     /**
      * Trace in absolute block coordinates. Air costs one unit, transmissive
      * materials apply their entry cost and transmission fraction, and reflections
      * cost three. No discarded energy is recovered. Range and crossing count
-     * are independently bounded.
+     * are independently bounded. Loose mana on the way takes up light too.
      */
     public static Trace trace(Vector3 origin, Vector3 direction, int energy, World world) {
         if (energy < 1 || energy > MAX_ENERGY || !(direction.length() > 1e-12)
@@ -104,6 +135,9 @@ public final class Optics {
         double distance = RANGE;
         boolean paidAirEntry = false;
         Stop stop = Stop.LIMIT;
+        Voxel struck = null;
+        var dimmed = new ArrayList<Dimmed>();
+        double dim = 0;
         for (int i = 0; i < MAX_STEPS; i++) {
             double tx = crossing(p.x(), d.x(), x);
             double ty = crossing(p.y(), d.y(), y);
@@ -125,6 +159,16 @@ public final class Optics {
                 }
                 segments.add(new Segment(p, end, left, medium));
             }
+            double mana = travel > 0 ? world.mana(x, y, z) : 0;
+            if (mana > 0) {
+                // Parts of a unit add up along the way, so a long haze counts and a trace of one does not.
+                dim += (left - dim) * (1 - passing(mana, travel));
+                int taken = Math.min(left, (int) (dim + EPS));
+                dim = Math.max(0, dim - taken);
+                left -= taken;
+                if (taken > 0) dimmed.add(new Dimmed(new Voxel(x, y, z), taken));
+                if (left == 0) { stop = Stop.EXHAUSTED; break; }
+            }
             if (t >= distance) { stop = Stop.RANGE; break; }
             p = end;
             distance -= travel;
@@ -142,7 +186,11 @@ public final class Optics {
             else if (dy != 0) dz = 0;
             Material next = Objects.requireNonNull(world.at(x + dx, y + dy, z + dz));
             if (next == Material.BLOCKED) { stop = Stop.BLOCKED; break; }
-            if (next == Material.OPAQUE) { stop = Stop.OPAQUE; break; }
+            if (next == Material.OPAQUE) {
+                stop = Stop.OPAQUE;
+                struck = new Voxel(x + dx, y + dy, z + dz);
+                break;
+            }
 
             // Decompose the unit vector into its normal and tangential parts.
             // Snell's law scales only the tangent. No transmitted solution means
@@ -169,7 +217,7 @@ public final class Optics {
             }
         }
         if (stop == Stop.BLOCKED || stop == Stop.LIMIT) left = 0;
-        return new Trace(segments, x, y, z, left, energy - left, stop);
+        return new Trace(segments, x, y, z, left, energy - left, stop, struck, dimmed);
     }
 
     private static int cell(double coordinate) {

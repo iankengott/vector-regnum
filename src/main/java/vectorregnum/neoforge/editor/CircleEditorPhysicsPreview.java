@@ -89,12 +89,6 @@ final class CircleEditorPhysicsPreview {
         }
     }
 
-    static int height(int panelHeight) { return panelHeight >= 76 ? HEIGHT : 36; }
-
-    static int inspectorRows(int panelHeight, boolean preview) {
-        return Math.max(1, (panelHeight - 19 - (preview ? height(panelHeight) : 0)) / 11);
-    }
-
     static int channelStepHeight(int step) {
         return 2 + Math.clamp(step, 1, CHANNEL_STEPS);
     }

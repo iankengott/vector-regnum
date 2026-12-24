@@ -35,8 +35,6 @@ import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.NeoForgeVmService;
 import vectorregnum.neoforge.PlayerAttachmentContent;
-import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
@@ -57,6 +55,7 @@ public final class VectorRegnumApi {
     public static final int MAX_QUERY_RADIUS = ManaRegionSnapshot.MAX_QUERY_RADIUS;
     public static final int MAX_QUERY_ENTRIES = ManaRegionSnapshot.MAX_QUERY_ENTRIES;
     private static final double DISRUPTION_RANGE = 4.0;
+    private static final String SPELL_NAMESPACE = "vector_regnum:";
 
     private VectorRegnumApi() {
     }
@@ -104,6 +103,27 @@ public final class VectorRegnumApi {
         player.setData(PlayerAttachmentContent.NATURAL_ELEMENT,
                 selected.id().toUpperCase(Locale.ROOT));
         return selected;
+    }
+
+    /** How this player casts: finger, hand, staff or orb. Empty until they have chosen. */
+    public static java.util.Optional<String> castingType(ServerPlayer player) {
+        requirePlayer(player);
+        return vectorregnum.neoforge.channel.Channels.of(player).type().map(vectorregnum.core.casting.CastingType::id);
+    }
+
+    /** Commits the choice for good, for a mod that asked the player itself. */
+    public static ActionResult chooseCastingType(ServerPlayer player, String type) {
+        requirePlayer(player);
+        var known = vectorregnum.core.casting.CastingType.byId(type);
+        if (known.isEmpty()) return ActionResult.UNKNOWN_ID;
+        return vectorregnum.neoforge.channel.Channels.choose(player, known.get()) ? ActionResult.APPLIED : ActionResult.ALREADY_PRESENT;
+    }
+
+    /** Opens Vector-Regnum's own choice, for example right after a class or origin that works magic was picked. */
+    public static ActionResult offerCastingType(ServerPlayer player) {
+        requirePlayer(player);
+        if (castingType(player).isPresent()) return ActionResult.ALREADY_PRESENT;
+        return vectorregnum.neoforge.channel.Channels.offer(player) ? ActionResult.APPLIED : ActionResult.UNAVAILABLE;
     }
 
     /** Legacy v1 entry point. Research is retired and never changes character data. */
@@ -325,6 +345,19 @@ public final class VectorRegnumApi {
                 recognized.isEmpty() ? "unknown_id" : "retired");
     }
 
+    /**
+     * The one stable ID a spell has for companions. Cast-modifier contexts and the subject of its
+     * start and terminal events carry the same value, so a companion can recognise a spell it saw cast.
+     */
+    public static String spellIdentity(String label) {
+        String value = label == null ? "" : label.toLowerCase(Locale.ROOT);
+        if (value.startsWith(SPELL_NAMESPACE)) value = value.substring(SPELL_NAMESPACE.length());
+        value = value.replaceAll("[^a-z0-9._/-]+", "_").replaceAll("^_+|_+$", "");
+        if (value.isEmpty()) value = "spell";
+        int room = 128 - SPELL_NAMESPACE.length();
+        return SPELL_NAMESPACE + (value.length() <= room ? value : value.substring(0, room));
+    }
+
     /** Publishes the first revision for a spell execution ID. */
     public static StoryEvent publishSpellStartEvent(ServerPlayer actor, UUID spellId,
             String spellSubject, Element element) {
@@ -332,7 +365,7 @@ public final class VectorRegnumApi {
         Objects.requireNonNull(spellId, "spellId");
         Objects.requireNonNull(element, "element");
         return publish(actor, spellId, 0L, "vector_regnum:spell_start",
-                safeSubject(spellSubject, spellId.toString()), element.id(), "started");
+                spellIdentity(spellSubject), element.id(), "started");
     }
 
     /** Publishes the next revision for the same spell execution ID. */
@@ -342,7 +375,7 @@ public final class VectorRegnumApi {
         Objects.requireNonNull(spellId, "spellId");
         Objects.requireNonNull(element, "element");
         return publish(actor, spellId, 1L, "vector_regnum:spell_terminal",
-                safeSubject(spellSubject, spellId.toString()), element.id(),
+                spellIdentity(spellSubject), element.id(),
                 safeOutcome(outcome, "terminal"));
     }
 
@@ -425,12 +458,6 @@ public final class VectorRegnumApi {
     private static DisruptionResult.Code policyFailure(ServerPlayer attacker, ServerPlayer target) {
         if (!attacker.getServer().isPvpAllowed()) return DisruptionResult.Code.PVP_DISABLED;
         if (!friendlyFireAllowed(attacker, target)) return DisruptionResult.Code.TEAM_BLOCKED;
-        ServerLevel level = attacker.serverLevel();
-        ClaimLedger.ClaimKey key = MultiplayerLifecycleService.key(level, target.blockPosition());
-        if (!MultiplayerLifecycleService.claims(level).permits(key, attacker.getUUID(),
-                SpellSecurityPolicy.teamName(attacker), attacker.hasPermissions(2))) {
-            return DisruptionResult.Code.CLAIM_BLOCKED;
-        }
         if (!SpellSecurityPolicy.canAffectEntity(attacker, target, DISRUPTION_RANGE)) {
             return DisruptionResult.Code.REJECTED_POLICY;
         }

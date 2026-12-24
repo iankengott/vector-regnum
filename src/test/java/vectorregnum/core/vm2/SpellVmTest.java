@@ -168,6 +168,7 @@ class SpellVmTest {
         assertInstanceOf(WorldEffect.MoveToward.class, vm.allEffects().get(4));
         assertInstanceOf(WorldEffect.KeepDistance.class, vm.allEffects().get(5));
         assertTrue(vm.allEffects().stream().allMatch(effect -> effect.durationTicks() == 12));
+        assertEquals(List.of(10.0, 10.0, 0.0, 20.0, 8.0, 8.0), vm.allEffects().stream().map(WorldEffect::energy).toList(), "each force knows what it may spend");
     }
 
     @Test

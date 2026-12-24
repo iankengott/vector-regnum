@@ -33,7 +33,7 @@ import vectorregnum.neoforge.TemporarySpellContent;
 import vectorregnum.neoforge.ThermalStorage;
 import vectorregnum.neoforge.effect.PersistentEffectSavedData;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 
@@ -87,7 +87,7 @@ public final class CollimatedRadiationGameTests {
         private final BlockPos copper, endpoint;
         private final Direction output;
         private final int wallDistance;
-        private final ClaimSavedData claims;
+        private final SpellGroundTrial claims;
         private final ClaimLedger.ClaimKey protectedKey;
         private final UUID claimOwner = UUID.randomUUID();
         private final Map<BlockPos, BlockState> originals = new LinkedHashMap<>();
@@ -109,7 +109,7 @@ public final class CollimatedRadiationGameTests {
             int firstNeighbor = output == Direction.WEST ? inChunk + 1 : 16 - inChunk;
             wallDistance = Math.max(5, firstNeighbor + 2);
             endpoint = site(wallDistance - 1);
-            claims = ClaimSavedData.get(world);
+            claims = SpellGroundTrial.get(world);
             protectedKey = MultiplayerLifecycleService.key(world, site(firstNeighbor));
         }
 
@@ -213,8 +213,9 @@ public final class CollimatedRadiationGameTests {
             t.assertValueEqual(1, leases.size(), "one paid light endpoint was leased");
             var light = leases.getFirst();
             // Starts in air at distance one; clear glass costs two, one more than air, and
-            // an opaque stop charges no further entry loss. Remaining budget buys ten ticks/unit.
-            long duration = (40 - (wallDistance - 2) - 1) * 10L;
+            // an opaque stop charges no further entry loss. The wall keeps its share as heat and the rest buys ten ticks/unit.
+            int arriving = 40 - (wallDistance - 2) - 1;
+            long duration = (arriving - vectorregnum.core.physics.Optics.absorbed(arriving, Blocks.STONE.defaultMapColor().col)) * 10L;
             t.assertValueEqual(duration, light.naturalDeadlineTick() - light.startTick(),
                     "the calculated outward optical losses govern the real light lifetime");
         }

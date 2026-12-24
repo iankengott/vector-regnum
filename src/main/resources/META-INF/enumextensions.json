@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "VECTOR_REGNUM_STAFF_RAISED",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {"class": "vectorregnum/neoforge/wardrobe/StaffPose", "field": "RAISED"}
+    }
+  ]
+}

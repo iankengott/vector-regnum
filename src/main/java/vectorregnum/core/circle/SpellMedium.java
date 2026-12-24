@@ -8,7 +8,7 @@ public enum SpellMedium {
     BOOK(true, false, false, false),
     /** A constructed world engraving that may be broken, but is not recovered. */
     ENGRAVING(false, false, true, false),
-    /** Reusable only after being permanently installed at a world anchor. */
+    /** Reusable while installed at a world anchor. Breaking it drops a damaged tablet. */
     TABLET(false, false, true, true);
 
     private final boolean handheld;

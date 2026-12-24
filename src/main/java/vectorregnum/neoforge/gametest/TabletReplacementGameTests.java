@@ -68,6 +68,18 @@ public final class TabletReplacementGameTests {
             t.assertValueEqual(decoded(t, original), ready, "physical placement installed the complete ready item data");
             t.assertTrue(original.mayActivate(owner), "live survival player is permitted to use this carving");
 
+            owner.setItemInHand(HAND, new net.minecraft.world.item.ItemStack(vectorregnum.neoforge.VectorRegnumContent.RESONANCE_LENS.get()));
+            var shape = t.getBlockState(TABLET).getShape(world, t.absolutePos(TABLET)).bounds().getCenter();
+            owner.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, Vec3.atLowerCornerOf(t.absolutePos(TABLET)).add(shape));
+            t.assertTrue(click(t, owner, TABLET, Direction.WEST).consumesAction(), "the lens reads the carving");
+            t.assertTrue(ManaData.available(owner) == MANA, "and does not cast it");
+            long gates = vectorregnum.neoforge.ResonanceLensItem.gates(owner, t.absolutePos(TABLET));
+            com.mojang.logging.LogUtils.getLogger().info("QUANTUM_SIGILS heat={} gates={}", HEAT, gates);
+            t.assertTrue(gates > 1_024 && gates < 1_024 * MANA, "a carving is made of thousands of quantum sigils: " + gates);
+            t.assertTrue(vectorregnum.neoforge.ResonanceLensItem.gates(owner, t.absolutePos(SUPPORT)) == 0, "plain stone has none");
+            owner.setItemInHand(HAND, net.minecraft.world.item.ItemStack.EMPTY);
+            owner.setYRot(-90);
+            owner.setXRot(0);
             t.assertTrue(click(t, owner, TABLET, Direction.WEST).consumesAction(), "ordinary block click starts casting");
             t.assertTrue(ManaData.available(owner) < MANA, "original reserves real mana");
             t.assertValueEqual(heat(t), Energy.AMBIENT, "admission did not publish heat");

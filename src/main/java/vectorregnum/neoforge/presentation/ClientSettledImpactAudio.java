@@ -30,18 +30,7 @@ final class ClientSettledImpactAudio {
 
     static void start(SettledImpactPayload cue, SettledImpactVisualProfile.Path path) {
         var client = Minecraft.getInstance();
-        if (client.level == null || client.player == null || client.player.level() != client.level
-                || !client.player.isAlive() || !client.level.dimension().location().equals(cue.dimension())) return;
-        if (!initialized) {
-            initialized = true;
-            NeoForge.EVENT_BUS.addListener(ClientSettledImpactAudio::tick);
-            NeoForge.EVENT_BUS.addListener(ClientSettledImpactAudio::logout);
-        }
-        if (level != client.level || listener != client.player) {
-            clear();
-            level = client.level;
-            listener = client.player;
-        }
+        if (!ready(client) || !client.level.dimension().location().equals(cue.dimension())) return;
         long now = level.getGameTime();
         var settings = ClientPresentationRuntime.accessibility();
         Vec3 ear = listener.getEyePosition();
@@ -52,12 +41,52 @@ final class ClientSettledImpactAudio {
             return;
 
         lastStart = now;
-        if (path == null) {
+        // Matter was heard as it flew, and it is there now.
+        if (path == null || !CastForms.instant(cue.element())) {
             hear(client, cue, cue.areaCenter(), cue.areaCenter(), Phase.ARRIVAL);
             return;
         }
-        ACTIVE.put(cue.instanceId(), new Flight(cue, path, now));
+        ACTIVE.put(cue.instanceId(), new Flight(cue, path, now, cue.visualTicks(), false));
         hear(client, cue, path.from(), path.from(), Phase.HAND);
+    }
+
+    private static boolean ready(Minecraft client) {
+        if (client.level == null || client.player == null || client.player.level() != client.level || !client.player.isAlive()) return false;
+        if (!initialized) {
+            initialized = true;
+            NeoForge.EVENT_BUS.addListener(ClientSettledImpactAudio::tick);
+            NeoForge.EVENT_BUS.addListener(ClientSettledImpactAudio::logout);
+        }
+        if (level != client.level || listener != client.player) {
+            clear();
+            level = client.level;
+            listener = client.player;
+        }
+        return true;
+    }
+
+    /** Something that was thrown is heard as it leaves, on its way and where it ends, unless a strike of its own tells that. */
+    static void fly(CastStagePayload stage) {
+        var client = Minecraft.getInstance();
+        if (stage.stage() != CastStagePayload.Stage.FLIGHT && stage.stage() != CastStagePayload.Stage.LANDED || !ready(client)) return;
+        long key = ~stage.instanceId();
+        var flying = ACTIVE.remove(key);
+        if (flying != null) endWhoosh(flying);
+        var settings = ClientPresentationRuntime.accessibility();
+        if (settings.audioIntensity() <= 0 || stage.power() <= 0 || stage.toward().lengthSqr() < 1e-6) return;
+        boolean lands = stage.stage() == CastStagePayload.Stage.LANDED;
+        var way = stage.toward().normalize();
+        double far = lands ? .5 : Math.min(SettledImpactPayload.MAX_RANGE - .01, stage.toward().length() * stage.ticks());
+        var end = stage.at().add(way.scale(far));
+        var cue = new SettledImpactPayload(stage.instanceId(), level.dimension().location(), SettledImpactPayload.Kind.DIRECTED, stage.element(), Medium.AIR,
+                stage.at(), end, end, 0, stage.power());
+        if (lands) {
+            hear(client, cue, stage.at(), stage.at().add(way.scale(.1)), Phase.ARRIVAL);
+            return;
+        }
+        if (ACTIVE.size() >= SpatialSpellAudio.IMPACT_MAX_ACTIVE || !nearPath(listener.getEyePosition(), stage.at(), end)) return;
+        ACTIVE.put(key, new Flight(cue, SettledImpactVisualProfile.path(cue), level.getGameTime(), Math.max(2, stage.ticks()), true));
+        hear(client, cue, stage.at(), stage.at(), Phase.HAND);
     }
 
     private static void tick(ClientTickEvent.Post ignored) {
@@ -73,13 +102,13 @@ final class ClientSettledImpactAudio {
         while (pending.hasNext()) {
             var flight = pending.next();
             long age = now - flight.birth;
-            int duration = flight.cue.visualTicks();
+            int duration = flight.duration;
             if (age < 0) {
                 endWhoosh(flight);
                 pending.remove();
             } else if (age >= duration) {
                 endWhoosh(flight);
-                if (age <= duration + 1) {
+                if (age <= duration + 1 && !flight.thrown) {
                     hear(client, flight.cue, flight.path.impact(), flight.path.visibleImpact(), Phase.ARRIVAL);
                 }
                 pending.remove();
@@ -180,10 +209,15 @@ final class ClientSettledImpactAudio {
         final SettledImpactPayload cue;
         final SettledImpactVisualProfile.Path path;
         final long birth;
+        final int duration;
+        /** Whether it really flies, and may be stopped on its way. */
+        final boolean thrown;
         boolean released;
         Whoosh whoosh;
 
-        Flight(SettledImpactPayload cue, SettledImpactVisualProfile.Path path, long birth) {
+        Flight(SettledImpactPayload cue, SettledImpactVisualProfile.Path path, long birth, int duration, boolean thrown) {
+            this.duration = duration;
+            this.thrown = thrown;
             this.cue = cue;
             this.path = path;
             this.birth = birth;
@@ -212,7 +246,7 @@ final class ClientSettledImpactAudio {
                 return;
             }
             long age = world.getGameTime() - flight.birth;
-            if (age < 0 || age >= flight.cue.visualTicks()) stop();
+            if (age < 0 || age >= flight.duration) stop();
             else update(client, age);
         }
 
@@ -221,7 +255,7 @@ final class ClientSettledImpactAudio {
             if (settings.audioIntensity() <= 0) { stop(); return; }
             boolean gentle = settings.reducedMotion() || settings.photosensitive();
             var cue = SpatialSpellAudio.impact(flight.cue, Phase.WHOOSH, settings.audioIntensity(), gentle);
-            int duration = flight.cue.visualTicks();
+            int duration = flight.duration;
             Vec3 p = flight.path.point(gentle ? .5 : age / (double) duration);
             x = p.x;
             y = p.y;

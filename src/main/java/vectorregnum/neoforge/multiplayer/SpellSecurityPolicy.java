@@ -10,7 +10,11 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import vectorregnum.core.security.MechanicLimits;
 
-/** One server-authoritative permission boundary for every spell world mutation. */
+/**
+ * One server-authoritative permission boundary for every spell world mutation: loaded chunks,
+ * vanilla spawn protection and world border, PvP, spectators and teams. Claims are not consulted.
+ * They only stop mob griefing, in {@link ClaimGriefingProtection}.
+ */
 public final class SpellSecurityPolicy {
     private SpellSecurityPolicy() { }
 
@@ -24,10 +28,7 @@ public final class SpellSecurityPolicy {
                 || !caster.serverLevel().isLoaded(target.blockPosition())
                 || !Double.isFinite(maxRange) || maxRange < 0.0
                 || caster.distanceToSqr(target) > maxRange * maxRange) return false;
-        ClaimLedger.ClaimKey key = MultiplayerLifecycleService.key(caster.serverLevel(),
-                target.blockPosition());
-        if (!MultiplayerLifecycleService.claims(caster.serverLevel()).permits(key,
-                caster.getUUID(), teamName(caster), caster.hasPermissions(2))) return false;
+        if (!SpellGroundTrial.permits(caster, caster.serverLevel(), target.blockPosition())) return false;
         if (!(target instanceof ServerPlayer other) || other == caster) return true;
         if (!caster.getServer().isPvpAllowed() || other.isSpectator()) return false;
         var casterTeam = caster.getTeam();
@@ -38,11 +39,8 @@ public final class SpellSecurityPolicy {
     public static boolean canModifyBlock(ServerPlayer caster, BlockPos pos, BlockState state) {
         if (caster == null || pos == null || state == null) return false;
         ServerLevel world = caster.serverLevel();
-        if (!world.isLoaded(pos) || !world.mayInteract(caster, pos)) return false;
-        ClaimLedger.ClaimKey key = MultiplayerLifecycleService.key(world, pos);
-        if (!MultiplayerLifecycleService.claims(world).permits(key, caster.getUUID(),
-                teamName(caster), caster.hasPermissions(2))) return false;
-        return true;
+        return world.isLoaded(pos) && world.mayInteract(caster, pos)
+                && SpellGroundTrial.permits(caster, world, pos);
     }
 
     /**

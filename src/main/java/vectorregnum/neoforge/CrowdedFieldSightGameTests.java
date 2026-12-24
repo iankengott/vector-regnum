@@ -52,7 +52,7 @@ import vectorregnum.core.physics.FieldGeometry;
 import vectorregnum.neoforge.automation.AutomationContent;
 import vectorregnum.neoforge.automation.AutomationRelayBlockEntity;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 
@@ -300,7 +300,7 @@ public final class CrowdedFieldSightGameTests {
             test.assertTrue(sources.stream().skip(1).noneMatch(s ->
                     key.equals(MultiplayerLifecycleService.key(level, s.installation()))),
                     "private source is the only station in its native chunk");
-            var data = ClaimSavedData.get(level);
+            var data = SpellGroundTrial.get(level);
             var change = data.ledger().claim(key, source.owner().player().getUUID(), "",
                     ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(change.accepted() && data.replace(change.ledger()), "owner's real exclusive claim");
@@ -309,7 +309,7 @@ public final class CrowdedFieldSightGameTests {
 
         void releaseClaim() {
             if (privateClaim == null) return;
-            var data = ClaimSavedData.get(level);
+            var data = SpellGroundTrial.get(level);
             var ledger = data.ledger();
             var owner = sources.get(PRIVATE).owner().player().getUUID();
             ledger.at(privateClaim).filter(c -> c.owner().equals(owner))
@@ -379,7 +379,7 @@ public final class CrowdedFieldSightGameTests {
                 var snapshot = FieldSight.Snapshot.TYPE.id();
                 ChannelAttributes.setPayloadSetup(connection, new NetworkPayloadSetup(Map.of(ConnectionProtocol.PLAY,
                         Map.of(TOGGLE, new NetworkChannel(TOGGLE, NeoForgeNetworking.PROTOCOL_VERSION),
-                                snapshot, new NetworkChannel(snapshot, "3")))));
+                                snapshot, new NetworkChannel(snapshot, "4")))));
                 new ServerGamePacketListenerImpl(server, connection, p, cookie) {
                     @Override
                     public void send(CustomPacketPayload payload) {

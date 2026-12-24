@@ -19,7 +19,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 /** Actual bound storage with a nonoperator and two independently permitted loaded copper cells. */
@@ -84,7 +84,7 @@ public final class CopperThermalCompareGameTests {
             world.setBlock(b,copper,flags);
             unchanged(test,storage,before,first,second,a,b,tick,"exact original copper restored");
 
-            var claims=ClaimSavedData.get(world);
+            var claims=SpellGroundTrial.get(world);
             var denied=MultiplayerLifecycleService.key(world,b);
             var foreign=UUID.randomUUID();
             test.assertFalse(denied.equals(MultiplayerLifecycleService.key(world,a)),"only the receiver is claimed");

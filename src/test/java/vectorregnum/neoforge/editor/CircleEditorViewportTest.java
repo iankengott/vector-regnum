@@ -12,9 +12,8 @@ import vectorregnum.core.circle.MagicCircle;
 class CircleEditorViewportTest {
     @Test
     void everyPaletteRowCanBeReachedAtScaleTwoOnTheSmallClient() {
-        var layout = CircleEditorLayout.calculate(427, 240);
-        int rows = (layout.palette().height() - 6) / 14;
-        assertEquals(8, rows);
+        int rows = GrimoireLayout.of(427, 240).rows();
+        assertEquals(6, rows);
         int count = SigilPalette.defaults().entries().size();
         int viewport = 0;
         for (int selected = 0; selected < count; selected++) {

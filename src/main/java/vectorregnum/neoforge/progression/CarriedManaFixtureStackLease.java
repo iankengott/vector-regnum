@@ -119,7 +119,7 @@ final class CarriedManaFixtureStackLease {
         var marker=trustedExactProvisionedStack.get(DataComponents.CUSTOM_DATA);
         if (marker==null) return Optional.empty();
         synchronized (backing) {
-            if (backing.current().orElse(null)!=exactCurrent) return Optional.empty();
+            if (!backing.authorizes(exactCurrent)) return Optional.empty();
             var lease=new CarriedManaFixtureStackLease(actor,expected,backing,exactCurrent,
                     trustedExactProvisionedStack,marker,selected);
             if (!lease.matches(actor)) return Optional.empty();
@@ -148,7 +148,7 @@ final class CarriedManaFixtureStackLease {
             return false;
         synchronized (backing) {
             if (matches(actor)) return true;
-            retired=true;
+            retire();
             return false;
         }
     }
@@ -156,14 +156,19 @@ final class CarriedManaFixtureStackLease {
     boolean close(ServerPlayer actor) {
         if (actor==null || actor!=owner.get() || retired || !actor.serverLevel().getServer().isSameThread())
             return false;
-        retired=true;
+        retire();
         return true;
+    }
+
+    private void retire() {
+        backing.retire();
+        retired=true;
     }
 
     private boolean matches(ServerPlayer actor) {
         var expected=linked==null ? row : linked.expectedRow(this,backing);
         if (!live(actor) || actor.serverLevel()!=level.get() || actor.connection!=connection.get()
-                || !actor.getUUID().equals(provision.owner()) || expected==null || backing.current().orElse(null)!=expected
+                || !actor.getUUID().equals(provision.owner()) || expected==null || !backing.authorizes(expected)
                 || actor.containerMenu!=actor.inventoryMenu || !actor.inventoryMenu.getCarried().isEmpty())
             return false;
         var inv=inventory.get();

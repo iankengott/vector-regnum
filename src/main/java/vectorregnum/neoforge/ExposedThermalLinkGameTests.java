@@ -36,12 +36,12 @@ public final class ExposedThermalLinkGameTests {
 
     @GameTest(template = "empty", timeoutTicks = 62, batch = "exposed_link_short")
     public void paidShortLinkHasNoInteriorDissipation(GameTestHelper test) {
-        perform(test, 1, false, List.of(256,336,256,256));
+        perform(test, 1, false, List.of(256,324,256,256));
     }
 
     @GameTest(template = "empty", timeoutTicks = 62, batch = "exposed_link_long")
     public void paidLongLinkPublishesMeasuredDissipationAndRetentionTogether(GameTestHelper test) {
-        perform(test, 3, false, List.of(256,264,262,320));
+        perform(test, 3, false, List.of(256,264,262,308));
     }
 
     @GameTest(template = "empty", timeoutTicks = 62, batch = "exposed_link_denied")

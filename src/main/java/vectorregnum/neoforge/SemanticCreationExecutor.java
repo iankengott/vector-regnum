@@ -138,7 +138,7 @@ public final class SemanticCreationExecutor {
             return false;
         }
         BlockState old = chunk.getBlockState(pos);
-        if (!old.isAir() || !SpellSecurityPolicy.canModifyBlock(player, pos, old)) {
+        if (!ManaGlowBlock.empty(old) || !SpellSecurityPolicy.canModifyBlock(player, pos, old)) {
             if (strict) throw new PlacementRefused(ResourceEscrow.Outcome.POLICY_REJECTED,
                     "Creation shape needs empty, permitted cells");
             return false;

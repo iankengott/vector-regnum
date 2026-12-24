@@ -108,4 +108,31 @@ class AutomationSchedulerTest {
                 AutomationInvocation.TriggerCause.DATA_BRIDGE,
                 new AutomationDataFrame(0, tick, Map.of("test.value", tick)));
     }
+
+    @Test
+    void aRequestThatIsNotReadyKeepsItsPlaceWithoutHoldingUpTheRest() {
+        AutomationScheduler scheduler = new AutomationScheduler(8, 4, 3);
+        UUID busy = UUID.randomUUID();
+        UUID free = UUID.randomUUID();
+        scheduler.submit(invocation(busy, 1));
+        scheduler.submit(invocation(free, 2));
+        scheduler.submit(invocation(busy, 3));
+        scheduler.submit(invocation(free, 4));
+        List<Long> delivered = new ArrayList<>();
+        assertEquals(2, scheduler.drain(value -> !value.owner().equals(busy), value -> delivered.add(value.data().worldTick())));
+        assertEquals(List.of(2L, 4L), delivered);
+        assertEquals(2, scheduler.pendingFor(busy));
+        // Room for one: it is asked again before each request, so the second waits another tick.
+        boolean[] room = {true};
+        assertEquals(1, scheduler.drain(value -> room[0], value -> {
+            delivered.add(value.data().worldTick());
+            room[0] = false;
+        }));
+        assertEquals(1, scheduler.drain(value -> true, value -> {
+            delivered.add(value.data().worldTick());
+            scheduler.submit(invocation(free, 5));
+        }));
+        assertEquals(List.of(2L, 4L, 1L, 3L), delivered);
+        assertEquals(1, scheduler.pendingCount());
+    }
 }

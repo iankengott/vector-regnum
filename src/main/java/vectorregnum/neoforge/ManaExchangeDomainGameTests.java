@@ -27,7 +27,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
 import vectorregnum.neoforge.progression.ProgressionContent;
@@ -56,7 +56,7 @@ public final class ManaExchangeDomainGameTests {
             f.blocked(valid, "hidden receiver");
             f.set(f.wall, Blocks.AIR.defaultBlockState());
 
-            var permission = ClaimSavedData.get(f.world);
+            var permission = SpellGroundTrial.get(f.world);
             var owner = UUID.randomUUID();
             var key = MultiplayerLifecycleService.key(f.world, f.receiver);
             test.assertFalse(key.equals(MultiplayerLifecycleService.key(f.world, f.focus))
@@ -133,7 +133,8 @@ public final class ManaExchangeDomainGameTests {
         Fixture(GameTestHelper test) {
             this.test = test;
             world = test.getLevel();
-            var base = test.absolutePos(new BlockPos(2, 3, 2));
+            // The chunk edge can lie in another test's plot, so stay above every plot.
+            var base = test.absolutePos(new BlockPos(2, 27, 2));
             focus = new BlockPos((base.getX() & ~15) + 15, base.getY(), (base.getZ() & ~15) + 6);
             receiver = focus.east();
             node = focus.offset(-2, 0, -2);

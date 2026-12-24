@@ -130,6 +130,7 @@ class LibraryEditableCirclesTest {
             case CircleValue.NumberValue number -> number.canonicalText();
             case CircleValue.TextValue text -> "text:" + text.value();
             case CircleValue.BooleanValue bool -> Boolean.toString(bool.value());
+            case CircleValue.DesignValue design -> throw new AssertionError("library designs are flat");
         };
     }
 }

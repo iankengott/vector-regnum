@@ -28,7 +28,7 @@ import vectorregnum.core.physics.LocalManaExchange;
 import vectorregnum.core.physics.LocalManaExchange.Bank;
 import vectorregnum.core.physics.LocalManaExchange.Snapshot;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
@@ -52,7 +52,7 @@ public final class ManaExchangeNodeDrawGameTests {
             var attempt = f.begin(opening);
             test.assertTrue(ManaExchangeNodeDraw.begin(f.payer, f.hit(), opening).isEmpty(),
                     "a second observation cannot bracket this same action");
-            var data = ClaimSavedData.get(f.world);
+            var data = SpellGroundTrial.get(f.world);
             var key = MultiplayerLifecycleService.key(f.world, f.absolute);
             var foreignOwner = UUID.randomUUID();
             var claim = data.ledger().claim(key, foreignOwner, "", ClaimLedger.Access.OWNER_ONLY);
@@ -188,7 +188,7 @@ public final class ManaExchangeNodeDrawGameTests {
             payer.setItemInHand(InteractionHand.MAIN_HAND, shard);
             test.assertTrue(click().consumesAction() && shard.isEmpty(), "ordinary survivor uses a real capacity shard");
             payer.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-            test.assertValueEqual(ManaData.capacity(payer), 100.0, "normal capacity growth only");
+            test.assertValueEqual(ManaData.capacity(payer), (double) vectorregnum.neoforge.progression.ManaDrawRules.CAPACITY_PER_SHARD, "normal capacity growth only");
             assertWorld(2, 0, "opening capacity did not grant funds or debit a finite charge");
         }
 

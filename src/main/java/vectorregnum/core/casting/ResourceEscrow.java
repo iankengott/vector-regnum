@@ -23,11 +23,18 @@ public final class ResourceEscrow {
         UNLOADED_TARGET,
         SHUTDOWN,
         OWNER_LIFECYCLE,
-        ENGINE_FAILURE;
+        ENGINE_FAILURE,
+        /** Something in the world stopped an admitted jump. Its mana had already left the caster. */
+        JUMP_BLOCKED;
 
         /** Success and genuine spell faults consume committed resources. */
         public boolean consumesResources() {
             return this == SUCCESS || this == GENUINE_SPELL_FAULT;
+        }
+
+        /** Items return to the caster but the reserved mana goes into the surroundings. */
+        public boolean spillsMana() {
+            return this == JUMP_BLOCKED;
         }
 
         /** Alias for settlement adapters that describe the decision as consumption. */
@@ -142,7 +149,12 @@ public final class ResourceEscrow {
 
     /** Mana returned by a terminal refundable outcome, or zero after consumption. */
     public double manaRefunded() {
-        return isRefunded() ? reservedMana : 0.0;
+        return isRefunded() && !outcome.spillsMana() ? reservedMana : 0.0;
+    }
+
+    /** Mana that left the caster for the surroundings instead of being used or returned. */
+    public double manaSpilled() {
+        return isRefunded() && outcome.spillsMana() ? reservedMana : 0.0;
     }
 
     /** Reagents returned by a terminal refundable outcome, or empty after consumption. */

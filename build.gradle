@@ -33,6 +33,16 @@ neoForge {
                     .orElse("run/client").get())
             programArguments.addAll("--quickPlayMultiplayer", "127.0.0.1:25575")
         }
+        // A scene's second player. Its own run, so its argument files never overwrite the first client's.
+        if (providers.gradleProperty("vector_regnum_client_name").isPresent()) {
+            clientMate {
+                client()
+                gameDirectory = file(providers.gradleProperty("vector_regnum_client_game_dir")
+                        .orElse("run/client2").get())
+                programArguments.addAll("--quickPlayMultiplayer", "127.0.0.1:25575",
+                        "--username", providers.gradleProperty("vector_regnum_client_name").get())
+            }
+        }
         server {
             server()
             gameDirectory = file(providers.gradleProperty("vector_regnum_server_game_dir")
@@ -42,7 +52,8 @@ neoForge {
         // it up here means phase 10 ports tests instead of building harnesses.
         gameTestServer {
             type = "gameTestServer"
-            gameDirectory = file("run/gametest")
+            gameDirectory = file(providers.gradleProperty("vector_regnum_gametest_game_dir")
+                    .orElse("run/gametest").get())
         }
     }
 
@@ -82,6 +93,18 @@ processResources {
     inputs.properties props
     filesMatching("META-INF/neoforge.mods.toml") {
         expand props
+    }
+    // A shader for each family of looks, all from the one source. See FAMILY in drawn_effect.fsh and EffectParts.family.
+    (1..9).each { family ->
+        from("src/main/resources/assets/vector_regnum/shaders/core") {
+            include "drawn_effect.fsh", "drawn_effect.json"
+            into "assets/vector_regnum/shaders/core"
+            rename "drawn_effect", "drawn_effect_${family}"
+            filter { line ->
+                line.replace("const int FAMILY = 0;", "const int FAMILY = ${family};")
+                    .replace('"fragment": "vector_regnum:drawn_effect"', "\"fragment\": \"vector_regnum:drawn_effect_${family}\"")
+            }
+        }
     }
 }
 

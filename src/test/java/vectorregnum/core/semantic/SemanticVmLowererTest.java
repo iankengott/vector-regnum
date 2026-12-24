@@ -53,7 +53,8 @@ class SemanticVmLowererTest {
         assertEquals(source, effect.instruction().source());
         assertEquals(spec, effect.instruction().creationSpec());
         assertTrue(program.manaCost().rarity() > 0);
-        assertTrue(program.manaCost().physicalWork() > 0);
+        assertEquals(12 * 2.56 * .5, SemanticCostModel.deliveredEnergy(program), 1e-9);
+        assertEquals(80 * .025, program.manaCost().duration(), 1e-9);
     }
 
     @Test

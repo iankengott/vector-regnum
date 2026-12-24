@@ -33,7 +33,7 @@ import vectorregnum.neoforge.OpticalWorld;
 import vectorregnum.neoforge.TemporarySpellContent;
 import vectorregnum.neoforge.effect.PersistentEffectSavedData;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 @GameTestHolder("vector_regnum")
@@ -85,7 +85,7 @@ public final class OpticalGameTests {
     @GameTest(template = "empty")
     public void changedClaimInvalidatesOpticalPath(GameTestHelper t) {
         var p = player(t);
-        var data = ClaimSavedData.get(t.getLevel());
+        var data = SpellGroundTrial.get(t.getLevel());
         var original = data.ledger();
         var pos = t.absolutePos(SAMPLE);
         var key = MultiplayerLifecycleService.key(t.getLevel(), pos);
@@ -175,9 +175,9 @@ public final class OpticalGameTests {
             t.assertTrue(t.getLevel().getBlockTicks().hasScheduledTick(
                     t.absolutePos(endpoint), TemporarySpellContent.mageLight()), "expiry scheduled in the world");
         });
-        // 40 units minus 5 lost to the path leaves 350 ticks after settlement.
-        t.runAfterDelay(330, () -> t.assertBlockPresent(TemporarySpellContent.mageLight(), endpoint));
-        t.runAfterDelay(395, () -> {
+        // 35 of 40 units arrive; stone keeps 19 as heat and 16 light the cell for 160 ticks.
+        t.runAfterDelay(140, () -> t.assertBlockPresent(TemporarySpellContent.mageLight(), endpoint));
+        t.runAfterDelay(205, () -> {
             try {
                 t.assertBlockPresent(Blocks.AIR, endpoint);
                 t.assertBlockPresent(Blocks.STONE, SAMPLE.east(3));
@@ -202,7 +202,7 @@ public final class OpticalGameTests {
         var endpoint = SAMPLE.east(2);
         t.setBlock(SAMPLE, Blocks.GLASS);
         t.setBlock(SAMPLE.east(), Blocks.GLASS);
-        t.setBlock(SAMPLE.east(3), Blocks.STONE);
+        t.setBlock(SAMPLE.east(3), Blocks.SNOW_BLOCK); // white: every unit scatters
         var clear = Optics.trace(start, direction, 40, new OpticalWorld(p)::sample);
         t.assertValueEqual(34, clear.remaining(), "two clear panes use only normal entry loss");
 
@@ -245,7 +245,7 @@ public final class OpticalGameTests {
         var direction = new Vector3(aim.x, aim.y, aim.z);
         var endpoint = SAMPLE.east(2);
         var wall = SAMPLE.east(3);
-        t.setBlock(wall, Blocks.STONE);
+        t.setBlock(wall, Blocks.SNOW_BLOCK); // white: every unit scatters
         t.setBlock(SAMPLE, Blocks.GLASS_PANE);
         var clear = Optics.trace(start, direction, 40, new OpticalWorld(p));
         t.assertValueEqual(35, clear.remaining(), "hit clear glass pays the same two units as full glass");
@@ -254,7 +254,7 @@ public final class OpticalGameTests {
         t.assertValueEqual(36, miss.remaining(), "crossing an empty part of the pane cell costs air only");
 
         // Block state stores the connected arm. The same offset ray now meets
-        // that actual extension while retaining the unchanged stone backstop.
+        // that actual extension while retaining the unchanged backstop.
         t.setBlock(SAMPLE.north(), Blocks.STONE);
         var pane = t.getBlockState(SAMPLE);
         t.assertTrue(pane.getValue(BlockStateProperties.NORTH), "neighbor extends the pane to the north");
@@ -278,13 +278,13 @@ public final class OpticalGameTests {
             if (!t.getLevel().getBlockState(t.absolutePos(endpoint)).is(TemporarySpellContent.mageLight()))
                 t.fail(paidBeamDiagnostic(t, p, endpoint, eye, aim));
             t.assertBlockPresent(Blocks.RED_STAINED_GLASS_PANE, SAMPLE);
-            t.assertBlockPresent(Blocks.STONE, wall);
+            t.assertBlockPresent(Blocks.SNOW_BLOCK, wall);
         });
         t.runAfterDelay(210, () -> t.assertBlockPresent(TemporarySpellContent.mageLight(), endpoint));
         t.runAfterDelay(305, () -> {
             try {
                 t.assertBlockPresent(Blocks.AIR, endpoint);
-                t.assertBlockPresent(Blocks.STONE, wall);
+                t.assertBlockPresent(Blocks.SNOW_BLOCK, wall);
                 t.assertBlockNotPresent(TemporarySpellContent.mageLight(), wall.east());
             } finally {
                 remove(t, p);
@@ -356,7 +356,7 @@ public final class OpticalGameTests {
         var origin = new Vector3(eye.x, eye.y, eye.z);
         var direction = new Vector3(aim.x, aim.y, aim.z);
         var key = MultiplayerLifecycleService.key(world, window);
-        var data = ClaimSavedData.get(world);
+        var data = SpellGroundTrial.get(world);
         var claimant = UUID.randomUUID();
         boolean[] claimed = {false};
         Runnable cleanup = () -> {

@@ -65,10 +65,18 @@ public final class ClientSettledImpact {
         activeLevel = level;
         if (SEEN.size() >= RETAINED_IDS) SEEN.removeFirst();
         SEEN.addLast(payload.instanceId());
-        if (CUES.size() >= SettledImpactVisualProfile.MAX_ACTIVE) CUES.removeFirst();
+        if (ClientCasts.strike(payload)) {
+            ClientSettledImpactAudio.start(payload, path);
+            return;
+        }
         double seed = (payload.instanceId() & 255L) * (Math.PI * 2 / 256);
-        CUES.addLast(new Cue(level.getGameTime(), payload, seed, path));
+        if (NearestFirst.room(CUES, SettledImpactVisualProfile.MAX_ACTIVE, distance(payload), cue -> distance(cue.receipt)))
+            CUES.addLast(new Cue(level.getGameTime(), payload, seed, path));
         ClientSettledImpactAudio.start(payload, path);
+    }
+
+    private static double distance(SettledImpactPayload payload) {
+        return Math.min(NearestFirst.distance(payload.start()), NearestFirst.distance(payload.impact()));
     }
 
     public static void clear() {

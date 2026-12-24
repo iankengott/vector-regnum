@@ -59,9 +59,10 @@ public sealed interface CastResult
             Objects.requireNonNull(program, "program");
             Objects.requireNonNull(fault, "fault");
             effects = List.copyOf(effects);
-            if (effects.size() != 1
-                    || !(effects.getFirst() instanceof EffectCommand.WildMagic)) {
-                throw new IllegalArgumentException("Spell fault must contain one Wild Magic effect");
+            if (effects.isEmpty() || effects.size() > 2
+                    || !(effects.getFirst() instanceof EffectCommand.WildMagic)
+                    || effects.getLast() instanceof EffectCommand.WildMagic && effects.size() == 2) {
+                throw new IllegalArgumentException("Spell fault must contain one Wild Magic effect and at most what left before it");
             }
             EffectCommand.WildMagic wildMagic = (EffectCommand.WildMagic) effects.getFirst();
             if (wildMagic.category() != fault.wildMagicCategory()

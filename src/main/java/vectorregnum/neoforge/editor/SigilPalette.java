@@ -43,7 +43,9 @@ public final class SigilPalette {
         if (normalized.isEmpty()) {
             return entries;
         }
-        return entries.stream().filter(entry -> entry.searchableText().contains(normalized)).toList();
+        // Names come before mentions, and the order of the book decides the rest.
+        return entries.stream().filter(entry -> entry.searchableText().contains(normalized))
+                .sorted(java.util.Comparator.comparingInt(entry -> entry.distance(normalized))).toList();
     }
 
     public static SigilPalette defaults() {
@@ -125,8 +127,11 @@ public final class SigilPalette {
                 "Terminate the current branch at its bounded body end");
         for (String id : List.of("VM_IMPULSE", "VM_ACCELERATION", "VM_DAMPING",
                 "VM_FOLLOW_PATH", "VM_MOVE_TOWARD", "VM_KEEP_DISTANCE")) {
-            add(entries, id, Category.PHYSICS, title(id), "Emit a bounded physics command",
-                    number("work"), number("rarity"));
+            boolean brake = id.equals("VM_DAMPING");
+            add(entries, id, Category.PHYSICS, title(id), brake ? "Slow a body down. Taking motion away needs no energy"
+                            : "Move a body with the energy you give it. It costs that much mana and ends when it is spent",
+                    new ParameterSpec("work", ParameterKind.NUMBER, brake ? "Decimal number"
+                            : "Energy in mana: 16 x mass x speed squared. A player has mass 1"), number("rarity"));
         }
         for (var op : vectorregnum.core.physics.Energy.Op.values()) {
             switch (op) {
@@ -169,6 +174,10 @@ public final class SigilPalette {
                 new ParameterSpec("permanent", ParameterKind.BOOLEAN,
                         "Use false for a temporary form. The legacy value true is refused.", "false"));
         addSemanticEntries(entries);
+        add(entries, "VM_CIRCLE", Category.CONTROL, "Nested circle",
+                "Draw the whole circle from the spellbook or scroll in your main hand inside this position. "
+                        + "It runs as if its sigils were written here, for the same mana and time. "
+                        + "Each level is drawn smaller, so room runs out after a few");
         add(entries, "EXECUTE", Category.TERMINAL, "Execute", "Finish the circle and cast");
         return new SigilPalette(entries);
     }
@@ -221,7 +230,7 @@ public final class SigilPalette {
             case FILTER_ORE -> "Select nearby ore for an authorized survey";
             case SHAPE_PROJECTILE -> "Shape the spell as a projectile";
             case SHAPE_AURA -> "Shape the spell as an aura";
-            case SHAPE_BARRIER -> "Shape the spell as a barrier";
+            case SHAPE_BARRIER -> "A barrier around you that soaks up blows until the energy you paid is used up";
             case SET_RADIUS -> "Set the radius for following operations";
             case SET_MAGNITUDE -> "Set the power for following operations";
             case SET_DURATION -> "Set the duration in game ticks";
@@ -320,6 +329,14 @@ public final class SigilPalette {
         TEXT,
         IDENTIFIER;
 
+        private static BigDecimal decimal(String value) {
+            try {
+                return new BigDecimal(value);
+            } catch (NumberFormatException notANumber) {
+                throw new IllegalArgumentException("expected a number");
+            }
+        }
+
         CircleValue parse(String raw) {
             String original = Objects.requireNonNull(raw, "parameter value");
             // An explicit text token was already delimited by the input parser.
@@ -330,9 +347,9 @@ public final class SigilPalette {
             String value = original.strip();
             if (value.isEmpty()) throw new IllegalArgumentException("parameter cannot be blank");
             return switch (this) {
-                case NUMBER -> new CircleValue.NumberValue(value);
+                case NUMBER -> new CircleValue.NumberValue(decimal(value));
                 case NON_NEGATIVE_INTEGER -> {
-                    BigDecimal number = new BigDecimal(value).stripTrailingZeros();
+                    BigDecimal number = decimal(value).stripTrailingZeros();
                     if (number.scale() > 0 || number.signum() < 0) {
                         throw new IllegalArgumentException("expected a whole number, zero or greater");
                     }
@@ -405,6 +422,23 @@ public final class SigilPalette {
             }
             return List.copyOf(parsed);
         }
+
+        private int distance(String query) {
+            String name = label.toLowerCase(Locale.ROOT);
+            return name.equals(query) ? 0 : name.startsWith(query) ? 1 : name.contains(" " + query) ? 2
+                    : name.contains(query) || id.toLowerCase(Locale.ROOT).contains(query) ? 3 : 4;
+        }
+
+        /** Arcane, stack and semantic sigils don't mix on one page. Heat, light and motion join the last two. */
+        boolean fits(String page) {
+            if (page == null || page.isEmpty() || id.equals("EXECUTE") || id.equals("VM_CIRCLE")) return true;
+            String mine = family(id), theirs = family(page);
+            return mine.equals(theirs) || mine.equals("physical") && !theirs.equals("arcane")
+                    || theirs.equals("physical") && !mine.equals("arcane");
+        }
+
+        private static String family(String id) { return id.startsWith("VM_SEM_") ? "semantic"
+                : vectorregnum.core.circle.Vm2CircleCompiler.isPhysical(id) ? "physical" : id.startsWith("VM_") ? "stack" : "arcane"; }
 
         private String searchableText() {
             return (id + " " + category + " " + label + " " + description + " "

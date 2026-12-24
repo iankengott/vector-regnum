@@ -1,12 +1,20 @@
 package vectorregnum.neoforge.presentation;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.IntStream;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
 import vectorregnum.core.physics.Optics;
 import vectorregnum.core.presentation.PresentationElement;
 import vectorregnum.core.presentation.PresentationParticleStyle;
@@ -21,12 +29,14 @@ import vectorregnum.neoforge.VectorRegnumMod;
  * contract and can never alter gameplay state.
  */
 public final class ServerTraces {
-    /** Bounded per-tick emission guard against automation-driven spam. */
-    static final int MAX_TRACES_PER_TICK = 256;
+    /** What one client gets in a tick. In a crowd it gets the nearest, so its own spell is always among them. */
+    static final int MAX_TRACES_PER_VIEWER = 256;
+    /** What all worlds together may ask for in a tick. */
+    static final int MAX_WAITING = 4_096;
     private static final double BROADCAST_DISTANCE = 96.0;
     private static final AtomicLong NEXT_INSTANCE = new AtomicLong();
-    private static long budgetTick = Long.MIN_VALUE;
-    private static int budgetUsed;
+    private record Waiting(ServerLevel level, Vec3 at, CustomPacketPayload payload) {}
+    private static final List<Waiting> WAITING = new ArrayList<>();
     private static volatile boolean warnedUnsupported;
 
     private ServerTraces() { }
@@ -35,10 +45,22 @@ public final class ServerTraces {
         return NEXT_INSTANCE.getAndIncrement() & Long.MAX_VALUE;
     }
 
+    /** A sound at a player that everyone hears, they too. {@code player.playSound} leaves its own player out. */
+    public static void sound(ServerPlayer player, SoundEvent sound, float volume, float pitch) {
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), sound,
+                SoundSource.PLAYERS, volume, pitch);
+    }
+
     /** Expanding puff at one point. */
     public static void burst(ServerLevel level, Vec3 point, PresentationParticleStyle style,
             PresentationElement element, float radius, float intensity, int durationTicks) {
-        emit(level, PresentationTracePayload.point(nextInstanceId(), PresentationTraceKind.BURST,
+        burst(level, nextInstanceId(), point, style, element, radius, intensity, durationTicks);
+    }
+
+    /** The same for something that has a number already. Whoever draws that leaves the puff out. */
+    public static void burst(ServerLevel level, long id, Vec3 point, PresentationParticleStyle style,
+            PresentationElement element, float radius, float intensity, int durationTicks) {
+        emit(level, PresentationTracePayload.point(id, PresentationTraceKind.BURST,
                 style, element, point.x, point.y, point.z, radius, durationTicks, intensity,
                 level.getGameTime()));
     }
@@ -47,17 +69,24 @@ public final class ServerTraces {
     public static void burstAll(ServerLevel level, List<Vec3> points,
             PresentationParticleStyle style, PresentationElement element, float radius,
             float intensity, int durationTicks) {
-        burstTo(level, null, points, style, element, radius, intensity, durationTicks);
+        burstAll(level, nextInstanceId(), points, style, element, radius, intensity, durationTicks);
+    }
+
+    /** The same for something that has a number already. */
+    public static void burstAll(ServerLevel level, long id, List<Vec3> points,
+            PresentationParticleStyle style, PresentationElement element, float radius,
+            float intensity, int durationTicks) {
+        pointsTo(level, null, id, PresentationTraceKind.BURST, points, style, element, radius, intensity, durationTicks);
     }
 
     /** Information discovered by a mage is not broadcast to bystanders. */
-    public static void perception(ServerPlayer viewer, List<Vec3> points,
-            PresentationParticleStyle style, PresentationElement element, float radius,
-            float intensity, int durationTicks) {
-        burstTo(viewer.serverLevel(), viewer, points, style, element, radius, intensity, durationTicks);
+    public static void perception(ServerPlayer viewer, PresentationTraceKind kind, List<Vec3> points,
+            float radius, int durationTicks) {
+        pointsTo(viewer.serverLevel(), viewer, nextInstanceId(), kind, points, PresentationParticleStyle.SPARK,
+                PresentationElement.ARCANE, radius, 1F, durationTicks);
     }
 
-    private static void burstTo(ServerLevel level, ServerPlayer viewer, List<Vec3> points,
+    private static void pointsTo(ServerLevel level, ServerPlayer viewer, long id, PresentationTraceKind kind, List<Vec3> points,
             PresentationParticleStyle style, PresentationElement element, float radius,
             float intensity, int durationTicks) {
         if (points == null || points.isEmpty()) return;
@@ -72,25 +101,81 @@ public final class ServerTraces {
                 extraPoints.add(new double[]{point.x, point.y, point.z});
                 extraStyles.add(-1);
             }
-            var payload = new PresentationTracePayload(nextInstanceId(),
-                    PresentationTraceKind.BURST, style, element, primary.x, primary.y,
+            var payload = new PresentationTracePayload(id,
+                    kind, style, element, primary.x, primary.y,
                     primary.z, false, 0, 0, 0, radius, durationTicks, intensity, seed,
                     extraPoints, extraStyles);
             if (viewer == null) emit(level, payload);
-            else if (spendBudget()) {
-                try {
-                    if (viewer.connection.hasChannel(PresentationTracePayload.TYPE)) viewer.connection.send(payload);
-                } catch (RuntimeException | LinkageError failure) {
-                    logOnce(failure);
-                }
-            }
+            else send(viewer, payload);
         }
+    }
+
+    /** Somebody is here now and no longer there. */
+    public static void jump(ServerPlayer jumper, Vec3 left, Vec3 came) {
+        long id = nextInstanceId();
+        var level = jumper.serverLevel();
+        var link = new SpellLinkPayload(id, SpellLinkPayload.Kind.JUMP, PresentationElement.SPACE, jumper.getId(), left,
+                List.of(new SpellLinkPayload.End(jumper.getId(), came, 1)));
+        await(level, left, link);
+        if (left.distanceToSqr(came) > 1) await(level, came, link);
+        emit(level, new PresentationTracePayload(id, PresentationTraceKind.BURST, PresentationParticleStyle.SPARK, PresentationElement.SPACE,
+                left.x, left.y, left.z, false, 0, 0, 0, .8F, 16, 1, level.getGameTime(), List.of(new double[]{came.x, came.y, came.z}), List.of(-1)));
+    }
+
+    /** A spell set something in the world a little way off. */
+    public static void placed(ServerPlayer caster, Vec3 there) {
+        var from = caster.position().add(0, caster.getBbHeight() * .62, 0);
+        await(caster.serverLevel(), there, new SpellLinkPayload(nextInstanceId(), SpellLinkPayload.Kind.BOUND, PresentationElement.ARCANE, caster.getId(), from,
+                List.of(new SpellLinkPayload.End(SpellLinkPayload.NOBODY, there, .3F))));
+    }
+
+    /** A body was given a push. */
+    public static void push(ServerLevel level, Entity body, double mass, Vec3 change) {
+        long id = nextInstanceId();
+        var from = body.getBoundingBox().getCenter();
+        double size = change.length();
+        if (size > 1e-5) await(level, from, new SpellLinkPayload(id, SpellLinkPayload.Kind.PUSHED, PresentationElement.ARCANE, body.getId(), from,
+                List.of(new SpellLinkPayload.End(SpellLinkPayload.NOBODY, from.add(change.scale((.65 + Math.min(1.8, size * 1.4)) / size)), vectorregnum.core.physics.Strike.width(16 * mass * size * size)))));
+        emit(level, PresentationTracePayload.point(id, PresentationTraceKind.BURST, PresentationParticleStyle.SPARK, PresentationElement.ARCANE,
+                from.x, body.getY() + body.getBbHeight() * .5, from.z, .9F, 12, 1, level.getGameTime()));
+    }
+
+    /**
+     * A force keeps drawing a body to a place, or away from one. Called for every tick of it, told every few ticks.
+     *
+     * @param other what it is held to if that is a body too, or null
+     * @param strength how hard it is really pulled now, up to 1
+     */
+    public static void hold(ServerLevel level, Entity body, Entity other, Vec3 place, double strength, boolean away) {
+        if (level.getGameTime() % SpellLinkPayload.HOLD_REFRESH != 0) return;
+        var at = body.getBoundingBox().getCenter();
+        if (!(at.distanceToSqr(place) < SpellLinkPayload.MAX_LENGTH * SpellLinkPayload.MAX_LENGTH)) return;
+        long id = (body.getUUID().getLeastSignificantBits() * 31 + (other == null ? place.hashCode() : other.getUUID().getLeastSignificantBits())) & Long.MAX_VALUE;
+        await(level, at, new SpellLinkPayload(id, away ? SpellLinkPayload.Kind.FENDED : SpellLinkPayload.Kind.HELD, PresentationElement.ARCANE,
+                other == null ? SpellLinkPayload.NOBODY : other.getId(), place, List.of(new SpellLinkPayload.End(body.getId(), at, (float) Math.clamp(strength, 0, 1)))));
+    }
+
+    /**
+     * Something quiet happened to a block. The answer is its number, for the older traces of the same thing.
+     *
+     * @param at the middle of the face that looks {@code out}, or of the whole block if all of it changed
+     */
+    public static long sign(ServerLevel level, WorldSignPayload.Kind kind, PresentationElement element, Vec3 at, Direction out, double power) {
+        long id = nextInstanceId();
+        await(level, at, new WorldSignPayload(id, kind, element, at, out, (float) Math.clamp(power, 0, 1)));
+        return id;
     }
 
     /** Gentle drifting motes around one point. */
     public static void motes(ServerLevel level, Vec3 point, PresentationParticleStyle style,
             PresentationElement element, float radius, float intensity, int durationTicks) {
-        emit(level, PresentationTracePayload.point(nextInstanceId(), PresentationTraceKind.MOTES,
+        motes(level, nextInstanceId(), point, style, element, radius, intensity, durationTicks);
+    }
+
+    /** The same for something that has a number already. Whoever draws that leaves the motes out. */
+    public static void motes(ServerLevel level, long id, Vec3 point, PresentationParticleStyle style,
+            PresentationElement element, float radius, float intensity, int durationTicks) {
+        emit(level, PresentationTracePayload.point(id, PresentationTraceKind.MOTES,
                 style, element, point.x, point.y, point.z, radius, durationTicks, intensity,
                 level.getGameTime()));
     }
@@ -101,7 +186,13 @@ public final class ServerTraces {
      */
     public static void ring(ServerLevel level, Vec3 center, float radius,
             PresentationElement element, int durationTicks, float intensity) {
-        emit(level, PresentationTracePayload.point(nextInstanceId(), PresentationTraceKind.RING,
+        ring(level, nextInstanceId(), center, radius, element, durationTicks, intensity);
+    }
+
+    /** The same for something that has a number already. Whoever draws that leaves the ring out. */
+    public static void ring(ServerLevel level, long id, Vec3 center, float radius,
+            PresentationElement element, int durationTicks, float intensity) {
+        emit(level, PresentationTracePayload.point(id, PresentationTraceKind.RING,
                 PresentationParticleStyle.MOTES, element, center.x, center.y, center.z,
                 radius, durationTicks, intensity, level.getGameTime()));
     }
@@ -148,11 +239,31 @@ public final class ServerTraces {
         return new Vec3(vector.x(), vector.y(), vector.z());
     }
 
+    /** One stage of a cast, for everybody near it. */
+    public static void stage(ServerLevel level, CastStagePayload stage) { await(level, stage.at(), stage); }
+
+    /**
+     * A spell that really flies and its end. Whoever draws the flight itself leaves these particles out,
+     * because they carry its number.
+     */
+    public static void flying(ServerLevel level, long flight, Vec3 point, boolean landed, PresentationParticleStyle style,
+            PresentationElement element, float radius, float intensity, int durationTicks) {
+        emit(level, PresentationTracePayload.point(flight, landed ? PresentationTraceKind.BURST : PresentationTraceKind.MOTES,
+                style, element, point.x, point.y, point.z, radius, durationTicks, intensity, level.getGameTime()));
+    }
+
     /** Straight styled segment between two points. */
     public static void beam(ServerLevel level, Vec3 from, Vec3 to,
             PresentationParticleStyle style, PresentationElement element, float thickness,
             int durationTicks, float intensity) {
-        emit(level, new PresentationTracePayload(nextInstanceId(), PresentationTraceKind.BEAM,
+        beam(level, nextInstanceId(), from, to, style, element, thickness, durationTicks, intensity);
+    }
+
+    /** The same for something that has a number already. */
+    public static void beam(ServerLevel level, long id, Vec3 from, Vec3 to,
+            PresentationParticleStyle style, PresentationElement element, float thickness,
+            int durationTicks, float intensity) {
+        emit(level, new PresentationTracePayload(id, PresentationTraceKind.BEAM,
                 style, element, from.x, from.y, from.z, true, to.x, to.y, to.z,
                 thickness, durationTicks, intensity, level.getGameTime(), List.of(), List.of()));
     }
@@ -172,12 +283,18 @@ public final class ServerTraces {
 
     public static void heatFlow(ServerLevel world, Vec3 edge, Vec3 end, Vec3 outward, int delta,
             int upstream, PresentationElement element) {
+        heatFlow(world, nextInstanceId(), edge, end, outward, delta, upstream, element);
+    }
+
+    /** The same for something that has a number already. */
+    public static void heatFlow(ServerLevel world, long id, Vec3 edge, Vec3 end, Vec3 outward, int delta,
+            int upstream, PresentationElement element) {
         if (delta == 0) return;
         float strength = Math.min(1F, Math.abs(delta) / 128F);
         Vec3 crest = edge.lerp(end, .5).add(outward.scale(.16 + .52 * strength));
         Vec3 source = delta > 0 ? edge : end;
         Vec3 target = delta > 0 ? end : edge;
-        emit(world, new PresentationTracePayload(nextInstanceId(), PresentationTraceKind.HEAT_FLOW,
+        emit(world, new PresentationTracePayload(id, PresentationTraceKind.HEAT_FLOW,
                 PresentationParticleStyle.SPARK, element,
                 source.x, source.y, source.z, true, target.x, target.y, target.z,
                 .009F + .018F * strength, 20 + 4 * upstream, strength, world.getGameTime(),
@@ -187,23 +304,49 @@ public final class ServerTraces {
     /** Broadcasts the verified topology of an animated circle preview once. */
     public static void circlePreview(ServerLevel level, CirclePreviewPayload payload) {
         if (level == null || payload == null) return;
-        if (!spendBudget()) return;
-        try {
-            PacketDistributor.sendToPlayersNear(level, null,
-                    payload.centerX(), payload.centerY(), payload.centerZ(),
-                    BROADCAST_DISTANCE, payload);
-        } catch (RuntimeException | LinkageError failure) {
-            // Traces are strictly cosmetic and deliberately fail-open: embedded
-            // test players and un-negotiated connections simply see nothing.
-            logOnce(failure);
-        }
+        var center = new Vec3(payload.centerX(), payload.centerY(), payload.centerZ());
+        for (ServerPlayer viewer : level.players())
+            if (viewer.position().distanceToSqr(center) < BROADCAST_DISTANCE * BROADCAST_DISTANCE) send(viewer, payload);
     }
 
     private static void emit(ServerLevel level, PresentationTracePayload payload) {
-        if (level == null || !spendBudget()) return;
+        if (level != null) await(level, new Vec3(payload.x(), payload.y(), payload.z()), payload);
+    }
+
+    private static void await(ServerLevel level, Vec3 at, CustomPacketPayload payload) {
+        if (WAITING.size() < MAX_WAITING) WAITING.add(new Waiting(level, at, payload));
+    }
+
+    /** Sends what this tick showed. Each viewer has a limit of their own, so one busy place cannot blank another. */
+    public static void flush(MinecraftServer server) {
+        if (WAITING.isEmpty()) return;
+        var waiting = List.copyOf(WAITING);
+        WAITING.clear();
+        for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
+            var distances = new double[waiting.size()];
+            for (int i = 0; i < distances.length; i++) {
+                var trace = waiting.get(i);
+                double squared = trace.level == viewer.serverLevel() ? trace.at.distanceToSqr(viewer.position()) : Double.MAX_VALUE;
+                distances[i] = squared < BROADCAST_DISTANCE * BROADCAST_DISTANCE ? squared : Double.MAX_VALUE;
+            }
+            for (int index : nearest(distances, MAX_TRACES_PER_VIEWER)) send(viewer, waiting.get(index).payload);
+        }
+    }
+
+    public static void clear() { WAITING.clear(); }
+
+    /** The nearest traces within reach, in the order they happened. {@code Double.MAX_VALUE} is out of reach. */
+    static int[] nearest(double[] distances, int limit) {
+        var reached = IntStream.range(0, distances.length).filter(i -> distances[i] != Double.MAX_VALUE).toArray();
+        if (reached.length <= limit) return reached;
+        return Arrays.stream(reached).boxed().sorted(Comparator.comparingDouble(i -> distances[i])).limit(limit)
+                .mapToInt(Integer::intValue).sorted().toArray();
+    }
+
+    /** Traces only show what happened. A connection that cannot take one just sees nothing. */
+    private static void send(ServerPlayer viewer, CustomPacketPayload payload) {
         try {
-            PacketDistributor.sendToPlayersNear(level, null,
-                    payload.x(), payload.y(), payload.z(), BROADCAST_DISTANCE, payload);
+            if (viewer.connection != null && viewer.connection.hasChannel(payload.type())) viewer.connection.send(payload);
         } catch (RuntimeException | LinkageError failure) {
             logOnce(failure);
         }
@@ -215,21 +358,6 @@ public final class ServerTraces {
             VectorRegnumMod.LOGGER.info(
                     "Presentation trace unavailable for a connection; trace skipped ({})",
                     failure.toString());
-        }
-    }
-
-    private static boolean spendBudget() {
-        // Budget resets are driven by {@link #tickBudget(long)} from the server tick.
-        if (budgetUsed >= MAX_TRACES_PER_TICK) return false;
-        budgetUsed++;
-        return true;
-    }
-
-    /** Resets the per-tick emission budget; called from the server tick event. */
-    public static void tickBudget(long gameTick) {
-        if (gameTick != budgetTick) {
-            budgetTick = gameTick;
-            budgetUsed = 0;
         }
     }
 }

@@ -188,15 +188,22 @@ public final class AmbientManaWorld {
     }
 
     private record Observation(long salt, String dimension, AmbientManaField.Scale scale,
-                               List<AmbientManaField.LocalSource> sources) {
+                               List<AmbientManaField.LocalSource> sources, ServerLevel world, LooseMana loose) {
         AmbientManaField.Sample at(BlockPos pos) {
             return at(Vec3.atCenterOf(pos));
         }
 
         AmbientManaField.Sample at(Vec3 position) {
-            return AmbientManaField.sample(salt,dimension,
-                    new Vector3(position.x,position.y,position.z),scale,sources);
+            return loose.raise(world,position,AmbientManaField.sample(salt,dimension,
+                    new Vector3(position.x,position.y,position.z),scale,sources));
         }
+    }
+
+    /** The regional ley current at a point, without nearby sources. For the server's own transport, never a player. */
+    static vectorregnum.core.vm2.Vector3 regionalCurrent(ServerLevel world, Vec3 at) {
+        return AmbientManaField.sample(SALTS.computeIfAbsent(world, AmbientManaWorld::deriveSalt),
+                world.dimension().location().toString(), new vectorregnum.core.vm2.Vector3(at.x, at.y, at.z),
+                AmbientManaField.Scale.COARSE, List.of()).flow();
     }
 
     private static Observation observe(ServerPlayer actor, ServerLevel world, AmbientManaField.Scale scale) {
@@ -204,7 +211,7 @@ public final class AmbientManaWorld {
         if (dimension.length() > MAX_DIMENSION || !bounded(actor.blockPosition())) return null;
         long salt = SALTS.computeIfAbsent(world,AmbientManaWorld::deriveSalt);
         return new Observation(salt,dimension,scale,scale == AmbientManaField.Scale.COARSE
-                ? List.of() : sources(actor,world,actor.blockPosition()));
+                ? List.of() : sources(actor,world,actor.blockPosition()),world,LooseMana.get(world));
     }
 
     private static boolean live(ServerPlayer player) {

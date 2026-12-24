@@ -21,6 +21,7 @@
   "registries": {
     "blocks": [
       "vector_regnum:mage_light",
+      "vector_regnum:mana_glow",
       "vector_regnum:oracle_signal",
       "vector_regnum:created_stone",
       "vector_regnum:created_ice",
@@ -51,7 +52,9 @@
       "vector_regnum:spell_book",
       "vector_regnum:carved_spell_tablet",
       "vector_regnum:engraved_spell_circle",
+      "vector_regnum:alloy_ingot",
       "vector_regnum:mana_crystal_shard",
+      "vector_regnum:mana_thread",
       "vector_regnum:mana_crystal_node",
       "vector_regnum:raw_crystal_conduit",
       "vector_regnum:runed_conduit",
@@ -59,7 +62,30 @@
       "vector_regnum:crystal_vial",
       "vector_regnum:runed_mana_cell",
       "vector_regnum:resonant_vault",
-      "vector_regnum:automation_relay"
+      "vector_regnum:automation_relay",
+      "vector_regnum:starfall_hat",
+      "vector_regnum:starfall_robe",
+      "vector_regnum:starfall_skirts",
+      "vector_regnum:starfall_boots",
+      "vector_regnum:starfall_staff",
+      "vector_regnum:rootbound_hat",
+      "vector_regnum:rootbound_robe",
+      "vector_regnum:rootbound_skirts",
+      "vector_regnum:rootbound_boots",
+      "vector_regnum:rootbound_staff",
+      "vector_regnum:emberglass_hat",
+      "vector_regnum:emberglass_robe",
+      "vector_regnum:emberglass_skirts",
+      "vector_regnum:emberglass_boots",
+      "vector_regnum:emberglass_staff",
+      "vector_regnum:alloy_staff",
+      "vector_regnum:smith_hammer",
+      "vector_regnum:runecarver_hammer",
+      "vector_regnum:goliath_maul",
+      "vector_regnum:casting_ring",
+      "vector_regnum:linked_rings",
+      "vector_regnum:casting_gloves",
+      "vector_regnum:casting_orb"
     ],
     "block_entity_types": [
       "vector_regnum:carved_spell_tablet",
@@ -78,6 +104,8 @@
     "vector_regnum:channel_lock_until",
     "vector_regnum:progression_unlocks",
     "vector_regnum:authored_circle",
+    "vector_regnum:channel",
+    "vector_regnum:barrier",
     "vector_regnum:staged_reagents",
     "vector_regnum:ritual_escrows",
     "vector_regnum:received_tutorial_guide",
@@ -89,7 +117,8 @@
       "vector_regnum:circle_editor_request",
       "vector_regnum:ponder_trace_request",
       "vector_regnum:field_sight_toggle",
-      "vector_regnum:mana_goggles_action"
+      "vector_regnum:mana_goggles_action",
+      "vector_regnum:casting_type_choice"
     ],
  "clientbound": [
   "vector_regnum:circle_editor_snapshot",
@@ -103,7 +132,8 @@
   "vector_regnum:circle_preview",
   "vector_regnum:field_sight_snapshot",
   "vector_regnum:mana_goggles_snapshot",
-  "vector_regnum:natural_mana_hearing"
+  "vector_regnum:natural_mana_hearing",
+  "vector_regnum:choose_casting_type"
  ]
   },
   "creative_tabs": {
@@ -121,7 +151,8 @@
       "vector_regnum:engraved_spell_circle"
     ],
     "minecraft:ingredients": [
-      "vector_regnum:mana_crystal_shard"
+      "vector_regnum:mana_crystal_shard",
+      "vector_regnum:mana_thread"
     ],
     "minecraft:functional_blocks": [
       "vector_regnum:mana_crystal_node",
@@ -148,6 +179,16 @@
       "vector_regnum:recording_crystal",
       "vector_regnum:elemental_prism",
       "vector_regnum:mana_crystal_shard",
+      "vector_regnum:mana_thread",
+      "vector_regnum:alloy_ingot",
+      "vector_regnum:alloy_staff",
+      "vector_regnum:smith_hammer",
+      "vector_regnum:goliath_maul",
+      "vector_regnum:runecarver_hammer",
+      "vector_regnum:casting_orb",
+      "vector_regnum:casting_gloves",
+      "vector_regnum:casting_ring",
+      "vector_regnum:linked_rings",
       "vector_regnum:mana_crystal_node",
       "vector_regnum:raw_crystal_conduit",
       "vector_regnum:runed_conduit",
@@ -155,7 +196,22 @@
       "vector_regnum:crystal_vial",
       "vector_regnum:runed_mana_cell",
       "vector_regnum:resonant_vault",
-      "vector_regnum:automation_relay"
+      "vector_regnum:automation_relay",
+      "vector_regnum:starfall_hat",
+      "vector_regnum:starfall_robe",
+      "vector_regnum:starfall_skirts",
+      "vector_regnum:starfall_boots",
+      "vector_regnum:starfall_staff",
+      "vector_regnum:rootbound_hat",
+      "vector_regnum:rootbound_robe",
+      "vector_regnum:rootbound_skirts",
+      "vector_regnum:rootbound_boots",
+      "vector_regnum:rootbound_staff",
+      "vector_regnum:emberglass_hat",
+      "vector_regnum:emberglass_robe",
+      "vector_regnum:emberglass_skirts",
+      "vector_regnum:emberglass_boots",
+      "vector_regnum:emberglass_staff"
     ]
   },
   "command_roots": [

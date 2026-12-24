@@ -1,6 +1,9 @@
 package vectorregnum.neoforge.progression;
 
-/** Pure tick rules for natural source growth and recharge. */
+/**
+ * Pure tick rules for the growth and recharge of natural and crafted sources. Progress toward the next charge is mana that the
+ * crystal already holds: one mana for every {@link #ticksPerMana} ticks of inflow from the ley.
+ */
 public final class ManaSourceGrowthRules {
     public static final int TICKS_PER_DAY = 24_000;
     public static final int MAX_CATCH_UP_TICKS = 7 * TICKS_PER_DAY;
@@ -14,12 +17,11 @@ public final class ManaSourceGrowthRules {
         if (elapsedTicks < 0) {
             throw new IllegalArgumentException("Elapsed ticks cannot be negative");
         }
-        if (elapsedTicks == 0 || state.origin() == SourceOrigin.CONSTRUCTED
-                || !environment.chunkLoaded() || !environment.geologicallySupported()) {
+        if (elapsedTicks == 0 || !environment.chunkLoaded() || !environment.geologicallySupported()) {
             return state;
         }
 
-        int appliedTicks = (int) Math.min(elapsedTicks, MAX_CATCH_UP_TICKS);
+        int appliedTicks = (int) (Math.min(elapsedTicks, MAX_CATCH_UP_TICKS) * environment.inflow());
         long growthTotal = (long) state.growthProgressTicks() + appliedTicks;
         int stagesGained = (int) Math.min(MAX_GROWTH_STAGE,
                 growthTotal / growthInterval(environment));
@@ -39,6 +41,33 @@ public final class ManaSourceGrowthRules {
 
         return new SourceState(state.origin(), growthStage, charges,
                 rechargeProgress, growthProgress);
+    }
+
+    public static final int MANA_PER_CHARGE = 100;
+
+    /** Mana that a natural crystal holds, the started charge included. */
+    public static double mana(SourceState state, Environment environment) {
+        return state.charges() * MANA_PER_CHARGE + state.rechargeProgressTicks() / (double) ticksPerMana(environment);
+    }
+
+    public static int ticksPerMana(Environment environment) { return rechargeInterval(environment) / MANA_PER_CHARGE; }
+
+    /** The crystal after it took up this much mana from around it. The caller has checked that there is room. */
+    public static SourceState soak(SourceState state, Environment environment, int mana) {
+        int interval = rechargeInterval(environment);
+        long progress = state.rechargeProgressTicks() + (long) mana * ticksPerMana(environment);
+        int charges = state.charges() + (int) (progress / interval), capacity = capacityForStage(state.growthStage());
+        if (mana < 0 || charges > capacity || charges == capacity && progress % interval != 0)
+            throw new IllegalArgumentException("No room for this mana");
+        return new SourceState(state.origin(), state.growthStage(), charges, (int) (progress % interval), state.growthProgressTicks());
+    }
+
+    /** The crystal after it shone this much of its mana away, or all of it. */
+    public static SourceState shine(SourceState state, Environment environment, double mana) {
+        if (!(mana >= 0)) throw new IllegalArgumentException("Invalid light");
+        int interval = rechargeInterval(environment);
+        long left = Math.max(0, (long) state.charges() * interval + state.rechargeProgressTicks() - Math.round(mana * ticksPerMana(environment)));
+        return new SourceState(state.origin(), state.growthStage(), (int) (left / interval), (int) (left % interval), state.growthProgressTicks());
     }
 
     public static int capacityForStage(int growthStage) {
@@ -81,9 +110,15 @@ public final class ManaSourceGrowthRules {
         }
     }
 
+    /** @param inflow how readily mana reaches the crystal, from 0 to 1 for a crystal buried in ordinary rock */
     public record Environment(boolean chunkLoaded, boolean geologicallySupported,
-                              int competingSources) {
+                              int competingSources, double inflow) {
+        public Environment(boolean chunkLoaded, boolean geologicallySupported, int competingSources) {
+            this(chunkLoaded, geologicallySupported, competingSources, 1);
+        }
+
         public Environment {
+            if (!(inflow >= 0 && inflow <= 1)) throw new IllegalArgumentException("Inflow must be between zero and one");
             if (competingSources < 0 || competingSources > 3) {
                 throw new IllegalArgumentException("Competing sources must be between zero and three");
             }

@@ -164,10 +164,10 @@ check_matrix() {
     unexpected_high_gl="$(rg 'OpenGL debug message:.*severity=HIGH' "$client_log" \
         | rg -v 'GL_INVALID_OPERATION in glBindTextureUnit\(non-gen name\)' || true)"
     [[ -z "$unexpected_high_gl" ]] || die 'compatibility logs contain an unexpected high-severity OpenGL diagnostic'
-    (( high_gl_count <= 1 )) || die 'compatibility logs repeated the allowlisted Veil/Iris texture diagnostic'
+    (( high_gl_count <= 1 )) || die 'compatibility logs repeated the allowlisted startup texture diagnostic'
     printf 'PRIORITY20A_MATRIX_OK veil=4.4.1 create=6.0.10 sodium=0.8.13-beta.2 iris=1.8.14-beta.1 shader=Bliss-2.1.2\n'
     if (( high_gl_count == 1 )); then
-        printf 'PRIORITY20A_MATRIX_NOTE one non-fatal Veil/Iris glBindTextureUnit diagnostic was allowlisted\n'
+        printf 'PRIORITY20A_MATRIX_NOTE one non-fatal glBindTextureUnit diagnostic was allowlisted (NeoForge early window with Iris)\n'
     fi
 }
 

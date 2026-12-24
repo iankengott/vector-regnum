@@ -29,7 +29,7 @@ import vectorregnum.neoforge.ThermalStorage;
 import vectorregnum.neoforge.automation.AutomationContent;
 import vectorregnum.neoforge.automation.AutomationRelayBlockEntity;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 @GameTestHolder("vector_regnum")
@@ -105,7 +105,7 @@ public final class AutomationCommandAuthorityGameTests {
         var world = t.getLevel();
         var list = world.getServer().getPlayerList();
         var pos = t.absolutePos(RELAY);
-        var claims = ClaimSavedData.get(world);
+        var claims = SpellGroundTrial.get(world);
         var key = MultiplayerLifecycleService.key(world, pos);
         boolean[] finished = {false};
         Runnable clean = () -> {

@@ -34,7 +34,7 @@ import vectorregnum.core.physics.AmbientManaField;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.core.physics.ManaThermalCoupling;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
@@ -53,14 +53,24 @@ public final class ManaCurrentNetworkSupplyGameTests {
     private static final int DECLARED_HEAT = 16;
     private static final int DRAW = 100;
 
-    @GameTest(template = "empty", timeoutTicks = 100, batch = "mana_current_network_supply")
+    // Exact readings are compared while blocks move and chunks load, so the ground's part is held still.
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "mana_current_network_supply")
+    public static void holdGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).holdStill(); }
+
+    /** Charges that stay in the crystal. A vial fills to 160 only from a crystal that stays fuller than that. */
+    private static final int SPARE = 6;
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "mana_current_network_supply")
+    public static void releaseGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).release(); }
+
+    @GameTest(template = "empty", timeoutTicks = 140, batch = "mana_current_network_supply")
     public void ordinaryTwoChargeNetworkFundsTheSameBareRouteThatAmbientAloneCannotPay(GameTestHelper test) {
         var rig = new Rig(test);
         rig.guard(() -> {
             test.setBlock(CONDUIT, Blocks.AIR);
             test.setBlock(VIAL, ProgressionContent.crystalVial());
             test.setBlock(NODE, ProgressionContent.manaCrystalNode().defaultBlockState()
-                    .setValue(ManaCrystalNodeBlock.CHARGE, 2)
+                    .setValue(ManaCrystalNodeBlock.CHARGE, 2 + SPARE)
                     .setValue(ManaCrystalNodeBlock.AFFINITY, ManaAffinity.ARCANE)
                     .setValue(ManaCrystalNodeBlock.NATURAL, false));
             test.setBlock(FOCUS, Blocks.COPPER_BLOCK);
@@ -71,7 +81,7 @@ public final class ManaCurrentNetworkSupplyGameTests {
             test.assertValueEqual(ManaData.capacity(rig.player), 0.0, "fresh capacity");
             rig.assertEmptyPayer();
             rig.prepareCapacity();
-            test.assertValueEqual(ManaData.capacity(rig.player), (double) DRAW, "one ordinary shard only grows capacity");
+            test.assertValueEqual(ManaData.capacity(rig.player), (double) vectorregnum.neoforge.progression.ManaDrawRules.CAPACITY_PER_SHARD, "one ordinary shard only grows capacity");
             rig.assertEmptyPayer();
             test.assertValueEqual(rig.charges(), 2, "capacity preparation does not consume either source charge");
             test.assertValueEqual(rig.vial().stored(), 0, "unconnected vial starts empty");
@@ -92,12 +102,14 @@ public final class ManaCurrentNetworkSupplyGameTests {
             rig.assertCold();
 
             test.setBlock(CONDUIT, ProgressionContent.rawCrystalConduit());
-            test.runAfterDelay(20, () -> rig.guard(() -> {
+            test.runAfterDelay(50, () -> rig.guard(() -> {
                 test.assertValueEqual(rig.charges(), 0, "ordinary conduit consumed both finite charges");
                 test.assertValueEqual(rig.vial().stored(), 160, "200 extracted, 160 delivered, 40 ordinary route loss");
                 rig.assertEmptyPayer();
                 rig.prepareDraw();
                 rig.assertForeignClaimRefusesFullDraw();
+                // A drained vial would take a third charge.
+                test.setBlock(CONDUIT, Blocks.AIR);
 
                 test.assertTrue(rig.draw().consumesAction(), "ordinary empty-handed reachable sneak draw pays actual player mana");
                 test.assertValueEqual(ManaData.available(rig.player), (double) DRAW, "the draw was the payer's only credit");
@@ -201,7 +213,7 @@ public final class ManaCurrentNetworkSupplyGameTests {
 
         void assertForeignClaimRefusesFullDraw() {
             var world = test.getLevel();
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             var key = MultiplayerLifecycleService.key(world, test.absolutePos(VIAL));
             var unrelated = UUID.randomUUID();
             var claim = data.ledger().claim(key, unrelated, "", ClaimLedger.Access.OWNER_ONLY);
@@ -251,7 +263,7 @@ public final class ManaCurrentNetworkSupplyGameTests {
 
         ManaReservoirBlockEntity vial() { return test.getBlockEntity(VIAL); }
 
-        int charges() { return test.getBlockState(NODE).getValue(ManaCrystalNodeBlock.CHARGE); }
+        int charges() { return test.getBlockState(NODE).getValue(ManaCrystalNodeBlock.CHARGE) - SPARE; }
 
         int heat(BlockPos local) {
             var pos = test.absolutePos(local);

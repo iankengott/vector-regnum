@@ -56,8 +56,8 @@ public final class InstalledCollimatedBeamGameTests {
                 t.assertValueEqual(1, leases.size(), "one optical lease, not an additional outlet lamp");
                 var lease = leases.getFirst();
                 t.assertValueEqual(1, lease.handles().size(), "lease owns only the redirected light block");
-                t.assertValueEqual(370L, lease.naturalDeadlineTick() - lease.startTick(),
-                        "40 radiant units minus two at glass and one at air buy 370 ticks");
+                t.assertValueEqual(170L, lease.naturalDeadlineTick() - lease.startTick(),
+                        "37 radiant units arrive, stone keeps 20 as heat and the rest buys 170 ticks");
             } finally {
                 f.close();
             }

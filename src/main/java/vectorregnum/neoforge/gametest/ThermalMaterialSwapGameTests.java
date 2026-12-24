@@ -49,8 +49,8 @@ public final class ThermalMaterialSwapGameTests {
         test.runAfterDelay(5, () -> paidPulse(test, owner, circle));
         test.runAfterDelay(40, () -> {
             int afterIron = heat(test, SINK);
-            // Iron caps the route at 64: iron keeps 8; sink receives 56 plus 16 pump waste.
-            test.assertTrue(afterIron >= 326 && afterIron <= 328, "iron pulse at sink: " + afterIron);
+            // Iron caps the route at 64: iron keeps 8 and the sink receives 56. All of it runs down the gap by itself.
+            test.assertTrue(afterIron >= 310 && afterIron <= 312, "iron pulse at sink: " + afterIron);
             int ironHeat = heat(test, MIDDLE);
             test.assertTrue(ironHeat >= 262 && ironHeat <= 264, "iron retained its share: " + ironHeat);
             test.assertValueEqual(320, heat(test, SOURCE), "first source debit");
@@ -63,8 +63,8 @@ public final class ThermalMaterialSwapGameTests {
                 try {
                     int afterCopper = heat(test, SINK);
                     int gain = afterCopper - afterIron;
-                    // Copper admits 128: the middle keeps 16; sink receives 112 plus 32 pump waste.
-                    test.assertTrue(gain >= 142 && gain <= 144, "copper pulse at the same sink: +" + gain);
+                    // Copper admits 128: the middle keeps 16; the sink receives 112 and the work of the part that went uphill.
+                    test.assertTrue(gain >= 119 && gain <= 125, "copper pulse at the same sink: +" + gain);
                     int copperHeat = heat(test, MIDDLE);
                     test.assertTrue(copperHeat >= 270 && copperHeat <= 272, "copper retained its share: " + copperHeat);
                     test.assertValueEqual(320, heat(test, SOURCE), "second source gains and spends 128");

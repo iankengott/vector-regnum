@@ -6,10 +6,14 @@ license = "All-Rights-Reserved"
 modId = "vector_regnum"
 version = "${version}"
 displayName = "Vector-Regnum"
+enumExtensions = "META-INF/enumextensions.json"
 authors = "Ian Kengott"
 description = '''
 A dangerous programming-magic system built from ordered geometric sigils.
 '''
+
+[[mixins]]
+config = "vector_regnum.mixins.json"
 
 [[dependencies.vector_regnum]]
 modId = "neoforge"

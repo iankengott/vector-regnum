@@ -15,7 +15,8 @@ public sealed interface EffectCommand
             Vec3 direction,
             Optional<Element> element,
             double radius,
-            double magnitude) implements EffectCommand {
+            double magnitude,
+            double energy) implements EffectCommand {
         public Projectile {
             requireCasterAndOrigin(casterId, origin);
             Objects.requireNonNull(direction, "direction");
@@ -23,7 +24,7 @@ public sealed interface EffectCommand
             if (direction.isEffectivelyZero()) {
                 throw new IllegalArgumentException("Projectile direction cannot be zero");
             }
-            validateEffectNumbers(radius, magnitude);
+            validateEffectNumbers(radius, magnitude, energy);
         }
     }
 
@@ -32,11 +33,12 @@ public sealed interface EffectCommand
             Vec3 origin,
             Optional<Element> element,
             double radius,
-            double magnitude) implements EffectCommand {
+            double magnitude,
+            double energy) implements EffectCommand {
         public Aura {
             requireCasterAndOrigin(casterId, origin);
             element = Objects.requireNonNull(element, "element");
-            validateEffectNumbers(radius, magnitude);
+            validateEffectNumbers(radius, magnitude, energy);
         }
     }
 
@@ -78,7 +80,11 @@ public sealed interface EffectCommand
         }
     }
 
-    private static void validateEffectNumbers(double radius, double magnitude) {
+    /** @param energy what the caster paid for the strike itself, in mana */
+    private static void validateEffectNumbers(double radius, double magnitude, double energy) {
+        if (!Double.isFinite(energy) || energy < 0.0) {
+            throw new IllegalArgumentException("energy must be finite and non-negative");
+        }
         if (!Double.isFinite(radius) || radius < 0.0) {
             throw new IllegalArgumentException("radius must be finite and non-negative");
         }

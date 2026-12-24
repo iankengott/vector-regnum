@@ -17,9 +17,13 @@ final class CarriedManaTrialSavedData extends SavedData {
     static final String ROW_TAG = "stock_row";
 
     private final Provision provision;
+    // Never encoded. A complete, even revision-zero, disk image is evidence of
+    // stock only. No inventory or world save can prove current live custody.
+    private boolean liveIssue;
     private Complete current;
 
-    private CarriedManaTrialSavedData(Provision provision, Complete current) {
+    private CarriedManaTrialSavedData(Provision provision, Complete current, boolean liveIssue) {
+        this.liveIssue = liveIssue;
         this.provision = provision;
         this.current = current;
     }
@@ -28,7 +32,7 @@ final class CarriedManaTrialSavedData extends SavedData {
     static Optional<CarriedManaTrialSavedData> initialFixture(Provision provision) {
         if (provision == null) return Optional.empty();
         return complete(provision, new Row(provision, 0, 0, provision.issuedQ(), 0))
-                .map(opening -> new CarriedManaTrialSavedData(provision, opening));
+                .map(opening -> new CarriedManaTrialSavedData(provision, opening, true));
     }
 
     /** The caller supplies independently attested immutable provisioning. */
@@ -38,7 +42,7 @@ final class CarriedManaTrialSavedData extends SavedData {
         }
         return CarriedManaStockCodec.decode(provision, bytes.getAsByteArray())
                 .flatMap(row -> complete(provision, row))
-                .map(restored -> new CarriedManaTrialSavedData(provision, restored));
+                .map(restored -> new CarriedManaTrialSavedData(provision, restored, false));
     }
 
     /**
@@ -46,13 +50,22 @@ final class CarriedManaTrialSavedData extends SavedData {
      * computeIfAbsent. Missing data is not issuance; invalid payloads load inert.
      */
     static Factory<CarriedManaTrialSavedData> factory(Provision provision) {
-        return new Factory<>(() -> new CarriedManaTrialSavedData(provision, null),
+        return new Factory<>(() -> new CarriedManaTrialSavedData(provision, null, false),
                 (tag, registries) -> restore(provision, tag)
-                        .orElseGet(() -> new CarriedManaTrialSavedData(provision, null)));
+                        .orElseGet(() -> new CarriedManaTrialSavedData(provision, null, false)));
     }
 
     synchronized Optional<Row> current() {
         return current == null ? Optional.empty() : Optional.of(current.row());
+    }
+
+    /** Final for this issue. The conserved bytes and their dirty flag are unchanged. */
+    synchronized void retire() {
+        liveIssue = false;
+    }
+
+    synchronized boolean authorizes(Row row) {
+        return liveIssue && current != null && current.row() == row;
     }
 
     /**
@@ -60,7 +73,7 @@ final class CarriedManaTrialSavedData extends SavedData {
      * attest both endpoints and derive the actual successor, not supply stock values.
      */
     synchronized boolean replaceExact(Row exactPrior, Row next) {
-        if (current == null || exactPrior != current.row() || next == null
+        if (!authorizes(exactPrior) || next == null
                 || !exactPrior.hasSuccessorRevision() || next.revision() != exactPrior.revision() + 1) {
             return false;
         }

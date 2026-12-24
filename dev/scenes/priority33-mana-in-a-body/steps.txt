@@ -1,0 +1,121 @@
+size 1280 720
+players 2
+# At night: a player with 500 mana, with 5,100, and with 14,100, who burns until they stand in water.
+server execute as @a[name=Dev] at @s run function scene:setup
+wait 5
+mate key F1
+server execute as @a[name=Dev] at @s run function scene:refill
+wait 2.5
+mate shot 500-seen
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+server execute as @a[name=Dev] at @s run function scene:refill
+wait 2.5
+shot 5100
+mate shot 5100-seen
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+use
+wait .3
+server execute as @a[name=Dev] at @s run function scene:burn
+wait 2.5
+shot 14100
+mate shot 14100-seen
+wait 6
+shot burning-0
+wait 2
+shot burning-1
+server execute as @a[name=Dev] at @s run function scene:water
+wait 1
+shot water-0
+mate shot water-seen
+wait 3
+shot water-1

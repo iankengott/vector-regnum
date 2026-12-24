@@ -34,16 +34,29 @@ class SpellArtifactTest {
     }
 
     @Test
-    void tabletMustBeInstalledAndThenBecomesPermanent() {
+    void tabletCastsOnlyWhileInstalledAndCracksWhenBroken() {
         SpellArtifact tablet = SpellArtifact.tablet("tablet-1", circle);
         assertFalse(tablet.recordSuccessfulActivation().accepted());
         SpellArtifact.WorldAnchor anchor = new SpellArtifact.WorldAnchor("minecraft:overworld", 1, 64, -3);
         SpellArtifact installed = tablet.install(anchor).artifact();
         assertEquals(anchor, installed.installedAt().orElseThrow());
-        assertFalse(installed.canBeRemovedFromWorld());
         assertTrue(installed.recordSuccessfulActivation().accepted());
         assertFalse(installed.install(new SpellArtifact.WorldAnchor("minecraft:overworld", 2, 64, -3))
                 .accepted());
+
+        SpellArtifact cast = installed.recordSuccessfulActivation().artifact();
+        SpellArtifact cracked = cast.damaged();
+        assertEquals(cast.circle(), cracked.circle());
+        assertEquals(1, cracked.successfulActivations());
+        assertTrue(cracked.installedAt().isEmpty());
+        assertFalse(cracked.install(anchor).accepted());
+        assertFalse(cracked.recordSuccessfulActivation().accepted());
+        assertEquals(cracked, SpellArtifactPersistence.decode(SpellArtifactPersistence.encode(cracked)));
+        SpellArtifact repaired = cracked.repair().artifact();
+        assertEquals(SpellArtifact.State.READY, repaired.state());
+        assertTrue(repaired.install(anchor).accepted());
+        assertFalse(repaired.repair().accepted());
+        assertThrows(IllegalArgumentException.class, () -> SpellArtifact.book("book-2", circle).damaged());
     }
 
     @Test
@@ -52,7 +65,6 @@ class SpellArtifactTest {
         assertFalse(engraving.recordSuccessfulActivation().accepted());
         SpellArtifact installed = engraving.install(
                 new SpellArtifact.WorldAnchor("minecraft:overworld", 4, 64, 8)).artifact();
-        assertTrue(installed.canBeRemovedFromWorld());
         assertTrue(installed.recordSuccessfulActivation().accepted());
         assertEquals(SpellArtifact.State.INSTALLED, installed.state());
     }

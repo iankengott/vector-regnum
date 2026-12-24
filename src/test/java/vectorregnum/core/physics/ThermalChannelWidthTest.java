@@ -39,7 +39,7 @@ final class ThermalChannelWidthTest {
         for (int width : List.of(2, 6)) {
             int moved = width * 16;
             int middle = moved / 8;
-            int work = moved / 4;
+            int work = HeatEngine.pump(384, 256, moved, 32).work();
             Result r = run(256, COPPER, pos -> contact(256, COPPER),
                     step(HEAT, 128), step(CHANNEL_WIDTH, width), step(LINK, 6), step(SPAN, 2), step(PUMP, 128));
             assertEquals(384 - moved, r.focus().heat());

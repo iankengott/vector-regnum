@@ -1,0 +1,55 @@
+# What a drawn circle shows of itself: mana leaving at breaks, a bright rim when it is the limit, circles inside circles.
+run /function scene:setup
+wait 2
+key F1
+key 1
+run /vectorregnum circle new inner
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_BEAM
+run /vectorregnum circle parameter 0 0 256
+run /vectorregnum circle place 0 1 EXECUTE
+wait 1
+shot flat
+run /vectorregnum circle size 1 64
+wait 1
+shot rim-calm-a
+wait 0.1
+shot rim-calm-b
+run /vectorregnum circle size 1 2
+wait 1
+shot rim-full-a
+wait 0.1
+shot rim-full-b
+run /vectorregnum circle size 1 8
+run /vectorregnum circle bind book
+wait 0.5
+run /vectorregnum circle new outer
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_CIRCLE
+run /vectorregnum circle place 0 3 EXECUTE
+wait 0.6
+shot nested-break-a
+wait 0.2
+shot nested-break-b
+wait 0.2
+shot nested-break-c
+wait 0.6
+shot nested-break-d
+run /function scene:empty
+run /vectorregnum circle bind book
+wait 0.5
+run /vectorregnum circle new third
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_CIRCLE
+run /vectorregnum circle place 0 4 VM_CIRCLE
+run /vectorregnum circle place 0 7 EXECUTE
+wait 1
+shot nested-twice-a
+wait 0.3
+shot nested-twice-b
+run /function scene:day
+wait 0.5
+shot nested-twice-day
+run /vectorregnum circle vm_starter
+wait 1
+shot starter-day

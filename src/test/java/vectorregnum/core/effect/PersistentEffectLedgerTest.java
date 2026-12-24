@@ -64,6 +64,24 @@ class PersistentEffectLedgerTest {
     }
 
     @Test
+    void anEffectLeftInAnUnloadedPlaceEndsAtItsDeadline() {
+        PersistentEffectLedger ledger = PersistentEffectLedger.EMPTY.register(
+                contract(40L, 80L, 4.0)).ledger();
+        assertEquals(PersistentEffectLedger.Decision.WAITING_UNLOADED,
+                ledger.reconcile(EFFECT, 39L, false).decision());
+        assertEquals(PersistentEffectLedger.Decision.EXPIRED_UNLOADED,
+                ledger.reconcile(EFFECT, 40L, false).decision());
+
+        // A collapse that has not been shown yet waits longer, but not for ever.
+        PersistentEffectLedger collapsed = PersistentEffectLedger.EMPTY.register(contract(40L, 80L, 4.0)
+                .withState(PersistentEffectContract.State.COLLAPSED)).ledger();
+        assertEquals(PersistentEffectLedger.Decision.WAITING_UNLOADED,
+                collapsed.reconcile(EFFECT, 79L, false).decision());
+        assertEquals(PersistentEffectLedger.Decision.EXPIRED_UNLOADED,
+                collapsed.reconcile(EFFECT, 80L, false).decision());
+    }
+
+    @Test
     void naturalDeadlineCleansWithoutWildMagicAndRemovalIsIdempotent() {
         PersistentEffectLedger ledger = PersistentEffectLedger.EMPTY.register(
                 contract(40L, 80L, 4.0)).ledger();

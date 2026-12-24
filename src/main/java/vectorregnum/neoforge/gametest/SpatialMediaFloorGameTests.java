@@ -33,9 +33,11 @@ import vectorregnum.core.Element;
 import vectorregnum.core.casting.CastCost;
 import vectorregnum.core.casting.CastQuote;
 import vectorregnum.core.casting.CastingMethod;
+import vectorregnum.core.casting.Conduit;
 import vectorregnum.core.casting.ReagentKind;
 import vectorregnum.core.circle.SpellArtifact;
 import vectorregnum.core.circle.SpellArtifactPersistence;
+import vectorregnum.neoforge.AfterCast;
 import vectorregnum.neoforge.CastingResourceService;
 import vectorregnum.neoforge.CircleAuthoringService;
 import vectorregnum.neoforge.ManaData;
@@ -55,12 +57,12 @@ public final class SpatialMediaFloorGameTests {
     private static final InteractionHand HAND = InteractionHand.MAIN_HAND;
     private static final double FUNDS = 5_000.0;
 
-    @GameTest(template = "empty", timeoutTicks = 75, batch = "spatial_floor_book")
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "spatial_floor_book")
     public void discountedRealBookStillNeedsTheFullExceptionalSpatialCharge(GameTestHelper t) {
         prove(t, CastingMethod.SPELLBOOK);
     }
 
-    @GameTest(template = "empty", timeoutTicks = 75, batch = "spatial_floor_engraving")
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "spatial_floor_engraving")
     public void discountedRealEngravingStillNeedsTheFullExceptionalSpatialCharge(GameTestHelper t) {
         prove(t, CastingMethod.ENGRAVING);
     }
@@ -114,9 +116,12 @@ public final class SpatialMediaFloorGameTests {
                 var normal = CastingResourceService.quote(p, method, adjusted, true);
                 t.assertTrue(normal.finalCost().mana() < adjusted.mana(), "real staged amethyst further discounts ordinary mana");
                 quote = CircleAuthoringService.quote(p, method).orElseThrow();
-                t.assertTrue(near(normal.finalCost().mana() + surcharge, quote.finalCost().mana()),
+                // A book is held in the hand, which loses a little of so large a flow. A little more than the working pays for.
+                double all = normal.finalCost().mana() + surcharge;
+                double beyond = engraving ? 0 : Math.max(0, Conduit.HAND.lost(all, quote.finalCost().castingTime()) - normal.finalCost().mana());
+                t.assertTrue(near(all + beyond, quote.finalCost().mana()),
                         "quoted media cost adds exactly one undiscounted spatial surcharge after both discounts");
-                t.assertTrue(near(normal.baseline().mana() + surcharge, quote.baseline().mana()),
+                t.assertTrue(near(normal.baseline().mana() + surcharge + beyond, quote.baseline().mana()),
                         "reported baseline also contains the undiscounted distance charge");
                 t.assertValueEqual(normal.contributions(), quote.contributions(), "exceptional charge is not an ingredient discount");
                 t.assertTrue(near(normal.finalCost().upkeep(), quote.finalCost().upkeep()), "surcharge is not upkeep");
@@ -151,7 +156,7 @@ public final class SpatialMediaFloorGameTests {
                                 c.castingMethod().equals(method.stableId()) && c.elementId().equals("space")),
                         "ordinary provider ran on the actual same media method and SPACE context for quote and live attempts: " + seen);
             }
-            t.runAfterDelay(56, () -> {
+            AfterCast.run(t, p, 56, () -> {
                 try {
                     t.assertTrue(p.position().distanceToSqr(destination) < 1e-8,
                             "funded real " + kind + " transported survival caster to the adjacent face, not through it");
@@ -207,7 +212,7 @@ public final class SpatialMediaFloorGameTests {
         t.assertTrue(!compiled.hasErrors(), "ordinary source validates before quoting");
         var program = compiled.vm2().compiledProgram().orElseThrow();
         return CastingResourceService.integratedBaseline(p, CircleAuthoringService.session(p).current().name(), Element.SPACE,
-                method, ManaData.adjustedCost(p, program.manaCost().total(), Element.SPACE),
+                method, ManaData.adjustedCost(p, program.manaCost().atOnce(), Element.SPACE),
                 program.instructions().size(), ManaData.adjustedUpkeep(p, program.manaCost().duration(), Element.SPACE),
                 ManaData.instability(p, Element.SPACE));
     }

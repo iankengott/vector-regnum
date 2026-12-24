@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "vectorregnum.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["GlowstoneLightMixin"],
+  "client": ["CastingPoseMixin", "CastingHandMixin", "WornConduitMixin"]
+}

@@ -28,7 +28,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.neoforge.ManaMeterItem;
 import vectorregnum.neoforge.VectorRegnumContent;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 /** Two real Meter users, one public receiver, and a denied middle route in the same committed tick. */
@@ -47,12 +47,12 @@ public final class AuthorizedReservoirCurrentGameTests {
             var committed = vial.committedTransport().orElseThrow();
             test.assertValueEqual(committed.sourceToReceiver(), scene.route(), "real selected route bends out and back");
             test.assertValueEqual(committed.receiverEntryDirection(), Direction.EAST, "actual terminal direction");
-            test.assertValueEqual(vial.stored(), 20, "real same-tick credit");
-            test.assertValueEqual(committed.dissipated(), 5, "conduit loss is not a terminal credit");
+            test.assertValueEqual(vial.stored(), 3, "real same-tick credit from a nearly empty source");
+            test.assertValueEqual(committed.dissipated(), 1, "conduit loss is not a terminal credit");
             test.assertValueEqual(scene.world.getBlockState(scene.node).getValue(ManaCrystalNodeBlock.CHARGE),
                     0, "ordinary transfer paid one source charge");
-            double expected = 20 * owner.getViewVector(1).normalize().x;
-            test.assertTrue(expected < -3 && owner.serverLevel() == guest.serverLevel()
+            double expected = 3 * owner.getViewVector(1).normalize().x;
+            test.assertTrue(expected < -.45 && owner.serverLevel() == guest.serverLevel()
                             && owner.getEyePosition().distanceToSqr(guest.getEyePosition()) < 1e-12
                             && owner.getViewVector(1).normalize().distanceToSqr(guest.getViewVector(1).normalize()) < 1e-12,
                     "matched real viewer volumes and aim give a nonzero signed projection");
@@ -88,7 +88,7 @@ public final class AuthorizedReservoirCurrentGameTests {
 
             test.runAfterDelay(2, () -> scene.guard(() -> {
                 try {
-                    test.assertTrue(vial.stored() >= 20 && vial.committedTransport().isEmpty(),
+                    test.assertTrue(vial.stored() >= 3 && vial.committedTransport().isEmpty(),
                             "finished storage and any pending remainder do not mint a fresh receipt");
                     test.assertTrue(AuthorizedReservoirCurrent.measure(owner, scene.vial).isEmpty(),
                             "the old scalar is unavailable on a later tick");
@@ -132,7 +132,7 @@ public final class AuthorizedReservoirCurrentGameTests {
         }
 
         private static BlockPos choosePad(GameTestHelper test, ServerLevel world, BlockPos preferred) {
-            var ledger = ClaimSavedData.get(world).ledger();
+            var ledger = SpellGroundTrial.get(world).ledger();
             var west = MultiplayerLifecycleService.key(world, preferred.west());
             var east = MultiplayerLifecycleService.key(world, preferred);
             test.assertTrue(!west.equals(east) && ledger.at(west).isEmpty() && ledger.at(east).isEmpty(),
@@ -163,7 +163,7 @@ public final class AuthorizedReservoirCurrentGameTests {
         }
 
         void install() {
-            var ledger = ClaimSavedData.get(world).ledger();
+            var ledger = SpellGroundTrial.get(world).ledger();
             test.assertTrue(emptyLoadedPad(world, vial)
                             && ledger.at(MultiplayerLifecycleService.key(world, vial.west())).isEmpty()
                             && ledger.at(MultiplayerLifecycleService.key(world, vial)).isEmpty(),
@@ -224,7 +224,7 @@ public final class AuthorizedReservoirCurrentGameTests {
             test.assertTrue(!key.equals(MultiplayerLifecycleService.key(world, vial))
                             && !key.equals(MultiplayerLifecycleService.key(world, node)),
                     "only the middle route enters this claim");
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             test.assertTrue(data.ledger().at(key).isEmpty(), "the middle claim slot is still unused");
             var changed = data.ledger().claim(key, owner.getUUID(), "", ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(changed.accepted() && data.replace(changed.ledger()), "actual middle-leg claim");
@@ -234,7 +234,7 @@ public final class AuthorizedReservoirCurrentGameTests {
 
         void releaseClaim() {
             if (claim == null) return;
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             var released = data.ledger().release(claim, claimant, false);
             if (released.accepted()) data.replace(released.ledger());
             claim = null;

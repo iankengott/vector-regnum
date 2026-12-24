@@ -18,7 +18,9 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.circle.CirclePersistence;
+import vectorregnum.core.circle.NestedCircle;
 import vectorregnum.core.circle.SpellArtifact;
 import vectorregnum.neoforge.CircleAuthoringService;
 import vectorregnum.neoforge.CircleAuthoringService.CopyHeldResult;
@@ -126,6 +128,100 @@ public final class SpellCopyGameTests {
             remove(t, p);
         }
         t.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public void aHeldBookCanBeDrawnInsideAPositionAndOpenedAgain(GameTestHelper t) {
+        var p = survival(t);
+        try {
+            CircleAuthoringService.loadVmStarter(p);
+            var session = CircleAuthoringService.session(p);
+            var design = session.current();
+            var book = CircleAuthoringService.createArtifactStack(SpellArtifact.book("component", design));
+            ManaData.setForTesting(p, 500, 500);
+            double flat = CircleAuthoringService.quote(p, CastingMethod.BARE).orElseThrow().finalCost().mana();
+
+            CircleAuthoringService.newCircle(p, "outer");
+            session = CircleAuthoringService.session(p);
+            t.assertTrue(!CircleAuthoringService.place(p, 0, 0, "VM_CIRCLE"), "nothing in hand, nothing to draw");
+            t.assertTrue(session.current().sigils().isEmpty(), "the page is untouched");
+            p.setItemInHand(InteractionHand.MAIN_HAND, book);
+            t.assertTrue(CircleAuthoringService.place(p, 0, 0, "VM_CIRCLE"), "the held design is drawn here");
+            t.assertTrue(CircleAuthoringService.place(p, 2, 0, "EXECUTE"), "and the outer page is finished");
+            var nested = session.current();
+            t.assertValueEqual(design, NestedCircle.in(nested.sigils().getFirst()), "every inner sigil and value");
+            t.assertValueEqual(nested, CirclePersistence.decode(p.getData(PlayerAttachmentContent.AUTHORED_CIRCLE)), "saved");
+            t.assertValueEqual(flat, CircleAuthoringService.quote(p, CastingMethod.BARE).orElseThrow().finalCost().mana(),
+                    "drawing it inside another circle neither hides nor adds cost");
+            t.assertTrue(!CircleAuthoringService.parameterizeValues(p, 0, 0, ""), "Apply cannot wipe the design");
+
+            t.assertTrue(CircleAuthoringService.openNested(p, 0, 0), "the inner circle opens as the draft");
+            t.assertValueEqual(design.sigils(), session.current().sigils(), "with its own rings");
+            t.assertTrue(CircleAuthoringService.undo(p), "undo");
+            t.assertValueEqual(nested, session.current(), "returns to the outer page");
+            t.assertTrue(!CircleAuthoringService.openNested(p, 2, 0), "an ordinary sigil does not open");
+
+            int levels = 1;
+            while (levels < 10) {
+                p.setItemInHand(InteractionHand.MAIN_HAND, CircleAuthoringService.createArtifactStack(
+                        SpellArtifact.book("component", session.current())));
+                CircleAuthoringService.newCircle(p, "outer");
+                session = CircleAuthoringService.session(p);
+                if (!CircleAuthoringService.place(p, 0, 0, "VM_CIRCLE")) break;
+                CircleAuthoringService.place(p, 2, 0, "EXECUTE");
+                levels++;
+            }
+            t.assertValueEqual(levels, 2, "an ordinary three-ring page has room for two levels inside it");
+            t.assertTrue(session.current().sigils().isEmpty(), "a refused design leaves the page as it was");
+        } finally {
+            remove(t, p);
+        }
+        t.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public void aBlankPageAndANewNameAreSavedAndTheirPriceIsTheRealOne(GameTestHelper t) {
+        var heard = new ArrayList<Component>();
+        var world = t.getLevel();
+        var uuid = UUID.randomUUID();
+        var cookie = CommonListenerCookie.createInitial(new GameProfile(uuid, "author" + uuid.toString().substring(0, 8)), false);
+        var p = new ServerPlayer(world.getServer(), world, cookie.gameProfile(), cookie.clientInformation()) {
+            @Override public void sendSystemMessage(Component message, boolean overlay) { heard.add(message); }
+        };
+        var connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        world.getServer().getPlayerList().placeNewPlayer(connection, p, cookie);
+        p.setGameMode(GameType.SURVIVAL);
+        try {
+            blankAndRename(t, p, heard);
+        } finally {
+            remove(t, p);
+        }
+        t.succeed();
+    }
+
+    private static void blankAndRename(GameTestHelper t, ServerPlayer p, ArrayList<Component> heard) {
+        CircleAuthoringService.loadVmStarter(p);
+        var session = CircleAuthoringService.session(p);
+        var starter = session.current();
+        ManaData.setForTesting(p, 500, 77);
+        heard.clear();
+        var price = CircleAuthoringService.price(p).orElseThrow().finalCost();
+        t.assertTrue(heard.isEmpty(), "looking at the price says nothing: " + heard);
+        t.assertValueEqual(CircleAuthoringService.quote(p, CastingMethod.BARE).orElseThrow().finalCost(), price, "the price shown is the price paid");
+        t.assertTrue(!heard.isEmpty(), "asking for a quote still answers");
+        t.assertValueEqual(77.0, ManaData.available(p), "neither takes mana");
+
+        t.assertTrue(CircleAuthoringService.rename(p, "Kettle Song"), "renamed");
+        t.assertValueEqual("kettle-song", session.current().id(), "id follows the name");
+        t.assertValueEqual(starter.sigils(), session.current().sigils(), "the design stays");
+        t.assertTrue(CircleAuthoringService.blankPage(p), "turned to a blank page");
+        t.assertTrue(session.current().sigils().isEmpty() && CircleAuthoringService.price(p).isEmpty(), "blank and without a price");
+        t.assertValueEqual(session.current(), CirclePersistence.decode(p.getData(PlayerAttachmentContent.AUTHORED_CIRCLE)), "blank page saved");
+        t.assertTrue(CircleAuthoringService.undo(p), "undo");
+        t.assertValueEqual("Kettle Song", session.current().name(), "the old page is back");
+        t.assertTrue(CircleAuthoringService.undo(p), "undo again");
+        t.assertValueEqual(starter, session.current(), "and its first name");
     }
 
     @GameTest(template = "empty")

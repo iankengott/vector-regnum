@@ -67,6 +67,43 @@ class CooperativeRitualTest {
     }
 
     @Test
+    void aBlockedJumpIsAnOutcomeOfItsOwn() {
+        UUID leader = UUID.randomUUID();
+        CooperativeRitual ready = ritual(leader)
+                .invite(UUID.randomUUID(), "second", new CooperativeRitual.Terms(12.0, 0, 3.0));
+        for (var one : ready.participants()) ready = ready.reserve(one.playerId(), ReagentLoadout.empty());
+        CooperativeRitual waiting = ready;
+        assertThrows(IllegalStateException.class, () -> waiting.settle(ResourceEscrow.Outcome.JUMP_BLOCKED),
+                "a jump that never started cannot have lost anything");
+        CooperativeRitual spilled = ready.start(RitualCostAllocator.allocate(22.0, 0.0, ready.participants()))
+                .settle(ResourceEscrow.Outcome.JUMP_BLOCKED);
+        assertEquals(CooperativeRitual.State.SPILLED, spilled.state());
+        assertTrue(spilled.state().terminal());
+        assertTrue(spilled.participants().stream().allMatch(value ->
+                value.status() == CooperativeRitual.ParticipantStatus.SPILLED));
+        assertEquals(22.0, spilled.participants().stream().mapToDouble(CooperativeRitual.Participant::allocatedMana).sum());
+    }
+
+    @Test
+    void aSpentPartIsKeptWithinItsShare() {
+        UUID leader = UUID.randomUUID();
+        UUID contributor = UUID.randomUUID();
+        CooperativeRitual ready = ritual(leader)
+                .invite(contributor, "second", new CooperativeRitual.Terms(12.0, 0, 3.0))
+                .reserve(leader, ReagentLoadout.empty().withOfferingUnits(1, POLICY))
+                .reserve(contributor, ReagentLoadout.empty());
+        assertThrows(IllegalStateException.class, () -> ready.spend(1));
+        CooperativeRitual started = ready.start(RitualCostAllocator.allocate(22.0, 5.0, ready.participants()));
+        assertSame(started, started.spend(0), "nothing spent changes nothing");
+        CooperativeRitual over = started.spend(11).settle(ResourceEscrow.Outcome.OWNER_LIFECYCLE, "left");
+        assertEquals(CooperativeRitual.State.CANCELLED, over.state());
+        assertEquals(10.0, over.participant(leader).spentMana(), 1e-9, "half the pool is half of each share");
+        assertEquals(1.0, over.participant(contributor).spentMana(), 1e-9);
+        assertEquals(22.0, started.spend(50).participants().stream()
+                .mapToDouble(CooperativeRitual.Participant::spentMana).sum(), 1e-9, "nobody pays more than their share");
+    }
+
+    @Test
     void preStartFailuresRefundWhileStartedFaultsConsume() {
         UUID leader = UUID.randomUUID();
         UUID contributor = UUID.randomUUID();

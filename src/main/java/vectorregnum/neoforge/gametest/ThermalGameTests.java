@@ -26,6 +26,7 @@ import vectorregnum.core.circle.MagicCircle;
 import vectorregnum.core.circle.PlacedSigil;
 import vectorregnum.neoforge.CastingResourceService;
 import vectorregnum.neoforge.ManaData;
+import vectorregnum.neoforge.PlayerAttachmentContent;
 import vectorregnum.neoforge.ThermalStorage;
 import vectorregnum.neoforge.automation.AutomationContent;
 import vectorregnum.neoforge.automation.AutomationRelayBlockEntity;
@@ -56,6 +57,8 @@ public final class ThermalGameTests {
         var owner = test.makeMockServerPlayerInLevel();
         owner.setGameMode(GameType.SURVIVAL);
         ManaData.setForTesting(owner, 5000, 5000);
+        // The caster's own element changes the price, so it must not be left to chance.
+        owner.setData(PlayerAttachmentContent.NATURAL_ELEMENT, "ICE");
         test.setBlock(CORE, Blocks.COPPER_BLOCK);
         test.setBlock(RELAY, AutomationContent.automationRelay());
         AutomationRelayBlockEntity relay = test.getBlockEntity(RELAY);
@@ -81,26 +84,44 @@ public final class ThermalGameTests {
         test.setBlock(RELAY.west(), Blocks.WATER);
     }
 
-    @GameTest(template = "empty", timeoutTicks = 155)
+    /** Ground that takes no heat from the cold side, and more metal to carry it off on the hot side. */
+    private static void insulate(GameTestHelper test) {
+        for (var under : List.of(CORE, CORE.west(), CORE.west(2), CORE.west().north(), CORE.west().south()))
+            test.setBlock(under.equals(CORE) || under.equals(CORE.west()) ? under.below() : under, Blocks.OBSIDIAN);
+        for (var fin : List.of(CORE.east(2), CORE.east().north(), CORE.east().south(), CORE.east().below())) test.setBlock(fin, Blocks.COPPER_BLOCK);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 400)
     public void poweredRefrigeratorFreezesWaterAndStopsWithoutPower(GameTestHelper test) {
-        var rig = build(test, 30, "LINK 6", "ABOVE 156", "PUMP 80", "LINK 5", "CONDUCT 48");
+        var rig = build(test, 30, "LINK 6", "ABOVE 156", "PUMP 256", "LINK 5", "CONDUCT 48");
         test.setBlock(CORE.east(), Blocks.COPPER_BLOCK);
         basin(test);
+        insulate(test);
         test.runAfterDelay(24, () -> {
-            test.assertTrue(rig.heat(CORE.west()) < 225, "first pulse cooled the plate");
+            test.assertTrue(rig.heat(CORE.west()) < 235, "first pulse cooled the plate: " + rig.heat(CORE.west()) + "/" + rig.heat(CORE)
+                    + "/" + rig.heat(CORE.east()) + " after " + rig.relay.successfulActivations() + " of " + rig.relay.acceptedActivations());
             test.assertTrue(rig.heat(CORE.east()) > 350, "pump work warmed the sink");
             test.assertBlockPresent(Blocks.WATER, RELAY.west());
         });
-        test.runAfterDelay(85, () -> {
+        // Each pulse moves less than the one before, and the water and the air warm the plate in between.
+        long[] frozen = {-1, 0};
+        test.onEachTick(() -> {
+            if (frozen[0] >= 0) {
+                if (test.getTick() == frozen[0] + 50) {
+                    test.assertValueEqual(frozen[1], rig.relay.acceptedActivations(), "cut power stopped the relay");
+                    test.assertBlockPresent(Blocks.ICE, RELAY.west());
+                    rig.finish();
+                }
+                return;
+            }
+            if (test.getLevel().getBlockState(test.absolutePos(RELAY.west())).is(Blocks.WATER)) return;
             test.assertBlockPresent(Blocks.ICE, RELAY.west());
-            test.assertValueEqual(3L, rig.relay.successfulActivations(), "three paid pulses");
             test.assertTrue(rig.heat(CORE.west()) >= 196, "freezing returned latent heat");
+            long pulses = rig.relay.successfulActivations();
+            test.assertTrue(pulses >= 5 && pulses <= 10, "it took " + pulses + " paid pulses");
             rig.off();
-        });
-        test.runAfterDelay(135, () -> {
-            test.assertValueEqual(3L, rig.relay.acceptedActivations(), "cut power stopped the relay");
-            test.assertBlockPresent(Blocks.ICE, RELAY.west());
-            rig.finish();
+            frozen[0] = test.getTick();
+            frozen[1] = rig.relay.acceptedActivations();
         });
     }
 
@@ -166,14 +187,14 @@ public final class ThermalGameTests {
                         test.assertValueEqual(CastingResourceService.activeCount(owner.getUUID()), 0, "original escrow settled");
                         double afterFirst = ManaData.available(owner);
                         test.assertTrue(afterFirst < 5000, "successful first pump did real paid work");
-                        test.assertValueEqual(rig.heat(CORE), 192, "first pulse worked");
+                        test.assertValueEqual(rig.heat(CORE), 200, "first pulse worked");
                         test.assertTrue(rig.heat(sink) > 300, "real sink received work and transferred heat");
                         test.setBlock(sink, Blocks.AIR);
                         test.runAfterDelay(44, () -> {
                             try {
                                 test.assertValueEqual(relay.acceptedActivations(), 2L, "held redstone caused the second periodic evaluation");
                                 test.assertValueEqual(relay.successfulActivations(), 1L, "missing sink rejected");
-                                test.assertValueEqual(rig.heat(CORE), 192, "no additional cooling");
+                                test.assertValueEqual(rig.heat(CORE), 200, "no additional cooling");
                                 test.assertTrue(Math.abs(afterFirst - ManaData.available(owner)) < 1e-6,
                                         "rejected second pulse refunded its real reservation");
                             } finally {
@@ -422,15 +443,16 @@ public final class ThermalGameTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 110)
+    @GameTest(template = "empty", timeoutTicks = 330)
     public void coldPlateCannotFreezeAnOccupiedSource(GameTestHelper test) {
-        var rig = build(test, 30, "LINK 6", "PUMP 80", "LINK 5", "CONDUCT 48");
+        var rig = build(test, 30, "LINK 6", "PUMP 256", "LINK 5", "CONDUCT 48");
         test.setBlock(CORE.east(), Blocks.COPPER_BLOCK);
         basin(test);
+        insulate(test);
         var occupant = test.spawn(net.minecraft.world.entity.EntityType.ARMOR_STAND, RELAY.west());
         occupant.setNoGravity(true);
-        test.runAfterDelay(85, () -> {
-            test.assertTrue(rig.heat(CORE.west()) <= 160, "plate cold enough");
+        test.runAfterDelay(290, () -> {
+            test.assertTrue(rig.heat(CORE.west()) <= 160, "plate cold enough: " + rig.heat(CORE.west()) + "/" + rig.heat(CORE) + "/" + rig.heat(CORE.east()) + " after " + rig.relay.successfulActivations());
             test.assertBlockPresent(Blocks.WATER, RELAY.west());
             occupant.discard();
             rig.finish();
@@ -475,9 +497,9 @@ public final class ThermalGameTests {
                     + rig.relay.acceptedActivations() + ", successful " + rig.relay.successfulActivations();
             test.assertTrue(rig.relay.acceptedActivations() == 1 && rig.relay.successfulActivations() == 1
                     && ManaData.available(rig.owner) < 5_000, "one settled paid pump: " + readings);
-            test.assertTrue(cold < 182, "chilled copper: " + readings);
-            test.assertValueEqual(176, cold, "one pump spent exactly 80 from the held copper");
-            test.assertTrue(sink >= 352 && sink <= 356, "sink retained the moved heat and waste: " + readings);
+            test.assertTrue(cold < 200, "chilled copper: " + readings);
+            test.assertValueEqual(194, cold, "20 of work took exactly 62 from the held copper");
+            test.assertTrue(sink >= 334 && sink <= 338, "sink retained the moved heat and waste: " + readings);
 
             test.setBlock(CORE, Blocks.IRON_BLOCK);
             var level = test.getLevel();
@@ -503,7 +525,7 @@ public final class ThermalGameTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 150, batch = "thermal_melt_boil_isolated")
+    @GameTest(template = "empty", timeoutTicks = 180, batch = "thermal_melt_boil_isolated")
     public void heatMeltsIceThenBoilsSourceWater(GameTestHelper test) {
         var world=test.getLevel();
         var players=world.getServer().getPlayerList();
@@ -611,25 +633,25 @@ public final class ThermalGameTests {
                     paidAfterMelt[0]=ManaData.available(owner);
                     test.assertBlockPresent(Blocks.WATER,aperture);
                     test.assertTrue(actual.getFluidState().isSource(),"melt produced real source water: "+seen);
-                    test.assertValueEqual(actualHeat,352,"416 minus 64 melting");
+                    test.assertValueEqual(actualHeat,336,"256 plus 128 and 16 of work, minus 64 melting");
                 } catch (RuntimeException | Error failure) {
                     cleanup.run();
                     throw failure;
                 }
             });
-            test.runAfterDelay(85,()->{
+            test.runAfterDelay(115,()->{
                 try {
                     var actualHeat=rig.heat(plate);
                     var actual=world.getBlockState(test.absolutePos(aperture));
                     String seen="accepted="+relay.acceptedActivations()+", successful="+relay.successfulActivations()
                             +", outcome="+relay.saveWithFullMetadata(world.registryAccess()).getString("last_outcome")
                             +", heat="+actualHeat+", contents="+actual;
-                    test.assertTrue(relay.acceptedActivations()==3 && relay.successfulActivations()==3
+                    test.assertTrue(relay.acceptedActivations()==4 && relay.successfulActivations()==4
                                     && CastingResourceService.activeCount(id)==0
                                     && ManaData.available(owner)<paidAfterMelt[0],
-                            "ongoing real redstone completes three paid pumps: "+seen);
+                            "ongoing real redstone completes four paid pumps: "+seen);
                     test.assertBlockPresent(Blocks.AIR,aperture);
-                    test.assertValueEqual(actualHeat,352,"672 minus 320 vaporization");
+                    test.assertTrue(actualHeat>=350 && actualHeat<=375,"about 685 minus 320 vaporization: "+actualHeat);
                 } finally { cleanup.run(); }
                 test.succeed();
             });

@@ -39,6 +39,7 @@ public final class NeoForgeNetworking {
         ManaGogglesSight.register(registrar);
         if (ReciprocalFineWakeTransport.registrationEnabled()) ReciprocalFineWakeTransport.register(registrar);
         NaturalManaHearing.register(registrar);
+        vectorregnum.neoforge.channel.ChannelNetworking.register(registrar);
 
         if (FMLEnvironment.dist == Dist.CLIENT) {
             registrar.playToClient(MasterPage.TYPE, MasterPage.CODEC,

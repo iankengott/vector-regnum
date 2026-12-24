@@ -1,0 +1,7 @@
+{
+ "variants": {
+  "": {
+   "model": "vector_regnum:block/oracle_signal"
+  }
+ }
+}

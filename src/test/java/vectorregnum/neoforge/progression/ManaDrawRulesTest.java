@@ -64,8 +64,11 @@ class ManaDrawRulesTest {
 
     @Test
     void shardsGrowCapacityButNeverExceedLimit() {
-        assertEquals(300, ManaDrawRules.capacityAfterShard(200, 500));
+        assertEquals(300, ManaDrawRules.capacityAfterShard(0, 5_000));
         assertEquals(500, ManaDrawRules.capacityAfterShard(450, 500));
+        int capacity = 0, shards = 0;
+        for (; capacity < 5_000; shards++) capacity = ManaDrawRules.capacityAfterShard(capacity, 5_000);
+        assertEquals(17, shards, "the seventeenth fills it up");
         assertThrows(IllegalArgumentException.class,
                 () -> ManaDrawRules.capacityAfterShard(600, 500));
     }

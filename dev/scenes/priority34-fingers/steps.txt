@@ -1,0 +1,179 @@
+size 1280 720
+players 2
+# Fingers and rings, seen by the caster and close up by somebody beside them. Time runs at a fifth during a cast.
+server execute as @a[name=Dev] at @s run function scene:setup
+wait 5
+mate key F1
+server execute as @a[name=Dev] at @s run function scene:finger
+server tp @a[name=Mate] 199.2 -60 201.75 -137 34
+wait .6
+shot bare
+mate shot bare-seen
+server tp @a[name=Mate] 199.2 -60 201.75 -125 12
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 0.3
+shot bare-0
+mate shot bare-0-seen
+wait 0.3
+shot bare-1
+mate shot bare-1-seen
+wait 0.3
+shot bare-2
+mate shot bare-2-seen
+wait 0.3
+shot bare-3
+mate shot bare-3-seen
+wait 0.3
+shot bare-4
+mate shot bare-4-seen
+wait 0.8
+shot bare-5
+mate shot bare-5-seen
+wait 3
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:ring
+server tp @a[name=Mate] 199.2 -60 201.75 -137 34
+wait .6
+use
+wait .8
+shot ring
+mate shot ring-seen
+server tp @a[name=Mate] 199.2 -60 201.75 -125 12
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 0.3
+shot ring-0
+mate shot ring-0-seen
+wait 0.3
+shot ring-1
+mate shot ring-1-seen
+wait 0.3
+shot ring-2
+mate shot ring-2-seen
+wait 0.3
+shot ring-3
+mate shot ring-3-seen
+wait 0.3
+shot ring-4
+mate shot ring-4-seen
+wait 0.8
+shot ring-5
+mate shot ring-5-seen
+wait 3
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:rings
+server tp @a[name=Mate] 199.2 -60 201.75 -137 34
+wait .6
+use
+wait .8
+shot rings
+mate shot rings-seen
+server item replace entity @a[name=Dev] weapon.mainhand with air
+wait .5
+shot rings-idle
+mate shot rings-idle-seen
+key F5
+wait .5
+shot rings-back
+key F5
+wait .5
+shot rings-front
+key F5
+server tp @a[name=Mate] 199.2 -60 201.75 -125 12
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 0.3
+shot rings-0
+mate shot rings-0-seen
+wait 0.3
+shot rings-1
+mate shot rings-1-seen
+wait 0.3
+shot rings-2
+mate shot rings-2-seen
+wait 0.3
+shot rings-3
+mate shot rings-3-seen
+wait 0.3
+shot rings-4
+mate shot rings-4-seen
+wait 0.8
+shot rings-5
+mate shot rings-5-seen
+wait 3
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:hand
+wait 1
+server tp @a[name=Mate] 199.2 -60 201.75 -125 12
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 1.2
+shot hand-0
+mate shot hand-0-seen
+wait 2.2
+shot hand-1
+mate shot hand-1-seen
+wait 3
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:orb
+wait 1
+server tp @a[name=Mate] 199.2 -60 201.75 -125 12
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 1.5
+shot orb-0
+mate shot orb-0-seen
+wait 3.2
+shot orb-1
+mate shot orb-1-seen
+wait 3
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:staff
+wait 1
+server tp @a[name=Mate] 199.2 -60 201.75 -125 12
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 1.5
+shot staff-0
+mate shot staff-0-seen
+wait 3.2
+shot staff-1
+mate shot staff-1-seen
+wait 3
+server tick rate 20
+wait 1
+# The other arm width.
+server execute as @a[name=Mate] at @s run function scene:mate
+wait 1
+server item replace entity @a[name=Dev] weapon.mainhand with air
+mate key F1
+mate key F5
+wait .3
+mate key F5
+wait .6
+mate shot other-arms
+mate key F5
+wait .5
+mate use
+wait .8
+server item replace entity @a[name=Mate] weapon.mainhand with air
+server tp @a[name=Dev] 196 -60 200
+wait 1
+mate shot other-rings
+server tp @a[name=Dev] 199.2 -60 201.75 -137 34
+wait 1
+key F1
+wait .4
+shot other-rings-seen

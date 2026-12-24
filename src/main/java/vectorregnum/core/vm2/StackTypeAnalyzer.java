@@ -351,8 +351,11 @@ public final class StackTypeAnalyzer {
             enqueue(new Node(node.pointer() + 1, node.branchName()), exhausted);
 
             int nextStep = Math.addExact(active.steps(), 1);
+            // A selection's size is only known in the world. The running spell stops at its declared
+            // bound, so check the body up to there instead of refusing every such loop.
             boolean mayHaveNext = active.knownListSize() < 0
-                    || nextStep < active.knownListSize();
+                    ? nextStep < Math.min(active.maximumSteps(), limits.maxIteratorSteps())
+                    : nextStep < active.knownListSize();
             if (mayHaveNext) {
                 if (nextStep > active.maximumSteps() || nextStep > limits.maxIteratorSteps()
                         || state.iteratorSteps >= limits.maxIteratorSteps()) {

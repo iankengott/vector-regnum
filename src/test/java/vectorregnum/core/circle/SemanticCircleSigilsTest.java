@@ -76,6 +76,34 @@ class SemanticCircleSigilsTest {
     }
 
     @Test
+    void heatAndMotionShareACircleOnlyWithEffectsThatCanBeUndone() {
+        var lift = List.of(sigil(0, "VM_HEAT", number(64)), sigil(1, "VM_LIFT", number(16)));
+        var fall = List.of(sigil(2, "VM_SEM_SET_DURATION", number(200)), sigil(3, "VM_SEM_APPLY_FEATHERFALL"));
+        double apart = cost(lift.get(0), lift.get(1), sigil(2, "EXECUTE"))
+                + cost(fall.get(0), fall.get(1), sigil(4, "EXECUTE"));
+        double together = cost(lift.get(0), lift.get(1), fall.get(0), fall.get(1), sigil(4, "EXECUTE"));
+        double release = cost(sigil(0, "VM_SEM_ORIGIN_SELF"), sigil(1, "EXECUTE"));
+        assertEquals(apart, together, release, "one circle is not a discount on two");
+        assertTrue(together > cost(lift.get(0), lift.get(1), sigil(2, "EXECUTE")));
+
+        String[] lasting = {"VM_SEM_APPLY_DAMAGE", "VM_SEM_APPLY_EXPLOSION", "VM_SEM_SHAPE_PROJECTILE", "VM_SEM_FILTER_ORE"};
+        for (String type : lasting) {
+            assertFault("INVALID_SEMANTIC_SIGIL", 1, sigil(0, "VM_HEAT", number(8)), sigil(1, type), sigil(2, "EXECUTE"));
+            assertFault("INVALID_SEMANTIC_SIGIL", 1, sigil(0, type), sigil(1, "VM_HEAT", number(8)), sigil(2, "EXECUTE"));
+        }
+        assertFault("INVALID_SEMANTIC_SIGIL", 1, sigil(0, "VM_HEAT", number(8)),
+                sigil(1, "VM_SEM_EMIT_REDSTONE", number(5)), sigil(2, "EXECUTE"));
+        assertEquals(1, compile(sigil(0, "VM_HEAT", number(8)), sigil(1, "VM_SEM_APPLY_DAMAGE"), sigil(2, "EXECUTE"))
+                .diagnostics().size(), "only the sigil that doesn't belong is marked");
+        // These four own their whole circle, and jumps would change where the other steps are.
+        for (String alone : List.of("VM_PULSE", "VM_COUNTERFIELD", "VM_EXPOSED_LINK", "VM_MANA_COUPLING", "VM_JUMP"))
+            assertFault("MIXED_SEMANTIC_SIGILS", 1, sigil(0, "VM_SEM_APPLY_FEATHERFALL"), sigil(1, alone, number(1)),
+                    sigil(2, "EXECUTE"));
+        assertFault("INVALID_COLLIMATION", 1, sigil(0, "VM_HEAT", number(64)), sigil(1, "VM_COLLIMATE", number(1)),
+                sigil(2, "VM_SEM_APPLY_FEATHERFALL"), sigil(3, "EXECUTE"));
+    }
+
+    @Test
     void boundedInputsCannotCombineIntoUnboundedRepeatedWork() {
         assertFault("INVALID_SEMANTIC_SIGIL", 0, sigil(0, "VM_SEM_SET_RADIUS", number(17)), sigil(1, "EXECUTE"));
         assertFault("INVALID_SEMANTIC_SIGIL", 3,
@@ -129,6 +157,29 @@ class SemanticCircleSigilsTest {
     }
 
     @Test
+    void anEffectOnTheCasterGoesWithAnyOtherButHidesNoUnsafePair() {
+        var others = List.of(sigil(1, "VM_SEM_APPLY_SLOW"), sigil(1, "VM_SEM_APPLY_DAMAGE"),
+                sigil(1, "VM_SEM_APPLY_IMPULSE", text("target"), text("caster")), sigil(1, "VM_SEM_EMIT_REDSTONE", number(5)),
+                sigil(1, "VM_SEM_BREAK_BLOCKS", text("mature_crops")));
+        for (var other : others) {
+            var moved = sigil(0, other.type(), other.parameters().toArray(CircleValue[]::new));
+            for (var circle : List.of(compile(sigil(0, "VM_SEM_APPLY_FEATHERFALL"), other, sigil(2, "EXECUTE")),
+                    compile(moved, sigil(1, "VM_SEM_APPLY_FEATHERFALL"), sigil(2, "EXECUTE")),
+                    compile(sigil(0, "VM_SEM_SHAPE_BARRIER"), other, sigil(2, "EXECUTE"))))
+                assertFalse(circle.hasErrors(), () -> other + ": " + circle.diagnostics());
+        }
+        var light = compile(sigil(0, "VM_SEM_RAYCAST_BLOCK"), sigil(1, "VM_SEM_APPLY_FEATHERFALL"),
+                sigil(2, "VM_SEM_PLACE_LIGHT"), sigil(3, "EXECUTE"));
+        assertFalse(light.hasErrors(), () -> light.diagnostics().toString());
+        assertFault("INVALID_SEMANTIC_SIGIL", 2, sigil(0, "VM_SEM_APPLY_DAMAGE"),
+                sigil(1, "VM_SEM_APPLY_FEATHERFALL"), sigil(2, "VM_SEM_APPLY_SLOW"), sigil(3, "EXECUTE"));
+        assertFault("INVALID_SEMANTIC_SIGIL", 2, sigil(0, "VM_SEM_BREAK_BLOCKS", text("mature_crops")),
+                sigil(1, "VM_SEM_APPLY_FEATHERFALL"), sigil(2, "VM_SEM_REPEAT_BOUNDED", number(2)), sigil(3, "EXECUTE"));
+        assertFault("INVALID_SEMANTIC_SIGIL", 1, sigil(0, "VM_SEM_SHAPE_BARRIER"),
+                sigil(1, "VM_SEM_CREATE_FORM", text("ice"), text("barrier"), number(4), number(120)), sigil(2, "EXECUTE"));
+    }
+
+    @Test
     void temporaryCreationAndTrailingContourComposeWithoutChangingCreationCost() {
         var spec = new CreationSpec(CreationMaterial.ICE, CreationForm.BARRIER, 8, 120, false);
         var step = SemanticInstruction.creation(spec, SOURCE);
@@ -158,8 +209,6 @@ class SemanticCircleSigilsTest {
                 sigil(1, "VM_SEM_APPLY_DAMAGE"), sigil(2, "EXECUTE"));
         assertFault("INVALID_SEMANTIC_SIGIL", 1, sigil(0, "VM_SEM_RENDER", text("telegraph")),
                 sigil(1, "VM_SEM_REPEAT_BOUNDED", number(2)), sigil(2, "EXECUTE"));
-        assertFault("INVALID_SEMANTIC_SIGIL", 1, sigil(0, "VM_SEM_SHAPE_BARRIER"),
-                sigil(1, "VM_SEM_APPLY_SLOW"), sigil(2, "EXECUTE"));
         assertFault("INVALID_SEMANTIC_SIGIL", 1, sigil(0, "VM_SEM_APPLY_FEATHERFALL"),
                 sigil(1, "VM_SEM_CREATE_FORM", text("ice"), text("barrier"), number(4), number(120)),
                 sigil(2, "EXECUTE"));
@@ -179,6 +228,12 @@ class SemanticCircleSigilsTest {
 
     private static Vm2CircleCompilation compile(PlacedSigil... sigils) {
         return Vm2CircleCompiler.compile(new MagicCircle(1, "test", "Test", 1, 8, List.of(sigils)), CONTEXT);
+    }
+
+    private static double cost(PlacedSigil... sigils) {
+        var compiled = compile(sigils);
+        return compiled.compiledProgram().orElseThrow(() -> new AssertionError(compiled.diagnostics().toString()))
+                .manaCost().total();
     }
 
     private static void assertFault(String code, int slot, PlacedSigil... sigils) {

@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import vectorregnum.core.circle.CirclePersistence;
+import vectorregnum.core.circle.NestedCircle;
 import vectorregnum.core.circle.SpellMedium;
 import vectorregnum.neoforge.CircleAuthoringService;
 import vectorregnum.neoforge.multiplayer.PlayerRequestRateLimiter;
@@ -55,9 +56,14 @@ public final class CircleEditorNetworking {
                 case "place" -> {
                     String[] parts = payload.data().split("\\t", 3);
                     require(parts.length == 3, "place requires ring, slot, and sigil");
-                    boolean changed = CircleAuthoringService.place(player,
-                            Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), parts[2]);
-                    status = changed ? "Sigil placed" : "Placement rejected";
+                    int ring = Integer.parseInt(parts[0]), slot = Integer.parseInt(parts[1]);
+                    if (parts[2].equals(NestedCircle.TYPE)) {
+                        String refusal = CircleAuthoringService.nestHeld(player, ring, slot);
+                        status = refusal == null ? "Held design drawn here" : refusal;
+                    } else {
+                        status = CircleAuthoringService.place(player, ring, slot, parts[2])
+                                ? "Sigil placed" : "Placement rejected";
+                    }
                 }
                 case "move" -> {
                     String[] parts = payload.data().split("\\t", 4);
@@ -67,6 +73,12 @@ public final class CircleEditorNetworking {
                             Integer.parseInt(parts[0]), Integer.parseInt(parts[1]),
                             Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
                     status = changed ? "Sigil moved with its parameters" : "Move rejected";
+                }
+                case "open_nested" -> {
+                    String[] parts = payload.data().split("\\t", 2);
+                    require(parts.length == 2, "open requires ring and slot");
+                    status = CircleAuthoringService.openNested(player, Integer.parseInt(parts[0]), Integer.parseInt(parts[1]))
+                            ? "Opened the inner circle. Undo returns to the outer one." : "No nested circle there";
                 }
                 case "remove" -> {
                     String[] parts = payload.data().split("\\t", 2);
@@ -82,6 +94,18 @@ public final class CircleEditorNetworking {
                             Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), parts[2]);
                     status = changed ? "Parameters updated" : "Parameters rejected";
                 }
+                case "size" -> {
+                    String[] parts = payload.data().split("\\t", 2);
+                    require(parts.length == 2, "size requires rings and slots");
+                    status = CircleAuthoringService.resize(player, Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+                }
+                case "blank" -> {
+                    require(payload.data().isEmpty(), "a blank page carries no data");
+                    status = CircleAuthoringService.blankPage(player)
+                            ? "A blank page. Undo brings the old one back." : "This page is already blank";
+                }
+                case "rename" -> status = CircleAuthoringService.rename(player, payload.data())
+                        ? "Renamed" : "That is its name already";
                 case "undo" -> {
                     status = CircleAuthoringService.undo(player)
                             ? "Undo applied" : "Nothing to undo";
@@ -90,7 +114,7 @@ public final class CircleEditorNetworking {
                     CircleAuthoringService.AuthoringCompilation compilation =
                             CircleAuthoringService.compile(player);
                     bindable = !compilation.hasErrors();
-                    status = bindable ? "Circle compiled" : "Resolve compiler diagnostics";
+                    status = bindable ? "Ready to cast" : "This circle can't be cast yet. The red marks say why.";
                 }
                 case "anchor_face" -> {
                     require(payload.data().isEmpty(), "anchor coordinates are server-captured");
@@ -105,7 +129,9 @@ public final class CircleEditorNetworking {
                 case "bind" -> {
                     SpellMedium medium = SpellMedium.valueOf(payload.data().toUpperCase());
                     bindable = CircleAuthoringService.giveMedium(player, medium);
-                    status = bindable ? "Bound " + medium.name().toLowerCase() : "Binding rejected";
+                    status = bindable ? "Bound " + medium.name().toLowerCase()
+                            : CircleAuthoringService.price(player).isEmpty() ? "Nothing was written. This circle can't be cast yet."
+                            : "Nothing was written. You need a blank " + medium.name().toLowerCase() + ".";
                 }
                 default -> throw new IllegalArgumentException("unknown editor action");
             }
@@ -139,8 +165,10 @@ public final class CircleEditorNetworking {
             return;
         }
         String encoded = CirclePersistence.encode(CircleAuthoringService.session(player).current());
+        var price = CircleAuthoringService.price(player).map(quote -> quote.finalCost()).orElse(null);
         player.connection.send(new CircleEditorSnapshotPayload(encoded, status, bindable,
-                CircleAuthoringService.editorAnchorDescription(player)));
+                CircleAuthoringService.editorAnchorDescription(player), price == null ? CircleEditorSnapshotPayload.NO_PRICE
+                : new CircleEditorSnapshotPayload.Price(price.mana(), price.castingTime(), price.upkeep())));
     }
 
     private static void require(boolean condition, String message) {

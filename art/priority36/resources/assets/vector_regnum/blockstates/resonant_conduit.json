@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "powered=false": {
+   "model": "vector_regnum:block/resonant_conduit"
+  },
+  "powered=true": {
+   "model": "vector_regnum:block/resonant_conduit_closed"
+  }
+ }
+}

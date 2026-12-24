@@ -60,7 +60,7 @@ import vectorregnum.core.physics.ReciprocalFineProjection;
 import vectorregnum.neoforge.ReciprocalManaTrialState.RoutedViewport;
 import vectorregnum.neoforge.ReciprocalManaTrialState.Revision;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
 import vectorregnum.neoforge.progression.ProgressionContent;
@@ -71,6 +71,13 @@ import vectorregnum.neoforge.progression.ProgressionContent;
 public final class ReciprocalRoutedObservationGameTests {
     private static final Energy.Face FACE=Energy.Face.SOUTH;
     private static final long DENSE_BASELINE=4096;
+
+    // Exact readings are compared while blocks move and chunks load, so the ground's part is held still.
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "reciprocal_private_observation_isolated")
+    public static void holdGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).holdStill(); }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "reciprocal_private_observation_isolated")
+    public static void releaseGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).release(); }
 
     @GameTest(template="empty",batch="reciprocal_private_observation_isolated",timeoutTicks=100)
     public void ownerSeesOnlyLatestCompletePhysicalFootprint(GameTestHelper test) {
@@ -278,7 +285,7 @@ public final class ReciprocalRoutedObservationGameTests {
             var shard=new ItemStack(ProgressionContent.manaCrystalShard());
             owner.setItemInHand(InteractionHand.MAIN_HAND,shard);
             test.assertTrue(click(aimNode()).consumesAction() && shard.isEmpty()
-                            && ManaData.capacity(owner)==100 && ManaData.available(owner)==0,
+                            && ManaData.capacity(owner)==vectorregnum.neoforge.progression.ManaDrawRules.CAPACITY_PER_SHARD && ManaData.available(owner)==0,
                     "actual shard use gives only initial capacity");
             owner.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
             edit("new private_observation");
@@ -423,7 +430,7 @@ public final class ReciprocalRoutedObservationGameTests {
         void setReceiverClaim() {
             var key=MultiplayerLifecycleService.key(world,receiver);
             test.assertTrue(!key.equals(MultiplayerLifecycleService.key(world,focus)),"only receiver column newly private");
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var change=data.ledger().claim(key,foreign,"",ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(change.accepted() && data.replace(change.ledger()),"real external claim");
             claim=key;
@@ -431,7 +438,7 @@ public final class ReciprocalRoutedObservationGameTests {
 
         void releaseClaim() {
             if (claim==null) return;
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var released=data.ledger().release(claim,foreign,false);
             if (released.accepted()) data.replace(released.ledger());
             claim=null;

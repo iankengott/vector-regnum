@@ -166,7 +166,93 @@ stages a Create mechanical press and cogwheel in the automated scene, requires
 Iris-safe Veil compatibility mode, and rejects unexpected high-severity OpenGL
 diagnostics. The `stage` and `check` actions can be run separately.
 
+## Local tests on NixOS
+
+Ian allowed tests on NixOS on December 23, 2026. Hermes works too, see
+[below](#hermes-development-workflow).
+`scripts/local-test.sh` copies the working tree to `~/.cache/vector-regnum-local-test`
+and runs there, so the checkout's `build/` and `run/` stay untouched.
+
+| Command | What it does | Time | Peak memory |
+| --- | --- | ---: | ---: |
+| `check` | Java tests and GameTests side by side, each in its own copy | 1.5 min | 6 GB |
+| `restarts [jar]` | all ten restart checks in four copies, and the companion trial with a `regnum-progression` JAR | 4 min | 6.5 GB |
+| `scene <dir>` | plays `steps.txt` in a hidden client or two and a server and saves pictures | 1.5 min | 4 GB |
+| `gradle <tasks>` | any other Gradle task in the copy | | |
+
+- One systemd unit, `vector-regnum-local-test.service`, holds everything the job starts.
+  `VR_LOCAL_MEMORY_GB` limits their sum (default 8, use 10 for `check` and `scene` and 12
+  for `restarts`). There is no swap, and the whole job dies if it passes the limit.
+- It refuses to start without that much memory plus `VR_LOCAL_HEADROOM_GB` (default 6),
+  while other Java programs run or while port 25575 is taken. It stops by itself when
+  the desktop runs low.
+- `VR_LOCAL_SECONDS` is the time limit (default 1800).
+- `check` deletes the last GameTest world in its copy first, and `hermes-test.sh gametests`
+  does so on Hermes. A world used again keeps old heat that never cools and grows by gigabytes.
+- The scene client draws on a private Xvfb display in software and has no sound. Nothing
+  shows on the desktop. It cannot judge frame rate, shaders or audio. The steps are
+  listed in `scripts/local-scene.py`; `dev/scenes/sealed-walls` is an example. A first
+  step of `size 1920 1080` makes the pictures that large.
+  A step of `players 2` at the top (after `size`) adds a second client, Mate, on its own
+  display. `mate <step>` sends a step to Mate, and `mate shot x` saves Mate's view. Both
+  players are operators. Set `VR_LOCAL_MEMORY_GB=12` for two players.
+  `server <command>` types into the server console and fails if nothing answers. Use it
+  instead of `chat /...` with two players, because typed keys can land in the other window.
+  Set `VR_SCENE_VEIL=0` to film the same scene without Veil.
+  `priority34-casting-types` films the four ways to cast from both sides at a fifth of the speed, and the choice.
+  `priority34-fingers` looks at the fingers and both rings close up, on slim and wide arms.
+  `VR_SCENE_EXTRAS=<dir>` films with other client mods and resource packs, copied from `mods/*.jar` and
+  `resourcepacks/*.zip` in that directory. Lines in its `options.txt` are added to the game options. The Fingers pack needs Entity Model Features and Entity Texture Features.
+  Keep such files out of git.
+  `priority34-casting-choice` shows the choice on the smallest screen, and `priority33-mana-in-a-body` a player who holds
+  more and more mana, burns and cools in water.
+  `priority36-together` films a giant and an ordinary player casting side by side.
+  `priority36-blocks`, `priority36-wardrobe` and `priority36-smith` show the new models. In the last two the
+  experience level asks for a turned body (45° each), slim arms (from 8) and a cape (from 16).
+  The mod ignores it, so without a turntable class in a scratch copy those pictures all
+  show the front.
+- Pictures land in the copy under `run/scene/shots`. The next scene deletes them, so
+  copy the ones you inspected to `visual-evidence/nixos-<name>-<date>/`.
+
+- The test processes write one shared `fml.toml` when they start. If two collide and one
+  cannot start, the script runs that Gradle task once more and prints `LOCAL_TEST_AGAIN`.
+  A failed test is never run again.
+- `priority33-physics-looks` shows a barrier as it wears out, the ice nova from cold to
+  melt, and thrown stone, ice and water on their way, by night and by day.
+- `priority33-veil-signs` boils, melts and freezes a real block, cools hot copper with water and
+  presses mana through a wall. Each part uses its own kind of copper, because a block keeps
+  the heat of the part before it.
+
+- `priority33-crowd` measures many casters at once with `/vectorregnum showcase crowd <0|1|2|3>`
+  (gather, cast, hit, link). `priority33-link-crowd` runs the last one every tick: each mob holds the next,
+  shines a beam and strikes three others. Read the `effects=` lines in the client log: `gpu_us` and `cpu_us` are means of three
+  seconds, and `most_gpu_us` and `most_cpu_us` are the worst frame. `of_that_building_us` is the part spent on building shapes.
+  `garbage_kb` is what one frame of this drawing leaves for Java to collect, `building_kb` the part from building, and `of_all_kb`
+  what the whole render thread makes. A frame over 8 ms gets a `SLOW` line: `ran_us` is the time the thread really worked, and
+  `collecting_ms` the garbage collection in it.
+  Recording on the same machine slows single frames, so read the worst ones without it. NixOS draws in software, so take costs from Hermes.
+
+The restart scripts are the same ones Hermes uses. `scripts/lib/test-host.sh` lets them
+run only in the guarded Hermes mirror or in a local copy inside that job.
+
 ## Hermes development workflow
+
+Allowed again since December 23, 2026. Hermes also hosts Ian's game servers, so run
+tests there under a memory limit:
+
+```bash
+scripts/hermes-sync.sh
+scripts/hermes-test.sh units
+scripts/hermes-test.sh gametests
+scripts/hermes-test.sh run <command>...
+```
+
+`hermes-test.sh` holds the job and its Java children in one unit with 6 GB and no swap
+(`VR_HERMES_MEMORY_GB`). It refuses to start unless 5 GB stay free beside that
+(`VR_HERMES_HEADROOM_GB`), while another test runs or while port 25575 is taken. It
+never cleans `build/`, and logs stay there in `hermes-<name>.log`. `hermes-build.sh`
+and `hermes-client.sh` have no such limit, so check free memory first.
+
 
 These scripts synchronize Vector-Regnum to a dedicated development worktree on
 Hermes, verify it with JDK 21, launch an isolated NeoForge server and client,
@@ -348,9 +434,20 @@ checkpoint; use the current required count in the GameTest section below.
 The spatial tests cover a short jump, insufficient mana and a farther
 destination during wind-up. The Master Book permission test checks a normal
 player, an elevated source acting as a non-operator, and console fallback.
+For live revocation, stop both units and back up `dev/hermes/server.properties`
+and `run/server/ops.json`. Append `function-permission-level=3` to the mirror's
+properties and give Dev level 2. After the checkpoint, add a world datapack
+`vrcheck` whose function `vrcheck:revoke` contains `deop Dev`. As Dev, run
+`/reload`, then `/schedule function vrcheck:revoke 300t`, and open the Master
+Book. It must close without input once `ops.json` is empty. Restore both files,
+remove the datapack and run the overlay diff check. The guarded scripts expose no
+server console, and RCON would need a second port.
 For the operator visual check, use the isolated Dev character at level 2,
 open `/vectorregnum master`, search for spatial and check the price and
-Teleport program. Restore the original operator list after stopping the units.
+Teleport program. Use `/vectorregnum master 0 migration frost` to check
+the migration page. Scroll down to verify the current schema, Frost alias,
+starter receipt and manual version. Restore the original operator list
+after stopping the units.
 This explicit mode preserves world SavedData as well as player data. Normal
 launches still reset the generated world. Capture and directly inspect the
 checkpoint, then stop both units.
@@ -414,7 +511,9 @@ oblique angle. The showcase stages ten physical Regnum blocks in two rows.
 The input helper only acts on the focused development Minecraft window under
 its verified systemd unit and loopback listener. Use `use-held` only over an
 observed valid target in the disposable development scene; it right-clicks
-without moving the camera. Capture only the owned window with
+without moving the camera. `crouch <seconds> [--use]` holds sneak for up to
+five seconds and can right-click once, for linking relays and gathering loose
+mana. `mine <seconds>` holds attack for up to five seconds. Capture only the owned window with
 `hermes-record-video.sh`. Stop both owned units and verify 25575 is free.
 See the [art ledger](../docs/ITEM_BLOCK_ART.md) for exact coverage and evidence.
 
@@ -484,9 +583,20 @@ ssh ian-kengott@100.88.229.63 \
   'cd /home/ian-kengott/projects/vector-regnum && env JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:/usr/bin:/bin ./gradlew --no-daemon runGameTestServer'
 ```
 
-The runner exits after the matrix completes and must report all 240 required
-tests passed. The 16 December development build also checks optical
-attenuation and expiry, shaped opposing fields and lost claims, sight
+The runner exits after the matrix completes. See the [verification record](../ROADMAP.md#december-21-verification) for the current count. The login, schema-2 migration, mixed-schema claim and eighteen finite-supply
+teleport tests live in `FreshSurvivalFieldworkGameTests`. Migration reads
+the disposable player's compressed NBT after each of three logouts.
+The `mixed_schema_claim_isolated` batch signs two profiles in three times each
+and checks private claims, saved drafts and live editor state.
+The teleport tests log
+`SURVIVAL_JUMP` with the actual price, upkeep, charges and remaining balance.
+For the one-block local comparison, collect `case=LOCAL` with `blocks=1`
+from both survival spatial batches and check all 13 distinct natural elements.
+Compare `case=LAST_CHARGE` with `case=BLOCKED`. Both must report
+`nodeCharges=0`. For the blocked case, the ending purse must equal the
+supplied amount and the caster must stay put. Check for zero failures and account for
+any change in the number of registered tests. The 16 December development build also checks optical
+attenuation and expiry, shaped opposing fields and lost permission, sight
 eligibility, five crafted instruments, the copper experiment bench, signed
 and unsigned journals, lectern copies, teaching through a villager and a
 bookshelf, migration, paid invention and revision, strict media admission,
@@ -496,7 +606,7 @@ ritual and redstone relay paths; valid cooperative status combinations;
 discounted spatial costs; a mirrored link; a saturated heat sink; dry panes;
 geometry and branch guards; and stale queued, pending and sustained effects
 after controller replacement. Journal samples include inspection and comparison.
-Field Sight tests cover login, opt-in, claims and independent occlusion of
+Field Sight tests cover login, opt-in, permission and independent occlusion of
 an installation and the affected body.
 The library cases check every copied design in non-operator survival
 with an independent mana debit. The classroom exercises compare heat
@@ -536,6 +646,185 @@ crowded-query rejection. The parity test reads
 payload, attachment, creative-tab, and command state; update that manifest when
 an intentional registration changes. A true OS-process stop/start remains part
 of the Hermes ladder below.
+
+## Idle mana across chunk boundaries
+
+On Hermes, after the guarded build and with other GameTest runs finished,
+use Java 21 and run
+`JAVA_TOOL_OPTIONS=-Dneoforge.enabledGameTestNamespaces=vector_regnum_idle_mana_trial ./gradlew --no-daemon runGameTestServer`.
+All four required tests should pass. The unloaded-neighbor case checks
+refusal at an existing loaded edge. The return case moves the player 16
+chunks away using normal player tracking. Look for `IDLE_RELOAD` after
+a real unload and a return to a new ticking chunk at the original site.
+Expect `IDLE_RECONNECTED` only after the owner returns to a permitted
+contact and enrolls again. The first transfer should be four ticks later.
+The same UUID then rejoins through a different connection. Check for
+`IDLE_LOGIN_SUSPENDED` with a total of 4,608 quanta.
+The tests use separate batches because only one idle fixture can enroll
+per server at a time. The boundary case needs two
+already ticking neighboring chunks and never requests a chunk ticket.
+
+## Multiplayer restart
+
+After a guarded sync and Java 21 build, run `scripts/hermes-multiplayer-restart.sh`
+from the Hermes mirror with other GameTest runs stopped. The script runs two
+successive JVMs in the isolated `vector_regnum_multiplayer_restart_trial`
+namespace. It generates a new UUID for each trial. The first server writes
+two disposable player files and an owner-only claim. The second reads the
+files before login, checks both migrated players and releases the claim.
+Expect one required test per JVM and matching IDs in `MULTIPLAYER_WRITTEN`
+and `MULTIPLAYER_RESTORED`. The runner prints the directory containing both
+logs. Keep the same GameTest world between phases. Never point this runner
+at a player world.
+
+## Active-effect restart
+
+After a guarded sync and Java 21 build, run
+`scripts/hermes-effect-restart.sh paid` from the Hermes mirror with
+other GameTest runs stopped. Repeat with `replaced`, `same_type`, `unpaid`,
+`crash_collapsed` and `crash_emitted`.
+The `replaced` case substitutes glowstone after restart. The `same_type`
+case removes and reinstalls a Mage Light before shutdown. Look for
+`EFFECT_SAME_TYPE` in the first log. The new lamp must remain when the
+old spell ends. This check ends before the replacement's fallback tick. Each
+run starts two JVMs in the isolated `vector_regnum_effect_restart_trial`
+namespace and generates a fresh trial UUID.
+
+The write phase casts a real paid `VM_BEAM 60` lamp with a fixture
+balance, or registers a synthetic underfunded record for `unpaid`. It
+logs out the owner and prints one `EFFECT_RECEIPT=` line. The runner
+validates that line and passes it to the read phase as
+`VR_EFFECT_RECEIPT`. It also copies
+`run/gametest/world/data/vector_regnum_persistent_effects.dat` after
+each phase. The read phase restores the saved clock from `level.dat`,
+because GameTestServer resets game time on every launch, and logs
+`EFFECT_CLOCK`. It then checks the files before login, returns the owner
+or a visitor to the saved site and follows the contract to its end.
+
+Expect `All 1 required tests passed` in each phase and the markers `EFFECT_WRITTEN`,
+`EFFECT_RESTORED` and `EFFECT_ENDED` with matching IDs.
+`EFFECT_RESTART_OK` closes a successful run. For `unpaid` the runner
+also requires exactly one `PERSISTENT_EFFECT_COLLAPSE` for that effect
+with `delivery=offline_world_trace`. The other scenarios require none.
+
+Two crash scenarios reuse the unpaid record. `crash_collapsed` saves the
+whole server once the record is COLLAPSED, then halts the JVM with
+`Runtime.halt(86)` before emission. `crash_emitted` saves at COLLAPSED,
+waits for the in-memory emission and halts before it reaches disk. The
+runner requires a failed write phase with `exit value 86`, `EFFECT_CRASH`
+and a COLLAPSED file. The read phase must emit exactly once. For
+`crash_emitted` the write log holds the first emission and both share one
+seed. A halted server leaves the GameTest chunk forced, so the read site
+can already be loaded and the record may finish before the test starts;
+look for `EFFECT_CRASH_RECOVERY`.
+Logs are in the printed `build/effect-restart.*` directory. Never point
+this runner at a player world.
+
+## Relay restart
+
+After a guarded sync and build, run `scripts/hermes-device-restart.sh`
+on Hermes with other GameTest runs stopped. Two JVMs run
+`DeviceRestartGameTests` in the isolated
+`vector_regnum_device_restart_trial` namespace. The write phase
+programs a relay, pays one pulse, logs the owner out and checks two
+dropped offline pulses from a relay with no linked source. It prints one `DEVICE_RECEIPT=` line, which the
+runner passes to the read phase as `VR_DEVICE_RECEIPT`. The read phase
+restores the saved clock, compares the reloaded relay with the receipt,
+checks an offline pulse and then one paid pulse after the owner returns.
+A second owner replaces one relay before shutdown and the original
+relay after restart. The runner requires `write_replaced`,
+`pre_replacement_settled`, `post_relay_replaced`,
+`post_replacement_settled` and `replacement_verified`.
+Expect one required test per JVM, every `DEVICE_STEP` stage,
+`DEVICE_WRITTEN`, `DEVICE_RESTORED` and `DEVICE_RESTART_OK`. The runner
+also copies the thermal save after each phase into the printed
+`build/device-restart.*` directory.
+
+## Tablet restart
+
+After a guarded sync and build, run `scripts/hermes-tablet-restart.sh`
+on Hermes with other GameTest runs stopped. Two JVMs run
+`TabletRestartGameTests` in the isolated
+`vector_regnum_tablet_restart_trial` namespace. The write phase places
+and activates a tablet, logs the owner out and prints one
+`TABLET_RECEIPT=` line for the read phase. The read phase restores the
+saved clock, compares the reloaded artifact, lets a funded visitor use
+it once and then the returning owner once. A second site receives its
+replacement before shutdown. After restart a third character uses that
+replacement, then replaces the primary tablet and activates the new one.
+Each newcomer waits until the tablet has stayed loaded for 20 checks,
+because a chunk can reload just after another player leaves.
+Both new carvings must deliver the smaller heat pulse and charge the
+activator once while the original owner stays offline. The test removes
+blocks through the server API because survival mining cannot break them.
+Require `write_replaced` and `replacement_verified` in the phase logs.
+Expect one required test per
+JVM, every `TABLET_STEP` stage, `TABLET_WRITTEN`, `TABLET_RESTORED` and
+`TABLET_RESTART_OK`. Logs are in the printed `build/tablet-restart.*`
+directory.
+
+## Companion trial
+
+After a guarded sync and build, copy a real `regnum-progression` JAR to Hermes
+and run `scripts/hermes-companion-trial.sh /path/to/regnum-progression-0.1.0.jar`
+there. It loads that JAR beside this build in a new game directory and world
+under `build/companion-trial.*`, so the ordinary GameTest world never holds the
+companion's items or player data. One survival Mage casts a paid spell, earns
+its XP, prepares the spell and pays the smaller cost on the next cast. Expect
+one required test, `COMPANION_PROGRESSION_OK` and `COMPANION_TRIAL_OK`. A plain
+GameTest run never registers this test.
+
+## Carrier restart
+
+After a guarded sync and build, run `scripts/hermes-carrier-restart.sh` on
+Hermes with the ordinary GameTest server stopped. Two successive GameTest
+JVMs use only `vector_regnum_carrier_linked_trial`. The first writes a
+unique test record after the real contact sequence. The next receives the
+provision from the first log, reloads the file and verifies suspension.
+Expect one required test per process, `CARRIER_SUSPENDED` at revision 3
+with 4,608 quanta, and a passing checksum. Logs are in the printed
+`build/carrier-restart.*` directory. The file stays in the ignored
+GameTest world for inspection. This never opens a player world.
+
+## September alpha world upgrade
+
+Run `scripts/hermes-alpha-upgrade.sh` from the main checkout after a guarded
+sync and build. Leave both development units stopped before starting. The
+script checks the September target-pack JARs and save against known hashes.
+It requires the original Hermes pack directories, including the launcher.
+Restaging the pack could replace the historical save.
+
+The two sides take about 16 GB together, and Hermes also runs live services.
+The script refuses to start with less than 19 GB available, caps both units
+without swap, and stops both if less than 3 GB is left while they load. On
+December 23 an uncapped run made earlyoom kill other services. Do not run it
+while a game server is up.
+
+The script copies the server, client and launcher under a unique ignored
+`run/alpha-upgrade.*` directory on Hermes. Allow about 2 GB per run. On a
+headless Debian JDK it downloads the matching desktop JRE package and
+extracts its libraries into a private copy for ModernUI. System Java stays
+unchanged. Only the copies receive the candidate JAR. The client connects
+on loopback port 25575 without the showcase. Leave the player idle during
+both connections so a manual change cannot mask a migration problem.
+
+After each shutdown the runner snapshots the Dev player and Vector-Regnum
+world data. To repeat just the comparison on Hermes, run
+`python3 scripts/check-alpha-upgrade.py run/alpha-upgrade.<suffix>` with
+the printed trial path. The checker compares decoded inventory, UUID, all
+original Vector-Regnum player attachments, claims and persistent effects
+against the same baseline twice. It compares NBT types and exact numeric
+bytes, ignores compound key order and reports additional top-level fields
+without failing the upgrade.
+The test does not compare every chunk or exercise casting.
+
+For visual inspection, set `VR_TEST_PROFILE=alpha-upgrade` and
+`VR_UPGRADE_TRIAL=alpha-upgrade.<suffix>` when running `scripts/hermes-ui.py`
+on Hermes. The September profile uses Q for inventory and E for drop. Verify these
+bindings in the copied client options before using either. The helper
+checks the exact client and server working directories,
+launch commands and focused window. Dismiss any pack update prompt without
+following its external links. Each connection lasts 30 seconds after login.
 
 ## Hermes-side diff check
 
@@ -605,7 +894,10 @@ window clip at THERMAL_PREVIEW_READY to include the junction and the chain.
 Check the heat direction markers and the two distinct beam paths,
 then the contours, moving direction cues and interference pattern. The probe
 uses synthetic display samples and never grants practice or changes a cast.
-Search the circle editor for `link` at 854 × 480 to check the compact layout.
+To check the grimoire, open it at 854 × 480 with automatic GUI scale (427 × 240)
+and again with `guiScale:1`. Type `link` and press Enter, leave its value out,
+and look for the red mark with its slip. Hover the ribbons, zoom with the wheel
+and resize the page to 16 rings of 64. Restore `guiScale:0` afterwards.
 
 After `hermes-client.sh start` or `restart` reports that port 25575 is ready,
 the NeoForge client opens and quick-plays the dedicated Vector-Regnum server. The
@@ -619,7 +911,15 @@ while the guarded server listens only on IPv4 loopback. A later portal screensho
 open because the portal temporarily takes focus. Return to the game before the
 next capture if that happens.
 
-Focus Minecraft through Hermes's remote desktop, then capture its window:
+On Hermes with labwc, the screenshot script uses `grim` and the live
+Wayland socket. Window mode requires one Minecraft NeoForge window owned
+by the development client unit. Keep it visible and unobscured because
+the capture crops the compositor output at the Xwayland frame coordinates.
+On GNOME, focus the game before using the portal. For long Master Book
+entries, the guarded `scripts/hermes-ui.py key` command also accepts
+`Page_Down`, `Page_Up`, `Home` and `End`.
+
+Capture the game window with
 
 ```bash
 scripts/hermes-screenshot.sh window
@@ -648,7 +948,7 @@ event; model-generated timestamps are leads rather than conclusions.
 
 Screenshots are copied to the repository's ignored `visual-evidence/` directory
 and the evidence directory is excluded from the source sync. A successful
-capture is evidence that GNOME produced an image; someone must still open and
+capture only confirms that an image was saved. Open and
 inspect that image before describing the feature as visually verified.
 
 The remote worktree guard is the exact marker
@@ -668,9 +968,27 @@ The scripts accept these environment variables, but validate them before use:
 - `VR_SSH_TIMEOUT`: integer from 1 through 60 seconds.
 
 Preview a later sync with `scripts/hermes-sync.sh --dry-run`. Dry-run mode never
-creates the remote marker, so the destination must already be initialized.
+creates a marker or backup, so the destination must already be initialized.
+Real syncs print a unique Hermes `.audit/sync-*` directory. Rsync keeps
+the previous contents of files it replaces or deletes there, at their old
+relative paths. The backup is outside the sync and overlay checks. Inspect
+a displaced file before copying it back into the canonical checkout.
+There is no automatic pruning.
 
 ## Priority 29 release workflow
+
+`verify-priority29.sh` and `package-release.py` run on Hermes, or on NixOS inside the
+limited job of `local-test.sh`. To package on NixOS, freeze a copy of the checkout
+first and run its own scripts, so that later edits stay out of the release:
+
+```bash
+scripts/local-test.sh gradle build
+scripts/local-test.sh run scripts/verify-priority29.sh
+scripts/local-test.sh run python3 scripts/package-release.py
+scripts/local-test.sh run python3 scripts/package-release.py --check
+```
+
+The files are then in `~/.cache/vector-regnum-local-test/build/releases/<version>/`.
 
 The September 27 UTC closeout passed on Hermes. Its current release files are
 copied to the Main-PC checkout's `build/releases/0.1.0-alpha.1/`; provenance,
@@ -679,7 +997,8 @@ visual sampling and compatibility limits are in
 The steps below are the repeatable workflow for a later candidate, not open
 work for the completed priority-29 artifact.
 
-Priority 29 packages `0.1.0-alpha.1`. Run the full guarded sync/build and
+Priority 29 packaged `0.1.0-alpha.1`. `mod_version` in `gradle.properties` now
+names `0.1.0-alpha.8`, and every script reads it from there. Run the full guarded sync/build and
 production GameTest ladder above first. Then, on Hermes with Java 21:
 
 ```bash
@@ -690,13 +1009,12 @@ python3 scripts/package-release.py --check
 ```
 
 The focused verifier checks English/Spanish key and format parity, translated
-manual identity/unlock parity, development Field Manual v16 and its delivery counter,
+manual identity/unlock parity, Field Manual v25 and its delivery counter,
 advancement text, focused JUnit tests and resource/script syntax. Packaging
 inspects the actual production JAR metadata, resource bytes, Java sources,
 license and absence of bundled third-party runtimes. It writes binary and
 sources JARs, a complete buildable source ZIP, documentation ZIP,
-`release-manifest.json` and `SHA256SUMS` under
-`build/releases/0.1.0-alpha.1/`. A changed source file or mismatched packaged
+`release-manifest.json` and `SHA256SUMS` under `build/releases/<version>/`. A changed source file or mismatched packaged
 resource makes the subsequent check fail. Gradle archive entries and the
 release ZIPs use stable ordering and timestamps.
 
@@ -710,7 +1028,9 @@ interaction directly. The packaged artifact and the running candidate must
 match before screenshots are described as release evidence.
 
 For bounded input during direct inspection, run `python3 scripts/hermes-ui.py`
-on Hermes with `key`, `text`, `click`, or `move DX DY`. Relative movement is
+on Hermes with `key`, `text`, `click`, `hover X Y`, `wheel X Y NOTCHES`,
+`drag X Y TO_X TO_Y`, or `move DX DY`. Keys include the arrows, `Delete`,
+`Ctrl+z`, `Ctrl+f`, `Shift+Return` and `Shift+Tab`. Relative movement is
 limited to 400 pixels per axis; disable raw mouse input in the isolated client
 options for synthetic mouse inspection and restore the options afterward.
 It refuses other hosts, verifies the
@@ -734,7 +1054,7 @@ needed for this workflow.
 
 ## Priority 30 showcase closeout
 
-`check-handoff-docs.sh` now requires priority 30 checked and priority 30a as
-the next canonical item. Media rendering and manifest bounds are documented in
+`check-handoff-docs.sh` requires priority 30 checked and `AGENTS.md` to keep
+priority 30a on hold. Media rendering and manifest bounds are documented in
 `docs/SHOWCASE_MEDIA_FORMAT.md`; inspected/public evidence is recorded in
 `docs/PRIORITY_30_VALIDATION.md`.

@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "mod_id": "vector_regnum",
+  "version": "0.1.0-alpha.8",
+  "components": {
+    "code": {
+      "origin": "mixed",
+      "summary": "Ian Kengott directed gameplay and design. Generative AI substantially implemented and tested the mod. Individual authorship shares have not been quantified."
+    },
+    "assets": {
+      "origin": "mixed",
+      "summary": "Includes generative AI artwork, including Field Manual illustrations. No claim of exclusively human creation is made."
+    },
+    "text": {
+      "origin": "mixed",
+      "summary": "Generative AI assisted with in-game text, documentation and release copy. Human authorship has not been independently measured."
+    }
+  }
+}

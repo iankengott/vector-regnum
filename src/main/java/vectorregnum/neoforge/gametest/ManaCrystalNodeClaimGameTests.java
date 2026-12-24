@@ -24,7 +24,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 import vectorregnum.neoforge.progression.ManaAffinity;
@@ -173,13 +173,13 @@ public final class ManaCrystalNodeClaimGameTests {
 
     private static final class ClaimAt {
         private final GameTestHelper test;
-        private final ClaimSavedData data;
+        private final SpellGroundTrial data;
         private final ClaimLedger.ClaimKey key;
         private UUID owner;
 
         private ClaimAt(GameTestHelper test, ClaimLedger.ClaimKey key) {
             this.test = test;
-            this.data = ClaimSavedData.get(test.getLevel());
+            this.data = SpellGroundTrial.get(test.getLevel());
             this.key = key;
         }
 

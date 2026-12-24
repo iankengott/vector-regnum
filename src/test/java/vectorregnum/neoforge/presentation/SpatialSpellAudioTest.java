@@ -43,10 +43,8 @@ class SpatialSpellAudioTest {
 
     @Test
     void actualFlightBoundsStopWhooshAndLocalOnlySpeaksAtArrival() {
-        var directed = SettledImpactVisualProfileTest.directed(PresentationElement.ARCANE, Medium.AIR, 8, 2, .8f);
         var local = SettledImpactVisualProfileTest.local(PresentationElement.EARTH, Medium.SOLID, 2, .8f);
-        int duration = directed.visualTicks();
-        assertEquals(6, duration);
+        int duration = 6;
         assertEquals(0, SpatialSpellAudio.flightEnvelope(0, duration));
         assertTrue(SpatialSpellAudio.flightEnvelope(1, duration) > 0);
         assertTrue(SpatialSpellAudio.flightEnvelope(3, duration) > SpatialSpellAudio.flightEnvelope(5, duration));

@@ -35,12 +35,14 @@ class MotionTest {
     @Test void cycleLosesEnergyAndStorageNeverOverflows() {
         var fall = new Frame(1, UP.scaled(-2), 0, Vector3.ZERO);
         var stop = fall.capture(100, 256);
-        assertEquals(304, stop.heat());
+        assertEquals(320, stop.heat());
         assertEquals(1024, fall.capture(100, 1020).heat());
-        var launch = stop.frame().drive(UP, 48, stop.heat());
+        var launch = stop.frame().drive(UP, 64, stop.heat());
         assertEquals(256, launch.heat());
-        assertEquals(1.5, launch.frame().velocity().y());
-        assertEquals(283, launch.frame().capture(100, launch.heat()).heat());
+        // The heat of a caught fall is only lukewarm, so little of it is work again.
+        assertEquals(HeatEngine.work(320, 256), launch.frame().energy(), 1e-9);
+        assertEquals(.656, launch.frame().velocity().y(), 1e-3);
+        assertEquals(262, launch.frame().capture(100, launch.heat()).heat());
         assertEquals(fall, fall.drive(UP, 100, 256).frame());
     }
 
@@ -71,5 +73,32 @@ class MotionTest {
                 assertTrue(momentum(f).minus(p).length() < 1e-8);
             }
         }
+    }
+
+    @Test void aPushNeverAddsMoreThanItsEnergy() {
+        var random = new java.util.Random(7);
+        for (int i = 0; i < 2_000; i++) {
+            var v = new Vector3(random.nextDouble() * 2 - 1, random.nextDouble() * 2 - 1, random.nextDouble() * 2 - 1);
+            var change = new Vector3(random.nextDouble() * 4 - 2, random.nextDouble() * 4 - 2, random.nextDouble() * 4 - 2);
+            double mass = .25 + random.nextDouble() * 3, energy = random.nextDouble() * 40;
+            double part = Motion.affordable(mass, v, change, energy);
+            double gained = Motion.kinetic(mass, v.plus(change.scaled(part)).length()) - Motion.kinetic(mass, v.length());
+            assertTrue(part >= 0 && part <= 1 && gained <= energy + 1e-9, "gained " + gained + " for " + energy);
+            if (part < 1) assertEquals(energy, gained, 1e-9, "all of it is used before a push falls short");
+        }
+        assertEquals(1, Motion.affordable(1, new Vector3(0, -2, 0), new Vector3(0, 2, 0), 0), "stopping is free");
+        assertEquals(0, Motion.affordable(1, Vector3.ZERO, new Vector3(0, 2, 0), 0), "starting is not");
+    }
+
+    @Test void forcesAreQuotedForWhatTheyMaySpend() {
+        var at = vectorregnum.core.vm2.SourceLocation.at(0, "TEST");
+        var push = vectorregnum.core.vm2.Instruction.impulse(31.36, 0, at);
+        var once = new vectorregnum.core.vm2.Program(java.util.List.of(push, vectorregnum.core.vm2.Instruction.halt(at)));
+        var thrice = new vectorregnum.core.vm2.Program(java.util.List.of(push, vectorregnum.core.vm2.Instruction.loop(0, 3, at), vectorregnum.core.vm2.Instruction.halt(at)));
+        assertEquals(31.36, vectorregnum.core.semantic.SemanticCostModel.deliveredEnergy(once), 1e-9);
+        assertEquals(1 + 31.36, once.manaCost().total(), 1e-9);
+        assertEquals(3 * 31.36, vectorregnum.core.semantic.SemanticCostModel.deliveredEnergy(thrice), 1e-9);
+        assertTrue(thrice.manaCost().total() >= 3 * 31.36);
+        assertEquals(31.36, vectorregnum.core.semantic.SemanticCostModel.travel(1.4), 1e-9);
     }
 }

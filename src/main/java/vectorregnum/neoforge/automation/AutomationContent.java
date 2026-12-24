@@ -26,8 +26,8 @@ public final class AutomationContent {
 
     public static final DeferredBlock<AutomationRelayBlock> AUTOMATION_RELAY = BLOCKS.register(
             "automation_relay",
-            () -> new AutomationRelayBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHISELED_COPPER)
-                    .strength(4.0F, 8.0F).lightLevel(state -> 3)));
+            () -> new AutomationRelayBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHISELED_COPPER).noOcclusion()
+                    .strength(4.0F, 8.0F)));
 
     public static final DeferredItem<BlockItem> AUTOMATION_RELAY_ITEM = ITEMS.register(
             "automation_relay",

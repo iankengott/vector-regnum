@@ -1,0 +1,412 @@
+size 1920 1080
+players 2
+# The looks that follow the physics: a barrier that wears, frost and ice from real cold, matter in flight. For players with Veil.
+# Nothing is frozen here: bodies fall, burn away and get hit while the pictures are taken.
+server function scene:setup
+wait 4
+key F1
+mate key F1
+# Shards for a channel wide enough for the ice nova
+key 1
+wait .5
+server function scene:source
+wait 2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+server vectorregnum mana
+wait 1
+# Warm-up: the first cast may come late.
+server function scene:barrier_earth
+wait 1
+server function scene:go
+wait 6
+server function scene:milk
+wait 2
+server function scene:barrier_earth
+wait 1.5
+server function scene:go
+wait 3.6
+mate shot barrier-full-night
+server function scene:hit
+wait .2
+mate shot barrier-hit-night
+wait 1
+mate shot barrier-worn-night
+server function scene:hit
+wait 1.2
+mate shot barrier-spent-night
+server function scene:milk
+wait 3
+server function scene:barrier_ice
+wait 1.5
+server function scene:go
+wait 3.6
+mate shot barrier-ice-night
+server function scene:milk
+wait 3
+server function scene:barrier_space
+wait 1.5
+server function scene:go
+wait 3.6
+mate shot barrier-space-night
+server function scene:milk
+wait 3
+server function scene:barrier_arcane
+wait 1.5
+server function scene:go
+wait 3.6
+mate shot barrier-arcane-night
+server function scene:milk
+wait 3
+server function scene:make_nova
+server function scene:nova_view
+wait 2
+server function scene:nova
+wait 1
+mate shot nova-0-night
+wait .12
+mate shot nova-1-night
+wait .12
+mate shot nova-2-night
+wait .12
+mate shot nova-3-night
+wait .12
+mate shot nova-4-night
+wait .12
+mate shot nova-5-night
+wait .12
+mate shot nova-6-night
+wait .12
+mate shot nova-7-night
+wait .12
+mate shot nova-8-night
+wait .12
+mate shot nova-9-night
+wait .12
+wait 5
+server function scene:throw_earth2
+wait 2
+server tick freeze
+server function scene:go
+wait 2.6
+server tick step 2
+wait .6
+mate shot earth2-0-night
+server tick step 2
+wait .6
+mate shot earth2-1-night
+shot earth2-eye-night
+server tick step 2
+wait .6
+mate shot earth2-2-night
+server tick step 2
+wait .6
+mate shot earth2-3-night
+server tick step 8
+wait .6
+mate shot earth2-4-night
+server tick unfreeze
+wait 2
+server function scene:throw_earth4
+wait 2
+server tick freeze
+server function scene:go
+wait 2.6
+server tick step 2
+wait .6
+mate shot earth4-0-night
+server tick step 2
+wait .6
+mate shot earth4-1-night
+shot earth4-eye-night
+server tick step 2
+wait .6
+mate shot earth4-2-night
+server tick step 2
+wait .6
+mate shot earth4-3-night
+server tick step 8
+wait .6
+mate shot earth4-4-night
+server tick unfreeze
+wait 2
+server function scene:throw_ice2
+wait 2
+server tick freeze
+server function scene:go
+wait 2.6
+server tick step 2
+wait .6
+mate shot ice2-0-night
+server tick step 2
+wait .6
+mate shot ice2-1-night
+shot ice2-eye-night
+server tick step 2
+wait .6
+mate shot ice2-2-night
+server tick step 2
+wait .6
+mate shot ice2-3-night
+server tick step 8
+wait .6
+mate shot ice2-4-night
+server tick unfreeze
+wait 2
+server function scene:throw_water2
+wait 2
+server tick freeze
+server function scene:go
+wait 2.6
+server tick step 2
+wait .6
+mate shot water2-0-night
+server tick step 2
+wait .6
+mate shot water2-1-night
+shot water2-eye-night
+server tick step 2
+wait .6
+mate shot water2-2-night
+server tick step 2
+wait .6
+mate shot water2-3-night
+server tick step 8
+wait .6
+mate shot water2-4-night
+server tick unfreeze
+wait 2
+server function scene:day
+wait 1
+server function scene:barrier_earth
+wait 1.5
+server function scene:go
+wait 3.6
+mate shot barrier-full-day
+server function scene:hit
+wait .2
+mate shot barrier-hit-day
+wait 1
+mate shot barrier-worn-day
+server function scene:hit
+wait 1.2
+mate shot barrier-spent-day
+server function scene:milk
+wait 3
+server function scene:barrier_ice
+wait 1.5
+server function scene:go
+wait 3.6
+mate shot barrier-ice-day
+server function scene:milk
+wait 3
+server function scene:barrier_space
+wait 1.5
+server function scene:go
+wait 3.6
+mate shot barrier-space-day
+server function scene:milk
+wait 3
+server function scene:barrier_arcane
+wait 1.5
+server function scene:go
+wait 3.6
+mate shot barrier-arcane-day
+server function scene:milk
+wait 3
+server function scene:make_nova
+server function scene:nova_view
+wait 2
+server function scene:nova
+wait 1
+mate shot nova-0-day
+wait .12
+mate shot nova-1-day
+wait .12
+mate shot nova-2-day
+wait .12
+mate shot nova-3-day
+wait .12
+mate shot nova-4-day
+wait .12
+mate shot nova-5-day
+wait .12
+mate shot nova-6-day
+wait .12
+mate shot nova-7-day
+wait .12
+mate shot nova-8-day
+wait .12
+mate shot nova-9-day
+wait .12
+wait 5
+server function scene:throw_earth2
+wait 2
+server tick freeze
+server function scene:go
+wait 2.6
+server tick step 2
+wait .6
+mate shot earth2-0-day
+server tick step 2
+wait .6
+mate shot earth2-1-day
+shot earth2-eye-day
+server tick step 2
+wait .6
+mate shot earth2-2-day
+server tick step 2
+wait .6
+mate shot earth2-3-day
+server tick step 8
+wait .6
+mate shot earth2-4-day
+server tick unfreeze
+wait 2
+server function scene:throw_earth4
+wait 2
+server tick freeze
+server function scene:go
+wait 2.6
+server tick step 2
+wait .6
+mate shot earth4-0-day
+server tick step 2
+wait .6
+mate shot earth4-1-day
+shot earth4-eye-day
+server tick step 2
+wait .6
+mate shot earth4-2-day
+server tick step 2
+wait .6
+mate shot earth4-3-day
+server tick step 8
+wait .6
+mate shot earth4-4-day
+server tick unfreeze
+wait 2
+server function scene:throw_ice2
+wait 2
+server tick freeze
+server function scene:go
+wait 2.6
+server tick step 2
+wait .6
+mate shot ice2-0-day
+server tick step 2
+wait .6
+mate shot ice2-1-day
+shot ice2-eye-day
+server tick step 2
+wait .6
+mate shot ice2-2-day
+server tick step 2
+wait .6
+mate shot ice2-3-day
+server tick step 8
+wait .6
+mate shot ice2-4-day
+server tick unfreeze
+wait 2
+server function scene:throw_water2
+wait 2
+server tick freeze
+server function scene:go
+wait 2.6
+server tick step 2
+wait .6
+mate shot water2-0-day
+server tick step 2
+wait .6
+mate shot water2-1-day
+shot water2-eye-day
+server tick step 2
+wait .6
+mate shot water2-2-day
+server tick step 2
+wait .6
+mate shot water2-3-day
+server tick step 8
+wait .6
+mate shot water2-4-day
+server tick unfreeze
+wait 2

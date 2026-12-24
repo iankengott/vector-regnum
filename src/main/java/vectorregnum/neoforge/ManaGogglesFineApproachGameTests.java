@@ -54,6 +54,13 @@ public final class ManaGogglesFineApproachGameTests {
     private static final Vec3 OBLIQUE = new Vec3(.6, 0, .8);
     private static final Vec3 EAST = new Vec3(1, 0, 0);
 
+    // Exact readings are compared while blocks move and chunks load, so the ground's part is held still.
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "goggles_fine_oblique_approach_isolated")
+    public static void holdGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).holdStill(); }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "goggles_fine_oblique_approach_isolated")
+    public static void releaseGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).release(); }
+
     @GameTest(template = "empty", timeoutTicks = 95, batch = "goggles_fine_oblique_approach_isolated")
     public void wearingFineRefocusesAfterRealApproachWithoutChangingListenerBlockOrSavedMode(GameTestHelper test) {
         var f = new Rig(test);

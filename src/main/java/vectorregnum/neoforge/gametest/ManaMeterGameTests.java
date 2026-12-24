@@ -30,7 +30,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.VectorRegnumContent;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaReservoirBlockEntity;
 import vectorregnum.neoforge.progression.ProgressionContent;
@@ -173,7 +173,7 @@ public final class ManaMeterGameTests {
         var observer = join(t, RESERVOIR.west(2));
         var p = observer.player();
         var level = t.getLevel();
-        var data = ClaimSavedData.get(level);
+        var data = SpellGroundTrial.get(level);
         var original = data.ledger();
         var meter = new ItemStack(VectorRegnumContent.MANA_METER.get());
         try {

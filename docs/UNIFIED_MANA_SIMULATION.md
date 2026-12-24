@@ -33,6 +33,14 @@ there is no passive gain from nothing. Exact rates, units, materials,
 stacking rules, whether a given boundary admits uptake, and balance
 limits are design decisions to measure before adopting them in play.
 
+## Levels of detail
+
+Loose mana is one account at three levels. Quiet places keep one stock per
+8×8×8 cube. Where a paid field acts, each block has its own. Around the field and
+in dense mana, each block has 27 points with their own velocity. A finer level
+always writes its result back to the coarser one, so detail can end at any time
+without changing the total. See [the measurements](../ROADMAP.md#mana-finer-than-blocks).
+
 ## Reading an invisible current
 
 These are proposed experiments for the [physics of magic](EMERGENT_MAGIC.md#magic-is-a-branch-of-physics).
@@ -47,6 +55,8 @@ material through which the current passes. Account for heat from dissipated
 energy and sound from weak coupling to the moving field. Fast flow alone
 does not guarantee either. A nearly lossless stream could be cool. The
 traveler should be able to map the crossing by its effects.
+[Built on December 23](../ROADMAP.md#ground-over-a-ley): strong natural currents warm
+open ground that resists them. Gold and sealed blocks stay cool.
 
 **Plenty of mana, little captured.** Place identical empty stores in slow and
 fast currents of equal density. Measure incident flux, time in contact,
@@ -55,6 +65,8 @@ quickly to couple efficiently. Test whether slowing or redirecting it, or
 lengthening the contact surface, changes the amount actually stored per
 second. Distinguish a smaller fraction captured from a smaller total yield.
 A flat speed penalty would hide the very mechanism players could engineer.
+[Measured on December 22](../ROADMAP.md#drifting-mana-and-dams): the fast stream
+gives up a smaller share but a similar amount, and a hand-built dam helps.
 
 **The meadow after a battle.** A spell leaves behind a barrier or alters the
 permeability of the ground. Mana pools upstream and the old channel receives
@@ -71,6 +83,8 @@ input and vary the source potential, then disconnect the battery. Track
 control expenditure, source depletion, delivered work and waste separately.
 The signal controls the route. It cannot pay for a larger output by itself.
 Apply this test across nested circles and linked scrolls as well.
+The [first pure trial](../ROADMAP.md#december-22-verification) covers six
+source potentials and a disconnected battery.
 
 ## Coupling and evidence
 
@@ -96,7 +110,7 @@ sources, carriers or private inventories. An unknown, unloaded or
 denied boundary must not move stock as if it were empty space; lock or
 explicitly account for any in-flight stock. Observe only the public or
 otherwise authorized local result, not hidden source identity or path.
-Enforce ownership, claims and consent on active manipulation and privacy
+Enforce ownership, permission and consent on active manipulation and privacy
 of readouts. Denial, cancellation and unused escrow must not leave a
 new effect or erase earlier settled transfers.
 
@@ -109,6 +123,10 @@ or deleting state. Stage any migration and balance changes separately
 before ordinary-world adoption.
 
 ### Restart and custody boundary
+
+**Superseded on December 22 for ordinary play.** [Carried stores](../ROADMAP.md#carried-mana)
+now hold their mana in the item itself, so no separate ledger has to be
+trusted after a restart. The text below describes the private trials.
 
 The server ledger is the single authority for a carried balance. A
 physical item can transport an opaque reference, not its stock or
@@ -131,6 +149,24 @@ prove freshness; use separately trusted monotonic evidence within the
 chosen threat model or do not automatically resume. State the save
 ordering and what the chosen durability boundary does and does not
 protect. No such recovery and handoff path is enabled today.
+
+The proposed rule compares three records written at different times:
+
+| Record | Saved with | What it adds |
+| --- | --- | --- |
+| Ledger | The dimension | The stock, and whether the last session closed |
+| Witness | The player's inventory file | Which balance the held item last belonged to |
+| Journal | Outside the world folder | A mark that never moves backward |
+
+Opening raises the generation and writes the journal first. Closing writes
+the journal, then the witness, then marks the ledger suspended. Stock may
+resume only when all three marks match, the ledger closed cleanly, and the
+recorded owner holds the only visible copy. Any other state stays suspended.
+
+After a crash the balance therefore stays suspended even if nothing was
+wrong. Restoring only the world, only the player file or only the journal is
+caught. Restoring all three from the same backup is not, because that is
+exactly how the earlier moment looked. Keep the journal out of world backups.
 
 ## Future acceptance: a large draw and temporary containment
 
@@ -157,7 +193,11 @@ ambient stock. Record any transport or conversion losses explicitly.
 Measure the depleted source, the concentrated or stored stock, and the
 settled outputs before claiming a cue or refill. Draw size, rates,
 confinement costs, release and recovery need separate design and
-live evidence. The world scenario is not implemented.
+live evidence. Drawing loose mana together with an ordinary shaped field
+[now works in the world](../ROADMAP.md#focusing-loose-mana), with the source
+region, limits, cost and release measured. Dense mana also
+[gives light and heat](../ROADMAP.md#light-and-heat-from-dense-mana), and what
+burns leaves the mana account. Colder surroundings are not implemented.
 
 ### First finite draw proof (pure)
 
@@ -279,6 +319,10 @@ without a rewrite. Completed file conservation is verified in that
 scope, not crash survival of a pending tick, full game restart, migration
 or item custody.
 
+Claims denied access in the fixtures below when they ran. Claims have since
+been [limited to mob griefing](../ROADMAP.md#ians-decisions-2026-12-22), so the same
+tests now withdraw permission through a test-only region.
+
 ### First world-contact proof (private fixture)
 
 The same candidate passed **679 Java tests, the 301-test ordinary
@@ -305,6 +349,74 @@ build passed **683 Java tests, two ordinary 301-test runs and two
 isolated one-case Minecraft runs**. The test uses a scoped listener with
 the same authorized live owner and loaded chunk, not a registered
 ordinary-world scheduler, offline evolution, or production persistence.
+
+### Flow across a loaded chunk boundary (December 19)
+
+The isolated idle test now runs the same experiment within one chunk and
+across the boundary of two adjacent chunks. Both chunks must already be
+block-ticking. The server checks both original chunk objects, both air
+blocks and current claim permissions before publishing a transfer.
+
+| Tick after enrollment | Event | Source | Receiver |
+| ---: | --- | ---: | ---: |
+| 0 | Initial stock | 4,608 | 0 |
+| 4 | Transfer 384 | 4,224 | 384 |
+| 8 | Transfer 320 | 3,904 | 704 |
+| 12 | Foreign claim on receiver blocks transfer | 3,904 | 704 |
+| 16 | Access restored, transfer 266 | 3,638 | 970 |
+| 20 | Owner has stopped the experiment | 3,638 | 970 |
+
+In the two-chunk case the owner retained access to the source throughout
+the denial. The receiver alone blocked publication. No missed step ran
+when access returned. A third case found a real
+unloaded neighbor using a bounded search over existing chunks. The server
+refused to open the funded pair. The neighbor stayed unloaded, the exact
+original row stayed clean, and the player gained nothing.
+
+In the fourth case a survival player moved 16 chunks from the test origin,
+enrolled a pair and left after the first transfer. Normal player tracking
+allowed the site to unload. The test observed the original chunk's unload
+event and confirmed its absence. Returning to the same permitted air blocks
+in a new ticking chunk gave the old session no read or transfer access.
+Both ten-tick observation windows included at least eight consecutive real
+server Post callbacks. The player's mana and reservations stayed unchanged.
+
+All four cases passed at four different origins on Hermes. Each return
+showed revision 1 with 4,224 and 384 quanta in the two cells and zero
+in the carrier. The test compares against the actual row at unload.
+
+### Explicit return within the same server session
+
+The private test can now transfer the existing ambient ledger to a new
+pair of contacts after chunk replacement. The original owner must remain
+connected and return to a contact. Both blocks must be permitted, ticking
+and in the same air states. The server requires the original active idle
+handle and the exact current row held in memory. At least one chunk object
+must have changed. A copied row, foreign player, claim or remote request
+cannot renew the contacts.
+
+The new session takes the same registry slot and ledger. The old handle
+stops permanently. Renewal cannot spend on that tick. Explicit enrollment
+starts a fresh four-tick interval without replay. In four Hermes runs,
+the first new step moved 320 quanta. The two cells went from 4,224 and
+384 to 3,904 and 704, with the full 4,608 conserved. Neither an item lease
+nor a nonzero carried balance qualifies. These private cells still depend
+on an online owner and a test listener.
+
+Closing the fixture or retiring its physical token disables writes to
+the backing record, including direct replacement with an otherwise valid
+successor. This leaves the encoded balance and dirty flag unchanged.
+
+The same test removes the owner from the player list after the resumed
+step and logs the identical UUID back in before the next server Post.
+The replacement connection stands at the same site. Neither connection
+can read the old fixture. The idle callback retires the backing record
+on detecting the missing original owner. Eight consecutive Post callbacks
+leave revision 2 unchanged at 4,608 quanta. An attempted direct transfer
+of one quantum also fails without marking the record dirty. An observed
+clock reversal retires the scope too. A server restart, reconnection after
+logout and recovery of a carried item still need independent proof of
+custody before transfers can resume.
 
 ### First backed contact proof (in-memory record)
 
@@ -346,7 +458,42 @@ does not register a charged gameplay item, enable linked idle exchange,
 save this particular interaction to an ordinary world, recover a previous
 item lease after restart, or render a public wake.
 
-Next, show that the same accounts supply an actual paid spell and that
+### Suspended stock across a graceful restart (December 19)
+
+The [two-process trial](../scripts/README.md#carrier-restart) closes the
+live fixture and removes the temporary item before saving the third
+revision through the GameTest world's dimension storage. After that JVM
+exits, a second GameTest server opens the same world. The runner passes
+the original owner, token, generation and two positions independently
+from the first process log. It checks that both processes pass and that
+the saved file stays byte-identical through the second shutdown.
+
+On the build before the idle logout test, all five isolated GameTest
+namespaces passed separately on Hermes, covering
+the contact, idle tick, backing, physical token and linked transfer. Both
+phases of the additional restart trial passed on the same build as 698 Java
+tests and two 307-test ordinary runs.
+
+The second process recovered 382 quanta in the carrier, 3,872 at the first
+contact and 354 at the second. All 4,608 were present. It refused a proposed
+transfer of two quanta even with the exact restored row. Before initial
+binding, the live test also rejects a restored copy of the opening record
+with the genuine held token. Only a fresh fixture issue can authorize
+writes. The disk format has no field that can grant that authority.
+
+This trial stops at suspension. A log from the test runner cannot establish
+freshness after rollback. The experiment does not recover a physical item,
+resume a lease, simulate an interrupted write or establish durability of
+unflushed ticks. Reopening a saved balance for gameplay still requires
+independent evidence of custody and revision.
+
+An ordinary node, conduit and reservoir now
+[fund a paid spell](../ROADMAP.md#december-22-verification) with every unit
+accounted for through rejection, a cut link and an unloaded source. Those
+are placed stores, separate from the private ledgers above. Mana lost on the
+way [warms the conduits](../ROADMAP.md#warm-conduits).
+
+Next, show that the private accounts can supply a paid spell and that
 measured state can change another field and feed back lawfully. Verify
 ordinary gameplay with heat, force and light separately before wider
 adoption. One private aligned copper trial does not satisfy this

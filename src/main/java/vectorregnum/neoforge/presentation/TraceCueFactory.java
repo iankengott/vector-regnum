@@ -27,6 +27,9 @@ public final class TraceCueFactory {
     public record SynthesizedCue(PresentationProgram program,
             PresentationInstruction instruction, Vec3 origin, Vec3 direction, Vec3 point) { }
 
+    /** Parameter of a cue whose particles hold their place. */
+    static final String STILL = "still";
+
     private static final PresentationCost TRACE_COST =
             new PresentationCost(1, 64, 128, 1, 0, 0, 1);
 
@@ -118,6 +121,29 @@ public final class TraceCueFactory {
         PresentationProgram program = new PresentationProgram("vector_regnum:trace", seed,
                 List.of(instruction), PresentationBudget.DEFAULT);
         return new SynthesizedCue(program, instruction, origin, direction, point);
+    }
+
+    /**
+     * The same cue drawn as marks that stay where they are put. A diagram needs
+     * its points and lines legible, so nothing drifts, glows through or piles up.
+     * A ring keeps its own radius unless a smaller one is given here.
+     */
+    public static SynthesizedCue still(SynthesizedCue cue, double radius) {
+        PresentationInstruction source = cue.instruction();
+        Map<String, Double> parameters = new LinkedHashMap<>(source.parameters());
+        parameters.put(STILL, 1.0);
+        if (!source.rendererId().equals("vector_regnum:trace/ring")) {
+            parameters.put("radius", Math.clamp(radius, 0.01, 0.5));
+        } else if (radius > 0) {
+            parameters.put("radius", Math.clamp(radius, 0.05, 32.0));
+        }
+        PresentationInstruction instruction = new PresentationInstruction(source.trigger(),
+                source.phase(), source.cueKind(), source.rendererId(), source.binding(),
+                source.startOffsetTicks(), source.durationTicks(), source.intensity(),
+                source.truthLayer(), parameters, source.cost());
+        PresentationProgram program = new PresentationProgram(cue.program().id(),
+                cue.program().deterministicSeed(), List.of(instruction), PresentationBudget.DEFAULT);
+        return new SynthesizedCue(program, instruction, cue.origin(), cue.direction(), cue.point());
     }
 
     private static void putAxes(Map<String, Double> parameters, Vec3 right, Vec3 up) {

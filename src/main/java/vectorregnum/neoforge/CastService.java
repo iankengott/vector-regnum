@@ -64,12 +64,14 @@ public final class CastService {
             return new CastResult.EngineFailure("COMPILER_REJECTED", exception.getMessage());
         }
         Element spellElement = spellElement(sigils);
-        double adjustedMana = ManaData.adjustedCost(player, program.totalManaCost(), spellElement);
+        double strike = program.strikeEnergy();
+        double adjustedMana = ManaData.adjustedCost(player, program.totalManaCost(), spellElement) - strike;
         CastCost baseline = CastingResourceService.integratedBaseline(player,
                 "compatibility", spellElement, method, adjustedMana,
                 program.instructionCount(), 0.0, ManaData.instability(player, spellElement));
         Optional<CastingResourceService.Reservation> reserved = CastingResourceService.begin(
-                player, method, baseline, chargeMana, useStaged, mediumStack);
+                player, method, baseline, chargeMana, useStaged, mediumStack, strike, false,
+                vectorregnum.core.casting.Linework.NONE, ManaData.reflected(player, adjustedMana + strike, strike, 0, spellElement));
         if (reserved.isEmpty()) {
             return new CastResult.EngineFailure("RESOURCE_REJECTED", "Casting resources were not reserved");
         }
@@ -102,18 +104,30 @@ public final class CastService {
             publishPonder(player, sigils, program, result);
             return result;
         }
+        VmPresentationBridge.announce(player);
+        new VmPresentationBridge(player, null).parts(null, SpellVisualManager.trailElement(spellElement), reservation.quote().finalCost().mana(),
+                result instanceof CastResult.Success ? ResourceEscrow.Outcome.SUCCESS : ResourceEscrow.Outcome.GENUINE_SPELL_FAULT);
+        // Everything a broken spell has not used gets out of it.
+        double spilled = result instanceof CastResult.SpellFailure failure && chargeMana ? Math.max(0, reservation.quote().finalCost().mana()
+                - program.usedBefore(failure.fault().sourceIndex(), failure.effects().size() > 1)) : 0;
         for (EffectCommand effect : result.effects()) {
-            SpellVisualManager.apply(player, effect);
+            SpellVisualManager.apply(player, effect, spilled);
         }
         if (result instanceof CastResult.Success) {
             CastingResourceService.settle(player, reservation, ResourceEscrow.Outcome.SUCCESS);
             VectorRegnumApi.publishSpellTerminalEvent(player, storyEventId,
                     "compatibility", spellElement, "success");
         } else if (result instanceof CastResult.SpellFailure failure) {
-            CastingResourceService.settle(player, reservation,
-                    ResourceEscrow.Outcome.GENUINE_SPELL_FAULT);
+            double warmth = CastingResourceService.settle(player, reservation,
+                    ResourceEscrow.Outcome.GENUINE_SPELL_FAULT).heat();
             VectorRegnumApi.publishSpellTerminalEvent(player, storyEventId,
                     "compatibility", spellElement, "genuine_spell_fault");
+            spilled = Math.max(0, spilled - warmth);
+            if (spilled > 0) {
+                LooseMana.get(player.serverLevel()).spill(player.position(), spilled);
+                player.sendSystemMessage(Component.translatable("message.vector_regnum.spell_spilled",
+                        LooseMana.amount(spilled)).withStyle(ChatFormatting.YELLOW), false);
+            }
             if (chargeMana) {
                 ManaData.lockChannel(player, ManaData.stabilityLockTicks(
                         100L, reservation.quote().finalCost().instability()));

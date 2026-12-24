@@ -19,7 +19,12 @@ public final class TemporarySpellContent {
     public static final DeferredBlock<MageLightBlock> MAGE_LIGHT = BLOCKS.register("mage_light",
             () -> new MageLightBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SEA_LANTERN)
                     .strength(-1.0F, 1_200.0F).noCollission().noOcclusion().noLootTable()
-                    .lightLevel(state -> 15)));
+                    .lightLevel(state -> state.getValue(MageLightBlock.LEVEL))));
+
+    /** Light of dense loose mana. Nobody places it and it holds nothing. */
+    public static final DeferredBlock<ManaGlowBlock> MANA_GLOW = BLOCKS.register("mana_glow",
+            () -> new ManaGlowBlock(BlockBehaviour.Properties.of().replaceable().noCollission().noOcclusion()
+                    .noLootTable().strength(-1.0F, 1_200.0F).lightLevel(state -> state.getValue(ManaGlowBlock.LEVEL))));
 
     public static final DeferredBlock<OracleSignalBlock> ORACLE_SIGNAL = BLOCKS.register("oracle_signal",
             () -> new OracleSignalBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.REDSTONE_BLOCK)
@@ -63,7 +68,9 @@ public final class TemporarySpellContent {
     private static void registerForm(CreationMaterial material, Block appearance) {
         DeferredBlock<Block> block = BLOCKS.register("created_" + material.id(),
                 () -> new CreatedFormBlock(BlockBehaviour.Properties.ofFullCopy(appearance)
-                        .strength(-1.0F, 1_200.0F).noLootTable()));
+                        .strength((float) material.hardness()).lightLevel(state -> material.light())
+                        // Pushed elsewhere it would outlast the spell.
+                        .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK).noLootTable()));
         CREATED_FORMS.put(material, block);
     }
 }

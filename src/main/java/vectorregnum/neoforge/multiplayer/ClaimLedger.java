@@ -8,7 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Immutable, bounded spell-claim state persisted on each server world. */
+/** Immutable, bounded claims persisted on each server world. They protect chunks from mob griefing only. */
 public record ClaimLedger(int schemaVersion, List<Claim> claims) {
     public static final int CURRENT_SCHEMA = 2;
     public static final int MAX_CLAIMS_PER_OWNER = 16;
@@ -32,16 +32,16 @@ public record ClaimLedger(int schemaVersion, List<Claim> claims) {
         Objects.requireNonNull(owner, "owner");
         if (at(key).isPresent()) return new Change(this, false, "That chunk is already claimed");
         if (claims.size() >= MAX_WORLD_CLAIMS) {
-            return new Change(this, false, "This world has reached the spell-claim limit");
+            return new Change(this, false, "This world has reached its claim limit");
         }
         long ownerCount = claims.stream().filter(claim -> claim.owner().equals(owner)).count();
         if (ownerCount >= MAX_CLAIMS_PER_OWNER) {
-            return new Change(this, false, "You have reached the 16-chunk spell-claim limit");
+            return new Change(this, false, "You have reached the 16-chunk claim limit");
         }
         List<Claim> updated = new ArrayList<>(claims);
         updated.add(new Claim(key, owner, normalizedTeam(team), access));
         updated.sort(Comparator.comparing(claim -> claim.key().stableId()));
-        return new Change(new ClaimLedger(CURRENT_SCHEMA, updated), true, "Spell claim created");
+        return new Change(new ClaimLedger(CURRENT_SCHEMA, updated), true, "Chunk claimed. Hostile mobs cannot change its blocks. Players and spells still can.");
     }
 
     public Change release(ClaimKey key, UUID actor, boolean operator) {
@@ -52,9 +52,10 @@ public record ClaimLedger(int schemaVersion, List<Claim> claims) {
         }
         return new Change(new ClaimLedger(CURRENT_SCHEMA,
                 claims.stream().filter(claim -> !claim.key().equals(key)).toList()),
-                true, "Spell claim released");
+                true, "Claim released");
     }
 
+    /** Owner or team access. Player permissions no longer use this; only {@link SpellGroundTrial} does. */
     public boolean permits(ClaimKey key, UUID actor, String currentTeam, boolean operator) {
         if (operator) return true;
         Optional<Claim> existing = at(key);

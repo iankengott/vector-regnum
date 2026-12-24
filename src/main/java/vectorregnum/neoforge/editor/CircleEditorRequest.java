@@ -11,7 +11,9 @@ public sealed interface CircleEditorRequest permits CircleEditorRequest.Select,
         CircleEditorRequest.Move, CircleEditorRequest.Remove,
         CircleEditorRequest.UpdateParameters, CircleEditorRequest.Undo,
         CircleEditorRequest.Compile, CircleEditorRequest.CaptureFaceAnchor,
-        CircleEditorRequest.ClearAnchor, CircleEditorRequest.CopyHeld, CircleEditorRequest.Bind {
+        CircleEditorRequest.ClearAnchor, CircleEditorRequest.CopyHeld,
+        CircleEditorRequest.OpenNested, CircleEditorRequest.Resize, CircleEditorRequest.Bind,
+        CircleEditorRequest.Blank, CircleEditorRequest.Rename {
 
     record Select(CircleCoordinate coordinate) implements CircleEditorRequest {
         public Select { Objects.requireNonNull(coordinate, "coordinate"); }
@@ -55,6 +57,19 @@ public sealed interface CircleEditorRequest permits CircleEditorRequest.Select,
     record ClearAnchor() implements CircleEditorRequest { }
     /** Copy only the medium the server currently sees in the main hand. */
     record CopyHeld() implements CircleEditorRequest { }
+
+    /** Make the design drawn at one position the draft. The server reads it from its own circle. */
+    record OpenNested(CircleCoordinate coordinate) implements CircleEditorRequest {
+        public OpenNested { Objects.requireNonNull(coordinate, "coordinate"); }
+    }
+
+    /** Turn to an empty page of the usual size. Undo brings the old page back. */
+    record Blank() implements CircleEditorRequest { }
+    record Rename(String name) implements CircleEditorRequest {
+        public Rename { Objects.requireNonNull(name, "name"); }
+    }
+
+    record Resize(int rings, int slots) implements CircleEditorRequest { }
 
     record Bind(SpellMedium medium) implements CircleEditorRequest {
         public Bind { Objects.requireNonNull(medium, "medium"); }

@@ -21,6 +21,7 @@ import vectorregnum.core.casting.CastQuote;
 import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.casting.ReagentLoadout;
 import vectorregnum.core.casting.ResourceEscrow;
+import vectorregnum.core.casting.SpatialCost;
 import vectorregnum.core.circle.CirclePersistence;
 import vectorregnum.core.circle.MagicCircle;
 import vectorregnum.core.ritual.CooperativeRitual;
@@ -45,13 +46,20 @@ public final class CooperativeRitualService {
             CooperativeRitual.Mode mode, CooperativeRitual.Terms leaderTerms) {
         Objects.requireNonNull(leader, "leader");
         MagicCircle circle = CircleAuthoringService.session(leader).current();
-        if (CircleAuthoringService.cooperativeBaseline(leader, circle).isEmpty()) {
-            reject(leader, "The current circle does not compile for a cooperative ritual");
+        boolean split = mode == CooperativeRitual.Mode.SPLIT;
+        Optional<CastCost> price = CircleAuthoringService.cooperativeBaseline(leader, circle, split);
+        if (price.isEmpty()) {
+            reject(leader, CircleAuthoringService.cooperativeProblem(leader, circle, split));
+            return Optional.empty();
+        }
+        double jump = CircleAuthoringService.cooperativeJump(leader, circle);
+        if (!Double.isFinite(jump)) {
+            reject(leader, "Aim at a clear landing first, so everyone can see what the jump costs");
             return Optional.empty();
         }
         MinecraftServer server = server(leader);
         CooperativeRitualSavedData data = data(server);
-        CooperativeRitualLedger ledger = pruneTerminalForCapacity(data.ledger());
+        CooperativeRitualLedger ledger = pruneTerminalForCapacity(data.ledger(), server);
         if (ledger.activeForLeader(leader.getUUID()) >= CooperativeRitual.MAX_ACTIVE_PER_LEADER) {
             reject(leader, "You already own the maximum number of active ritual proposals");
             return Optional.empty();
@@ -64,6 +72,13 @@ public final class CooperativeRitualService {
         persist(data, ledger.put(ritual).ledger(), server);
         sendTerms(leader, ritual, ritual.participant(leader.getUUID()),
                 "Created cooperative ritual " + shortId(ritual.ritualId()));
+        // The leader has to choose shares, so say what one execution takes before any discount.
+        var each = circle.linework().apply(SpatialCost.add(CastingResourceService.policy()
+                .quote(CastingMethod.BARE, price.orElseThrow()), jump + CircleAuthoringService.cooperativeStrike(leader, circle))).finalCost();
+        leader.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
+                        "Before reagents, one cast takes %.2f μ plus %.2f μ upkeep%s", each.mana(), each.upkeep(),
+                        jump > 0 ? " for a jump to where you aim now" : ""))
+                .withStyle(ChatFormatting.AQUA), false);
         leader.sendSystemMessage(Component.literal("Approve your own exact commitment with /vectorregnum ritual approve "
                         + shortId(ritual.ritualId()))
                 .withStyle(ChatFormatting.GOLD), false);
@@ -131,7 +146,7 @@ public final class CooperativeRitualService {
             update(server, updated);
         } catch (RuntimeException exception) {
             CastingResourceService.settleRitual(contributor, ritual.ritualId(),
-                    ResourceEscrow.Outcome.ENGINE_FAILURE, 0.0, 0.0);
+                    ResourceEscrow.Outcome.ENGINE_FAILURE, 0.0, 0.0, 0.0);
             return reject(contributor, "Approval could not be persisted; your reservation was refunded");
         }
         notifyParticipants(server, updated,
@@ -210,15 +225,22 @@ public final class CooperativeRitualService {
 
         MagicCircle circle;
         CastQuote quote;
+        double jump;
         try {
             circle = CirclePersistence.decode(ritual.circlePayload());
             CastCost baseline = ritual.mode() == CooperativeRitual.Mode.SPLIT
-                    ? baseline(players.getFirst(), circle)
-                    : players.stream().map(player -> baseline(player, circle))
+                    ? baseline(leader, circle, true)
+                    : players.stream().map(player -> baseline(player, circle, false))
                             .reduce(CastCost.ZERO, CastCost::plus);
             ReagentLoadout combined = RitualCostAllocator.aggregate(
                     ritual.participants(), CastingResourceService.policy());
-            quote = CastingResourceService.policy().quote(CastingMethod.RITUAL, baseline, combined);
+            double strike = CircleAuthoringService.cooperativeStrike(leader, circle) * (ritual.mode() == CooperativeRitual.Mode.SPLIT ? 1 : players.size());
+            var linework = circle.linework();
+            jump = CircleAuthoringService.cooperativeJump(leader, circle);
+            // A bad aim is worth another try, not a round of new approvals.
+            if (!Double.isFinite(jump)) return reject(leader, "Aim at a clear landing. The ritual is still ready.");
+            quote = linework.apply(SpatialCost.add(CastingResourceService.policy()
+                    .quote(CastingMethod.RITUAL, linework.steady(baseline), combined), jump + strike));
         } catch (RuntimeException exception) {
             VectorRegnumMod.LOGGER.error("Ritual {} quote or frozen-circle validation failed",
                     ritual.ritualId(), exception);
@@ -232,6 +254,9 @@ public final class CooperativeRitualService {
             allocations = RitualCostAllocator.allocate(quote.finalCost().mana(),
                     quote.finalCost().upkeep(), ritual.participants());
         } catch (RuntimeException exception) {
+            if (jump > 0) return reject(leader, String.format(Locale.ROOT,
+                    "From here the jump needs %.2f μ, more than everyone approved. Move closer. The ritual is still ready.",
+                    quote.finalCost().mana()));
             finish(server, ritual, ResourceEscrow.Outcome.ENGINE_FAILURE,
                     "approved maxima did not fund the final quote");
             return reject(leader, exception.getMessage() + "; all reservations were refunded");
@@ -282,7 +307,8 @@ public final class CooperativeRitualService {
                 accepted = CircleAuthoringService.activateCooperativeCopy(caster, circle,
                         caster.getEyePosition(), label, approvedCopyCosts.get(index),
                         PersistentEffectService.cooperativeEffectId(
-                                started.ritualId(), caster.getUUID()), batch::complete);
+                                started.ritualId(), caster.getUUID()),
+                        started.mode() == CooperativeRitual.Mode.SPLIT, batch::complete);
             } catch (RuntimeException exception) {
                 VectorRegnumMod.LOGGER.error("Cooperative ritual {} copy launch failed safely for {}",
                         started.ritualId(), caster.getUUID(), exception);
@@ -363,6 +389,11 @@ public final class CooperativeRitualService {
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
+        // An execution that already happened settles as what it was, never as a refund.
+        for (ExecutionBatch batch : List.copyOf(RUNNING.values())) {
+            batch.retry();
+            batch.keepSpent();
+        }
         RUNNING.clear();
         data(event.getServer()).ledger().entries().values().stream()
                 .filter(value -> !value.state().terminal()).toList()
@@ -384,19 +415,19 @@ public final class CooperativeRitualService {
             CooperativeRitual ritual = data(server).ledger().get(escrow.ritualId());
             if (ritual == null) {
                 CastingResourceService.settleRitual(player, escrow.ritualId(),
-                        ResourceEscrow.Outcome.ENGINE_FAILURE, 0.0, 0.0);
+                        ResourceEscrow.Outcome.ENGINE_FAILURE, 0.0, 0.0, 0.0);
                 continue;
             }
             CooperativeRitual.Participant participant = ritual.participant(player.getUUID());
             if (participant == null) {
                 CastingResourceService.settleRitual(player, escrow.ritualId(),
-                        ResourceEscrow.Outcome.ENGINE_FAILURE, 0.0, 0.0);
+                        ResourceEscrow.Outcome.ENGINE_FAILURE, 0.0, 0.0, 0.0);
                 continue;
             }
             if (ritual.state().terminal()) {
                 CastingResourceService.settleRitual(player, escrow.ritualId(),
                         terminalOutcome(ritual), participant.allocatedMana(),
-                        participant.allocatedUpkeep());
+                        participant.allocatedUpkeep(), participant.spentMana());
             } else if (participant.status() == CooperativeRitual.ParticipantStatus.INVITED
                     && approximately(escrow.reservedMana(), participant.terms().maxMana())
                     && approximately(escrow.reservedUpkeep(), participant.terms().maxUpkeep())) {
@@ -406,8 +437,8 @@ public final class CooperativeRitualService {
         }
     }
 
-    private static CastCost baseline(ServerPlayer player, MagicCircle circle) {
-        return CircleAuthoringService.cooperativeBaseline(player, circle)
+    private static CastCost baseline(ServerPlayer player, MagicCircle circle, boolean oneExecution) {
+        return CircleAuthoringService.cooperativeBaseline(player, circle, oneExecution)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "frozen circle no longer compiles for " + player.getGameProfile().getName()));
     }
@@ -417,15 +448,24 @@ public final class CooperativeRitualService {
         boolean newlyTerminal = !ritual.state().terminal();
         ResourceEscrow.Outcome effectiveOutcome = newlyTerminal ? outcome : terminalOutcome(ritual);
         if (newlyTerminal && ritual.state() == CooperativeRitual.State.STARTED
-                && effectiveOutcome != ResourceEscrow.Outcome.SUCCESS) {
+                && !effectiveOutcome.consumesResources()) {
             cancelCommittedCopies(server, ritual);
         }
         CooperativeRitual terminal = newlyTerminal ? ritual.settle(effectiveOutcome, reason) : ritual;
-        if (newlyTerminal) update(server, terminal);
+        if (newlyTerminal) {
+            update(server, terminal);
+            // Absent contributors have paid too. Their share leaves the page with everyone else's.
+            double paid = terminal.participants().stream()
+                    .mapToDouble(participant -> participant.allocatedMana()
+                            - (effectiveOutcome == ResourceEscrow.Outcome.SUCCESS ? 0 : participant.spentMana())).sum();
+            if (effectiveOutcome.spillsMana() || effectiveOutcome == ResourceEscrow.Outcome.GENUINE_SPELL_FAULT) spill(server, terminal, paid);
+            else if (effectiveOutcome.consumesResources()) spill(server, terminal,
+                    CirclePersistence.decode(terminal.circlePayload()).linework().escaped(paid));
+        }
         for (CooperativeRitual.Participant participant : terminal.participants()) {
             ServerPlayer player = server.getPlayerList().getPlayer(participant.playerId());
             if (player != null) CastingResourceService.settleRitual(player, ritual.ritualId(),
-                    effectiveOutcome, participant.allocatedMana(), participant.allocatedUpkeep());
+                    effectiveOutcome, participant.allocatedMana(), participant.allocatedUpkeep(), participant.spentMana());
         }
         RUNNING.remove(ritual.ritualId());
         if (newlyTerminal) {
@@ -433,6 +473,16 @@ public final class CooperativeRitualService {
                     + terminal.state().name().toLowerCase(Locale.ROOT) + " • " + reason);
             audit("RITUAL_SETTLED", terminal, "outcome=" + effectiveOutcome + " reason=" + reason);
         }
+    }
+
+    /** Mana the shared circle lost stays around the leader, who holds the page. */
+    private static void spill(MinecraftServer server, CooperativeRitual ritual, double mana) {
+        if (mana <= 0) return;
+        java.util.stream.Stream.concat(java.util.stream.Stream.of(ritual.leaderId()),
+                        ritual.participants().stream().map(CooperativeRitual.Participant::playerId))
+                .map(server.getPlayerList()::getPlayer).filter(Objects::nonNull).findFirst()
+                .ifPresent(holder -> vectorregnum.neoforge.LooseMana.get(holder.serverLevel())
+                        .spill(holder.position(), mana));
     }
 
     private static void cancelCommittedCopies(MinecraftServer server, CooperativeRitual ritual) {
@@ -449,15 +499,20 @@ public final class CooperativeRitualService {
         return switch (ritual.state()) {
             case SUCCEEDED -> ResourceEscrow.Outcome.SUCCESS;
             case FAULTED -> ResourceEscrow.Outcome.GENUINE_SPELL_FAULT;
+            case SPILLED -> ResourceEscrow.Outcome.JUMP_BLOCKED;
             default -> ResourceEscrow.Outcome.ENGINE_FAILURE;
         };
     }
 
-    private static CooperativeRitualLedger pruneTerminalForCapacity(CooperativeRitualLedger ledger) {
+    private static CooperativeRitualLedger pruneTerminalForCapacity(CooperativeRitualLedger ledger,
+            MinecraftServer server) {
         if (ledger.entries().size() < CooperativeRitualLedger.MAX_RECORDS) return ledger;
+        // Without its record an absent contributor would get a spent share back. Keep those longest.
         Optional<CooperativeRitual> oldest = ledger.entries().values().stream()
                 .filter(value -> value.state().terminal())
-                .min(java.util.Comparator.comparingLong(CooperativeRitual::createdTick));
+                .min(java.util.Comparator.<CooperativeRitual>comparingInt(value -> value.participants().stream()
+                                .allMatch(one -> server.getPlayerList().getPlayer(one.playerId()) != null) ? 0 : 1)
+                        .thenComparingLong(CooperativeRitual::createdTick));
         if (oldest.isEmpty()) throw new IllegalStateException("cooperative ritual ledger is full");
         return ledger.remove(oldest.orElseThrow().ritualId());
     }
@@ -546,7 +601,7 @@ public final class CooperativeRitualService {
 
     private static NeoForgeVmService.CooperativeCopyResult failedCopy(UUID ownerId) {
         return new NeoForgeVmService.CooperativeCopyResult(ownerId,
-                ResourceEscrow.Outcome.ENGINE_FAILURE, null, 0.0);
+                ResourceEscrow.Outcome.ENGINE_FAILURE, null, 0.0, 0.0);
     }
 
     private static final class ExecutionBatch {
@@ -589,6 +644,21 @@ public final class CooperativeRitualService {
             }
         }
 
+        /** Mana that has done its work is gone, also when another copy or the server failed. */
+        private void keepSpent() {
+            var ritual = data(server).ledger().get(ritualId);
+            if (ritual == null || ritual.state() != CooperativeRitual.State.STARTED) return;
+            int copies = ritual.mode() == CooperativeRitual.Mode.SPLIT ? 1 : ritual.participants().size();
+            double each = ritual.participants().stream().mapToDouble(CooperativeRitual.Participant::allocatedMana).sum() / copies;
+            // A copy that finished has used its whole price. Only a lasting effect is taken away again, and not when
+            // another copy broke off.
+            boolean broken = results.values().stream().anyMatch(copy -> copy.outcome() == ResourceEscrow.Outcome.GENUINE_SPELL_FAULT);
+            var kept = ritual.spend(results.values().stream().mapToDouble(copy ->
+                    copy.outcome() == ResourceEscrow.Outcome.SUCCESS && (copy.persistentEffectId() == null || broken)
+                            ? Math.max(each, copy.spent()) : copy.spent()).sum());
+            if (kept != ritual) update(server, kept);
+        }
+
         private void settleCompleteBatch() {
             CooperativeRitual ritual = data(server).ledger().get(ritualId);
             if (ritual == null) {
@@ -604,7 +674,7 @@ public final class CooperativeRitualService {
             ResourceEscrow.Outcome aggregate = CooperativeRitual.aggregateOutcomes(
                     results.values().stream().map(NeoForgeVmService.CooperativeCopyResult::outcome)
                             .toList());
-            if (aggregate == ResourceEscrow.Outcome.SUCCESS) {
+            if (aggregate.consumesResources()) {
                 if (ritual.mode() == CooperativeRitual.Mode.SPLIT) {
                     ritual = ritual.commitSplitUpkeep(results.values().iterator().next()
                             .committedUpkeep());
@@ -616,10 +686,21 @@ public final class CooperativeRitualService {
                 }
                 update(server, ritual);
             }
+            if (aggregate != ResourceEscrow.Outcome.SUCCESS) {
+                keepSpent();
+                ritual = data(server).ledger().get(ritualId);
+            }
             finish(server, ritual, aggregate, aggregate == ResourceEscrow.Outcome.SUCCESS
-                    ? "every cooperative copy completed" : "cooperative execution settled as "
+                    ? "every cooperative copy completed" : aggregate.spillsMana()
+                    ? "the landing was blocked, so the mana is around the leader" : "cooperative execution settled as "
                             + aggregate.name().toLowerCase(Locale.ROOT));
             terminal = true;
+            if (aggregate == ResourceEscrow.Outcome.SUCCESS && ritual.participants().size() > 1)
+                for (var participant : ritual.participants()) {
+                    var player = server.getPlayerList().getPlayer(participant.playerId());
+                    if (player != null) vectorregnum.neoforge.TutorialProgress.awardForSurvival(player,
+                            vectorregnum.neoforge.TutorialProgress.Step.SHARED_RITUAL);
+                }
         }
 
     }

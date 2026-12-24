@@ -16,7 +16,7 @@ public record SpellArtifact(
     public static final int CURRENT_SCHEMA_VERSION = 1;
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9._-]{0,63}");
 
-    public enum State { READY, CONSUMED, INSTALLED }
+    public enum State { READY, CONSUMED, INSTALLED, DAMAGED }
     public enum ActivationStatus { ACTIVATED, REJECTED }
 
     public SpellArtifact {
@@ -42,6 +42,9 @@ public record SpellArtifact(
             }
         } else if (anchor != null || state == State.INSTALLED) {
             throw new IllegalArgumentException("only tablets can be installed");
+        }
+        if (state == State.DAMAGED && medium != SpellMedium.TABLET) {
+            throw new IllegalArgumentException("only carved tablets can be damaged");
         }
         if (medium == SpellMedium.BOOK && state == State.CONSUMED) {
             throw new IllegalArgumentException("books cannot be consumed");
@@ -81,6 +84,9 @@ public record SpellArtifact(
         if (state == State.INSTALLED) {
             return rejected("This tablet is already permanently installed");
         }
+        if (state == State.DAMAGED) {
+            return rejected("This tablet is damaged. Repair it before placing it.");
+        }
         SpellArtifact installed = new SpellArtifact(schemaVersion, id, medium, circle,
                 State.INSTALLED, Objects.requireNonNull(worldAnchor, "worldAnchor"), successfulActivations);
         return new Transition(ActivationStatus.ACTIVATED, installed, "Tablet installed");
@@ -101,8 +107,16 @@ public record SpellArtifact(
                 medium == SpellMedium.SCROLL ? "Scroll consumed" : "Spell activated");
     }
 
-    public boolean canBeRemovedFromWorld() {
-        return !medium.permanentInstallation() || state != State.INSTALLED;
+    /** Breaking a placed tablet cracks it. The carved spell and its history survive. */
+    public SpellArtifact damaged() {
+        return new SpellArtifact(schemaVersion, id, medium, circle, State.DAMAGED, null, successfulActivations);
+    }
+
+    /** A repaired tablet can be placed anywhere, like a new one. */
+    public Transition repair() {
+        if (state != State.DAMAGED) return rejected("This tablet does not need repair");
+        return new Transition(ActivationStatus.ACTIVATED, new SpellArtifact(schemaVersion, id, medium, circle,
+                State.READY, null, successfulActivations), "Tablet repaired");
     }
 
     public Optional<WorldAnchor> installedAt() {

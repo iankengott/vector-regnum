@@ -1,0 +1,19 @@
+{
+  "type": "vector_regnum:alloy_on_handle",
+  "pattern": [
+    "Q",
+    "A"
+  ],
+  "key": {
+    "Q": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "A": {
+      "item": "vector_regnum:alloy_ingot"
+    }
+  },
+  "result": {
+    "id": "vector_regnum:casting_ring",
+    "count": 1
+  }
+}

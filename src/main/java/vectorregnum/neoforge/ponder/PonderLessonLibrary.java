@@ -71,7 +71,7 @@ public final class PonderLessonLibrary {
                         Map.of("effect", "PersistentContract", "endpoint_ticks", "1200",
                                 "cleanup", "idempotent", "restart", "reconcile")));
         add(steps, 28, PonderTimeline.Phase.EXECUTION, "Natural conclusion cleans once",
-                "Loaded effects pay exact installments from escrow. Offline owners cannot drive them; unloaded chunks pause them. At the endpoint the owned handles clean once.",
+                "Loaded effects pay exact installments from escrow. Offline players cannot drive them; unloaded chunks pause them. At the endpoint the owned handles clean once.",
                 cue(PonderTimeline.CueType.ESCROW_STATE, null,
                         Map.of("state", "upkeep_paid", "policy", "loaded_only")),
                 cue(PonderTimeline.CueType.WORLD_EFFECT, null,
@@ -236,7 +236,7 @@ public final class PonderLessonLibrary {
                         "steps", "global_1024_cap")));
         add(steps, 30, PonderTimeline.Phase.EXECUTION,
                 "Collision is a read-only boundary query",
-                "COLLISION asks the validated WorldAccess boundary about any pair of entities or points, then pushes one boolean result. It cannot mutate the world, bypass loaded-chunk checks, or skip claim, team, PvP, range, or lifecycle policy.",
+                "COLLISION asks the validated WorldAccess boundary about any pair of entities or points, then pushes one boolean result. It cannot mutate the world, bypass loaded-chunk checks, or skip spawn-protection, team, PvP, range, or lifecycle policy.",
                 controlCue("COLLISION", Map.of("result", "one_boolean", "mutation", "none",
                         "boundary", "WorldAccess", "policy", "server_authoritative")));
         add(steps, 30, PonderTimeline.Phase.EXECUTION,

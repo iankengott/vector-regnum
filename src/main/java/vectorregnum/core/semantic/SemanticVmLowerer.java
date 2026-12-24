@@ -22,21 +22,19 @@ public final class SemanticVmLowerer {
         LoweringResult<Instruction> result = REGISTRY.lower(program, context);
         if (!result.successful()) return result;
 
+        // A step costs what the steps before it make of it, so prices are set once the order is known.
+        var costs = SemanticCostModel.costs(program.instructions());
+        boolean holds = SemanticCostModel.holds(program.instructions());
         List<Instruction> costed = new ArrayList<>(result.output().size());
-        ManaCostModel.Input previousActionCost = null;
+        int index = 0;
         for (Instruction lowered : result.output()) {
             if (lowered.opcode() == vectorregnum.core.vm2.Opcode.SEMANTIC) {
-                SemanticInstruction semantic = lowered.semantic();
-                if (semantic.opcode() == SemanticOpcode.REPEAT_BOUNDED) {
-                    int count = SemanticSchema.integer(semantic.operands(), "count");
-                    if (previousActionCost != null) {
-                        lowered = Instruction.semantic(semantic, lowered.cost().plus(
-                                previousActionCost.times(count - 1)));
-                    }
-                } else if (SemanticCostModel.isRepeatableAction(semantic.opcode())) {
-                    previousActionCost = SemanticCostModel.cost(semantic);
-                }
-            }
+                var semantic = lowered.semantic();
+                var cost = costs.get(index++);
+                // Time is priced by the instruction that waits.
+                if (semantic.opcode() != SemanticOpcode.SET_DURATION && semantic.opcode() != SemanticOpcode.WAIT_TICKS)
+                    lowered = Instruction.semantic(semantic, cost);
+            } else if (lowered.opcode() == vectorregnum.core.vm2.Opcode.SET_DURATION && !holds) lowered = lowered.unheld();
             costed.add(lowered);
         }
         return new LoweringResult<>(costed, result.diagnostics());

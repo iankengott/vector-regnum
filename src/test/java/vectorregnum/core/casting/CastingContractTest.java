@@ -215,8 +215,9 @@ class CastingContractTest {
         assertEquals(outcome, settled.outcome().orElseThrow());
         assertEquals(outcome.consumesResources() ? quote.finalCost().mana() : 0.0,
                 settled.manaConsumed());
-        assertEquals(outcome.consumesResources() ? quote.finalCost().mana() : quote.finalCost().mana(),
-                outcome.consumesResources() ? settled.manaConsumed() : settled.manaRefunded());
+        double mana = quote.finalCost().mana();
+        assertEquals(outcome == ResourceEscrow.Outcome.JUMP_BLOCKED ? mana : 0.0, settled.manaSpilled());
+        assertEquals(mana, settled.manaConsumed() + settled.manaRefunded() + settled.manaSpilled());
         assertEquals(outcome.consumesResources() ? quote.loadout() : ReagentLoadout.empty(),
                 settled.reagentsConsumed());
         assertEquals(outcome.consumesResources() ? ReagentLoadout.empty() : quote.loadout(),

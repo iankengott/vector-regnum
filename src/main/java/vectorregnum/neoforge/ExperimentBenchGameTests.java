@@ -15,7 +15,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.core.physics.Optics;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 @GameTestHolder("vector_regnum")
@@ -62,7 +62,7 @@ public final class ExperimentBenchGameTests {
     public void benchRequiresSameVisibleFaceAndRechecksClaims(GameTestHelper t) {
         prepare(t);
         var first = viewer(t);
-        var data = ClaimSavedData.get(t.getLevel());
+        var data = SpellGroundTrial.get(t.getLevel());
         var original = data.ledger();
         try {
             t.assertTrue(ExperimentBench.mark(first).isPresent(), "visible sample");

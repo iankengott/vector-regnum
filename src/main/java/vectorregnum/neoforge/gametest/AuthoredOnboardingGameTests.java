@@ -120,6 +120,49 @@ public final class AuthoredOnboardingGameTests {
         }
     }
 
+    @GameTest(template = "empty", batch = "survival_arc", timeoutTicks = 60)
+    public void everyStepHangsFromOneRootAndMaterialsCountWhenHeld(GameTestHelper t) {
+        var p = learner(t);
+        try {
+            var tree = t.getLevel().getServer().getAdvancements().tree();
+            var root = ResourceLocation.fromNamespaceAndPath("vector_regnum", "progression/crystal_discovery");
+            int steps = 0;
+            for (var each : t.getLevel().getServer().getAdvancements().getAllAdvancements()) {
+                if (!each.id().getNamespace().equals("vector_regnum") || !each.id().getPath().startsWith("progression/")) continue;
+                steps++;
+                var node = tree.get(each.id());
+                t.assertTrue(node != null && node.root().holder().id().equals(root), each.id() + " can be reached from the first step");
+            }
+            t.assertValueEqual(steps, 18, "steps in the survival arc");
+            t.assertFalse(earned(p, "mana_thread") || earned(p, "alloy"), "nothing held, nothing earned");
+            p.getInventory().add(new ItemStack(vectorregnum.neoforge.progression.ProgressionContent.MANA_THREAD.get()));
+            t.runAfterDelay(5, () -> {
+                try {
+                    t.assertTrue(earned(p, "mana_thread"), "a held thread counts");
+                    t.assertFalse(earned(p, "alloy"), "a thread is no alloy");
+                    p.getInventory().add(vectorregnum.neoforge.progression.AlloyItem.stack(
+                            new vectorregnum.core.physics.Alloy(6, 2, 0, 0, 1, 0, vectorregnum.core.physics.Energy.AMBIENT), 0));
+                    t.runAfterDelay(5, () -> {
+                        try {
+                            t.assertTrue(earned(p, "alloy"), "a held alloy counts");
+                            t.assertFalse(earned(p, "mana_gathering") || earned(p, "tablet_mended") || earned(p, "shared_ritual"),
+                                    "owning materials never stands in for the work");
+                        } finally {
+                            remove(p);
+                        }
+                        t.succeed();
+                    });
+                } catch (RuntimeException | AssertionError problem) {
+                    remove(p);
+                    throw problem;
+                }
+            });
+        } catch (RuntimeException | AssertionError problem) {
+            remove(p);
+            throw problem;
+        }
+    }
+
     private static ServerPlayer learner(GameTestHelper t) {
         var level = t.getLevel();
         var uuid = UUID.randomUUID();

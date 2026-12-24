@@ -95,9 +95,9 @@ identity, world key, exact source location or nodal data is sent to the listener
 This is not spell audio. Ambient volume and the presentation audio control
 both apply. If the goggles view is active, only that layer can play.
 
-This optional natural cue is in the source. An actual naturally audible
-world encounter is not yet verified. Do not infer a cue from a visual field
-or assume a quiet area has no mana.
+One unforced cue in the world [has been recorded](../ROADMAP.md#hearing-a-natural-current).
+It is very faint. Do not infer a cue from a visual field or assume a quiet
+area has no mana.
 
 ## Verification and human trial
 

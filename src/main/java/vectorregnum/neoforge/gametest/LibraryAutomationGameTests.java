@@ -48,7 +48,7 @@ import vectorregnum.neoforge.TemporarySpellContent;
 import vectorregnum.neoforge.effect.PersistentEffectSavedData;
 import vectorregnum.neoforge.effect.PersistentEffectService;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 import vectorregnum.neoforge.progression.ProgressionSpellLibrary;
@@ -93,8 +93,8 @@ public final class LibraryAutomationGameTests {
                         f.settled(paid, paid.quote.finalCost().mana());
                         for (int index = 0; index < near.size(); index++) {
                             float actual = near.get(index).getHealth();
-                            test.assertTrue(Math.abs(actual - (starting.get(index) - (index < 3 ? 7 : 0))) < .0001,
-                                    "only the three nearest eligible hostiles take one configured Arcane hit");
+                            test.assertTrue(Math.abs(actual - (starting.get(index) - (index < 3 ? 1 / vectorregnum.core.physics.Strike.HEALTH : 0))) < .0001,
+                                    "the three nearest eligible hostiles share one Arcane strike: 6 mana, half of it past them");
                         }
                         test.assertValueEqual(List.of(passive.getHealth(), far.getHealth()), before,
                                 "passive and out-of-range targets stayed untouched by the paid cast");
@@ -379,14 +379,14 @@ public final class LibraryAutomationGameTests {
         private void claim(BlockPos absolute) {
             var key = MultiplayerLifecycleService.key(test.getLevel(), absolute);
             if (claims.contains(key)) return;
-            var data = ClaimSavedData.get(test.getLevel());
+            var data = SpellGroundTrial.get(test.getLevel());
             var change = data.ledger().claim(key, lender.getUUID(), "", ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(change.accepted() && data.replace(change.ledger()), "fixture's separate owner made a private claim");
             claims.add(key);
         }
 
         private void releaseClaims() {
-            var data = ClaimSavedData.get(test.getLevel());
+            var data = SpellGroundTrial.get(test.getLevel());
             for (var key : claims) data.replace(data.ledger().release(key, lender.getUUID(), false).ledger());
             claims.clear();
         }

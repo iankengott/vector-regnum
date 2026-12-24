@@ -6,12 +6,12 @@ protocol contains control outcomes and is not part of the blind trial.
 ## Setup and scoring
 
 1. Use an isolated, backed-up survival world on the candidate build, not a
-   live SMP save. Record the build, settings, claim/PvP policy, resource
+   live SMP save. Record the build, settings, PvP and spawn-protection policy, resource
    allowance, and time limit. Prepare equivalent plots with stocked ordinary
    materials, mana, authoring tools, relays, redstone, and the normal
    instruments. Only the moderator uses the operator-only Master Book,
    separately from either player. Include a dark lane, a safe low lift bay
-   with a clear landing, and a separate owner-controlled claim. Keep the
+   with a clear landing, and a spawn-protected area. Keep the
    invention plots loaded and free of prebuilt examples. Do not change mana
    or heat behind the scenes during a scored attempt.
 2. Recruit two consenting players. The inventor works first; keep the second
@@ -81,8 +81,8 @@ numbers differ. Let effects settle before resetting, not while a route is live.
 - With both players present, compare the caster's view and another player's
   view of a visible route and an overlapping or opposed field. Ask the
   second player to point out source, direction, affected area, cancellation
-  or shutdown before showing readings. Repeat with a wall and a separately
-  owned claim, explicit permission followed by revocation, and PvP denied.
+  or shutdown before showing readings. Repeat with a wall, a
+  spawn-protected area and PvP denied.
   Check that forbidden targets remain unaffected and hidden body/source
   readings are not disclosed. Record any misleading cue, visible range and
   latency. Do not attack another player's character to test permissions.
@@ -90,8 +90,8 @@ numbers differ. Let effects settle before resetting, not while a route is live.
   and normal unload/reload or a planned restart. Observe whether new work
   stops, spent and reserved mana settle, effects expire without duplicates,
   and relays only resume with valid owner, power and permissions. Do not force
-  load chunks or bypass claims to make a result pass. Stop all devices,
-  restore claim settings and remove temporary plots or discard the copy.
+  load chunks or bypass permissions to make a result pass. Stop all devices,
+  restore server settings and remove temporary plots or discard the copy.
 
 ## Blank run log
 
@@ -107,7 +107,7 @@ Participants/roles (aliases): __________  Evidence location: __________
 | Self regulating heater | | | |
 | Reverse link / sink capacity / material swap | | | |
 | Lesson: reproduce / predict / new application | | | |
-| Two views / claim / lifecycle | | | |
+| Two views / permission / lifecycle | | | |
 
 [ ] Synthetic fixture version/results recorded separately
 [ ] Independent and assisted results recorded separately

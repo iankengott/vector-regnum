@@ -28,20 +28,29 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import vectorregnum.core.Element;
 import vectorregnum.core.physics.AmbientManaField;
 import vectorregnum.core.physics.Energy;
+import vectorregnum.core.physics.ManaLight;
+import vectorregnum.core.physics.Matter;
 import vectorregnum.core.physics.Optics;
+import vectorregnum.core.physics.Strike;
+import vectorregnum.core.physics.ThrownMatter;
 import vectorregnum.core.vm2.Vector3;
 import vectorregnum.core.vm2.WorldEffect;
+import vectorregnum.core.semantic.SemanticCostModel;
 import vectorregnum.core.semantic.SemanticInstruction;
 import vectorregnum.core.semantic.SemanticOpcode;
 import vectorregnum.core.semantic.SemanticSchema;
 import vectorregnum.core.casting.ResourceEscrow;
 import vectorregnum.core.presentation.PresentationElement;
 import vectorregnum.core.presentation.PresentationParticleStyle;
+import vectorregnum.core.presentation.PresentationTraceKind;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 import vectorregnum.neoforge.multiplayer.ForcedAttentionService;
 import vectorregnum.neoforge.presentation.ServerTraces;
+import vectorregnum.neoforge.presentation.SpellAuraPayload.Kind;
+import vectorregnum.neoforge.presentation.SpellBurstPayload;
 import vectorregnum.neoforge.effect.PersistentEffectService;
 
 /** Opcode-driven server adapter for every curated semantic operation. */
@@ -51,15 +60,22 @@ public final class SemanticSpellExecutor {
     static final int MAX_ENTITY_CANDIDATES = 256;
     /** Hard cap for a mature-crop scan when the harvest target is sparse or absent. */
     static final int MAX_MATURE_CROP_BLOCKS_EXAMINED = 4_096;
+    /** Long enough to look around at what a sensing spell found. */
+    private static final int SENSED_TICKS = 100;
     private static final int MAX_MATURE_CROP_BLOCKS_BROKEN = 32;
 
     private SemanticSpellExecutor() { }
 
     /** Typed execution refusal so the escrow adapter can distinguish refunds from spell faults. */
+    /** The heat this cast would send on only arrived this tick. Nothing was written; try again next tick. */
+    static final class HeatStillArriving extends RuntimeException {
+        private HeatStillArriving() { super(null, null, false, false); }
+    }
+
     public static final class ExecutionRejection extends RuntimeException {
         private final ResourceEscrow.Outcome outcome;
 
-        private ExecutionRejection(ResourceEscrow.Outcome outcome, String message) {
+        ExecutionRejection(ResourceEscrow.Outcome outcome, String message) {
             super(message);
             if (outcome.consumesResources()) {
                 throw new IllegalArgumentException("execution rejection must be refundable");
@@ -121,9 +137,10 @@ public final class SemanticSpellExecutor {
                             || SemanticSchema.text(step.operands(), "style").equals("outline")) return false;
                     contour = true;
                 }
-                case ORIGIN_SELF, ORIGIN_TARGET, LOOK_VECTOR, RAYCAST_BLOCK,
-                        WAIT_TICKS, ELEMENT_LIGHT, EXECUTE -> {}
-                default -> { return false; }
+                case ELEMENT_LIGHT -> {}
+                default -> {
+                    if (!vectorregnum.core.circle.SemanticCircleSigils.joinsEnergy(step.opcode())) return false;
+                }
             }
         }
         if (steps.stream().anyMatch(step -> step.opcode() == SemanticOpcode.ENERGY
@@ -144,7 +161,7 @@ public final class SemanticSpellExecutor {
         return beams == 0 || beams == 1 && operations == 1;
     }
 
-    /** Only a downward impulse and damage on the same already selected targets may share mutations. */
+    /** Only a downward impulse and damage on the same already selected targets may share mutations on others. */
     private static boolean isolatedImpulsePlan(List<SemanticInstruction> steps) {
         if (!has(steps, SemanticOpcode.APPLY_IMPULSE)) return true;
         boolean impulseSeen = false, damageSeen = false, downward = false;
@@ -162,8 +179,8 @@ public final class SemanticSpellExecutor {
                     if (!downward || damageSeen || projectile && !filtered) return false;
                     damageSeen = true;
                 }
-                case WAIT_TICKS, SET_DURATION, EMIT_PARTICLES, RENDER, EXECUTE -> { }
-                case SHAPE_BARRIER, TELEPORT_CASTER, ENERGY, REPEAT_BOUNDED -> { return false; }
+                case WAIT_TICKS, SET_DURATION, EMIT_PARTICLES, RENDER, EXECUTE, APPLY_FEATHERFALL, SHAPE_BARRIER -> { }
+                case TELEPORT_CASTER, ENERGY, REPEAT_BOUNDED -> { return false; }
                 default -> {
                     // The second mutation cannot retarget or change power after the first.
                     if (impulseSeen || isAction(opcode)) return false;
@@ -267,6 +284,9 @@ public final class SemanticSpellExecutor {
             catch (Energy.InvalidRoute invalid) {
                 throw new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED, invalid.getMessage());
             }
+            // The route is only planned so far. Effects on bodies are tracked, so a refusal still undoes them.
+            for (var step : steps) if (step.opcode() != SemanticOpcode.ENERGY && step.opcode() != SemanticOpcode.RENDER
+                    && step.opcode() != SemanticOpcode.RAYCAST_BLOCK) state.accept(step);
         } else {
             for (SemanticInstruction instruction : steps) state.accept(instruction);
         }
@@ -278,6 +298,7 @@ public final class SemanticSpellExecutor {
         private final boolean force;
         private final PersistentEffectService.Batch persistentEffects;
         private double radius = 8, magnitude = 1;
+        private int launches;
         private int duration = 1, repeat = 16, targetLimit = 16;
         private boolean durationConfigured;
         private String element = "none", shape = "aura", filter = "any";
@@ -289,6 +310,11 @@ public final class SemanticSpellExecutor {
         private BlockState pulseOutletBefore;
         private int pulseDuration;
         private Runnable opticalVisual;
+        /** The opaque block a beam ends on, and how much of the light it keeps as heat. */
+        private BlockPos struck;
+        private int absorbed;
+        /** Light that loose mana on its way took up. */
+        private List<Optics.Dimmed> dimmed = List.of();
         private final List<Energy.Step> energy = new ArrayList<>();
 
         private State(ServerPlayer player, boolean force,
@@ -341,8 +367,10 @@ public final class SemanticSpellExecutor {
                 case APPLY_IMPULSE -> runRepeatable(() -> impulse(SemanticSchema.text(step.operands(),
                         step.operands().keySet().iterator().next())));
                 case APPLY_SLOW -> runRepeatable(this::slow);
-                case APPLY_FEATHERFALL -> runRepeatable(() ->
-                        applyStatus(player, MobEffects.SLOW_FALLING, duration, 0));
+                case APPLY_FEATHERFALL -> runRepeatable(() -> {
+                    if (applyStatus(player, MobEffects.SLOW_FALLING, duration, 0))
+                        SpellAuras.status(Kind.FEATHERFALL, player, MobEffects.SLOW_FALLING, 0, PresentationElement.AIR, duration);
+                });
                 case PLACE_LIGHT -> runRepeatable(this::placeLight);
                 case BREAK_BLOCKS -> runRepeatable(() -> breakBlocks(SemanticSchema.text(step.operands(), "mode")));
                 case TRANSMUTE_BLOCK -> runRepeatable(() -> transmute(SemanticSchema.text(step.operands(), "into")));
@@ -377,7 +405,7 @@ public final class SemanticSpellExecutor {
             }
             return nearestEntities(cappedEntities(world, LivingEntity.class,
                             player.getBoundingBox().inflate(radius),
-                            entity -> entity != player && entity.isAlive()),
+                            entity -> entity != player && entity.isAlive() && SpellReach.around(player, radius, entity)),
                     player.position(), Math.min(128, targetLimit));
         }
 
@@ -391,23 +419,48 @@ public final class SemanticSpellExecutor {
             List<? extends LivingEntity> permitted = targets.stream()
                     .filter(target -> SpellSecurityPolicy.canAffectEntity(player, target)).toList();
             if (permitted.isEmpty()) rejectPolicy("damage target is protected by server policy");
-            double elemental = switch (element) {
-                case "fire" -> 2;
-                case "ice" -> 3;
-                case "arcane" -> 4;
-                case "void" -> 5;
-                case "lightning", "space" -> 4;
-                case "earth", "dark", "nature" -> 3;
-                case "water", "air", "time", "light", "sound" -> 2;
-                default -> 0;
-            };
-            float damage = (float) Math.clamp(magnitude * 3.0 + elemental, 1, 20);
+            var kind = kind();
+            double power = magnitude, energy = Strike.energy(power);
+            var matter = directed ? ThrownMatter.of(kind, power, energy) : null;
+            if (matter != null) {
+                var cue = cueElement();
+                boolean measured = measuredPresentation();
+                launch(matter, landing -> {
+                    if (landing.body() == null || !(landing.body().getEntity() instanceof LivingEntity target) || !SpellSecurityPolicy.canAffectEntity(player, target)) return false;
+                    var struck = new ImpactMeasurement(measured ? SettledCastPresentation.captureDirected(player, landing.body(), landing.at(), cue, 0) : null);
+                    struck.measure(target, () -> SpellStrikes.deliver(player, target, kind,
+                            Strike.bolt(kind, power, energy, 0, SpellStrikes.body(target)), landing.normal().scale(-1)));
+                    return struck.publish();
+                });
+                return;
+            }
             var witness = new ImpactMeasurement(!measuredPresentation() ? null : directed
                     ? SettledCastPresentation.captureDirected(player, actualHit, actualHit.getLocation(), cueElement(), 0)
                     : SettledCastPresentation.captureLocal(player, player.position(), cueElement(), radius));
-            for (var target : permitted.stream().limit(Math.min(repeat, targetLimit)).toList())
-                witness.measure(target, () -> target.hurt(world.damageSources().magic(), damage));
+            // One price is one portion of energy, however many it is for.
+            var struck = permitted.stream().limit(Math.min(repeat, targetLimit)).toList();
+            double share = 1.0 / struck.size();
+            for (var target : struck) {
+                var body = SpellStrikes.body(target);
+                double distance = SpellStrikes.distance(player, target);
+                var hit = directed ? Strike.bolt(kind, power, energy, distance, body) : Strike.place(kind, power, energy * share, share, distance, body);
+                witness.measure(target, () -> SpellStrikes.deliver(player, target, kind, hit, target.getBoundingBox().getCenter().subtract(player.getBoundingBox().getCenter())));
+            }
             witness.stage();
+        }
+
+        /** A strike without an element is plain mana. */
+        private Element kind() { return Element.fromId(element).orElse(Element.ARCANE); }
+
+        /** It leaves once the cast is paid for. Until then a refusal takes it back. */
+        private void launch(ThrownMatter matter, SpellFlights.Arrival arrival) {
+            if (!SpellFlights.room(player, ++launches)) rejectPolicy("too many thrown spells are still on their way");
+            var kind = kind();
+            Vec3 from = player.getEyePosition(), way = player.getViewVector(1);
+            double energy = Strike.energy(magnitude);
+            Runnable leave = () -> SpellFlights.launch(player, kind, matter, energy, from, way, SEMANTIC_RAYCAST_RANGE, matter.radius(), arrival);
+            if (persistentEffects == null) leave.run();
+            else persistentEffects.stageLaunch(leave);
         }
 
         private void slow() {
@@ -416,49 +469,79 @@ public final class SemanticSpellExecutor {
             List<LivingEntity> permitted = targets.stream()
                     .filter(target -> SpellSecurityPolicy.canAffectEntity(player, target)).toList();
             if (permitted.isEmpty()) rejectPolicy("slow target is protected by server policy");
-            int effectDuration = durationConfigured ? duration : 160;
-            permitted.forEach(target -> applyStatus(target,
-                    MobEffects.MOVEMENT_SLOWDOWN, effectDuration, 2));
+            // The hold is paid for once, so more bodies are held for less long.
+            int effectDuration = Math.max(1, (durationConfigured ? duration : SemanticCostModel.DEFAULT_TICKS) / permitted.size());
+            var draft = measuredPresentation() ? SettledCastPresentation.captureLocal(player, player.position(), cueElement(), radius) : null;
+            var held = new ArrayList<SettledCastPresentation.Reached>();
+            for (var target : permitted) {
+                boolean seen = SettledCastPresentation.observesTarget(draft, target);
+                boolean slowed = applyStatus(target, MobEffects.MOVEMENT_SLOWDOWN, effectDuration, SpellStrikes.AMPLIFIER);
+                if (slowed) SpellAuras.status(Kind.SLOW, target, MobEffects.MOVEMENT_SLOWDOWN, SpellStrikes.AMPLIFIER, cueElement(), effectDuration);
+                if (seen && slowed) held.add(SettledCastPresentation.Reached.of(target, Strike.strength(Strike.hold(effectDuration))));
+            }
+            if (draft != null) persistentEffects.stageSettledPresentation(SettledCastPresentation.bind(draft, held));
         }
 
         private void explosion() {
             EntityHitResult hit = entityHit(player, SEMANTIC_RAYCAST_RANGE).orElse(null);
             if (hit == null) rejectUnloaded("impact target disappeared during cast wind-up");
-            Vec3 center = hit.getEntity().position().add(0.0,
-                    hit.getEntity().getBbHeight() * 0.5, 0.0);
             double boundedRadius = Math.min(8.0, radius);
-            List<LivingEntity> targets = nearestEntities(cappedEntities(world,
-                            LivingEntity.class, new AABB(center, center).inflate(boundedRadius),
-                            entity -> entity != player && entity.isAlive()),
-                    center, targetLimit);
-            requireTarget(targets, "no eligible body at the impact");
-            List<LivingEntity> permitted = targets.stream()
-                    .filter(target -> SpellSecurityPolicy.canAffectEntity(player, target)).toList();
-            if (permitted.isEmpty()) rejectPolicy("impact is protected by server policy");
             boolean measured = measuredPresentation();
-            var witness = new ImpactMeasurement(measured && permitted.contains(hit.getEntity())
-                    ? SettledCastPresentation.captureDirected(player, hit, center, cueElement(), boundedRadius)
-                    : null);
-            for (LivingEntity target : permitted) {
-                double distance = Math.sqrt(target.distanceToSqr(center));
-                double falloff = 1.0 - Math.min(1.0, distance / Math.max(1.0, boundedRadius)) * 0.5;
-                float damage = (float) Math.clamp((magnitude * 3.0 + 2.0) * falloff, 1.0, 20.0);
-                witness.measure(target, () -> {
-                    target.hurt(world.damageSources().magic(), damage);
-                    Vec3 push = target.position().subtract(center);
-                    if (push.lengthSqr() < 1.0e-6) push = new Vec3(0.0, 1.0, 0.0);
-                    else push = push.normalize();
-                    target.setDeltaMovement(target.getDeltaMovement().add(
-                            push.scale(Math.min(1.25, 0.25 + magnitude * 0.2)).add(0.0, 0.2, 0.0)));
-                    target.hasImpulse = true;
-                });
+            var targets = caught(middle(hit), boundedRadius);
+            requireTarget(targets, "no eligible body at the impact");
+            if (targets.stream().noneMatch(target -> SpellSecurityPolicy.canAffectEntity(player, target)))
+                rejectPolicy("impact is protected by server policy");
+            var kind = kind();
+            var matter = ThrownMatter.of(kind, magnitude, Strike.energy(magnitude));
+            if (matter == null) {
+                var witness = explode(middle(hit), hit, player.getViewVector(1), boundedRadius, kind, cueElement(), magnitude, targetLimit, measured);
+                witness.stageBlast(Strike.energy(magnitude));
+                return;
             }
-            witness.stage();
+            var cue = cueElement();
+            double power = magnitude;
+            int most = targetLimit;
+            launch(matter, landing -> {
+                // It goes off where it lands. What fell apart in the air has nothing left to go off with.
+                if (landing.end()) return false;
+                var at = landing.body() != null ? middle(landing.body()) : landing.at().add(landing.normal().scale(.1));
+                return explode(at, landing.body(), landing.normal().scale(-1), boundedRadius, kind, cue, power, most, measured).publishBlast(Strike.energy(power));
+            });
+        }
+
+        private Vec3 middle(EntityHitResult hit) { return hit.getEntity().position().add(0.0, hit.getEntity().getBbHeight() * 0.5, 0.0); }
+
+        private List<LivingEntity> caught(Vec3 center, double boundedRadius) {
+            return nearestEntities(cappedEntities(world,
+                            LivingEntity.class, new AABB(center, center).inflate(boundedRadius),
+                            entity -> entity != player && entity.isAlive() && SpellReach.within(center, boundedRadius, entity)),
+                    center, targetLimit);
+        }
+
+        /**
+         * @param hit the body it went off at, or null when that was the ground or a wall
+         * @param way where it was flying
+         */
+        private ImpactMeasurement explode(Vec3 center, EntityHitResult hit, Vec3 way, double boundedRadius, Element kind, PresentationElement cue, double magnitude, int most, boolean measured) {
+            List<LivingEntity> permitted = caught(center, boundedRadius).stream().limit(most)
+                    .filter(target -> SpellSecurityPolicy.canAffectEntity(player, target)).toList();
+            var witness = new ImpactMeasurement(!measured ? null : hit == null ? SettledCastPresentation.captureBlast(player, center, cue, boundedRadius)
+                    : permitted.contains(hit.getEntity()) ? SettledCastPresentation.captureDirected(player, hit, center, cue, boundedRadius)
+                    : null);
+            double energy = Strike.energy(magnitude);
+            var shares = SpellStrikes.shares(center, permitted);
+            for (int i = 0; i < shares.length; i++) {
+                var target = permitted.get(i);
+                var struck = Strike.blast(kind, magnitude, energy * shares[i], shares[i], boundedRadius, SpellStrikes.body(target));
+                var push = target.getBoundingBox().getCenter().subtract(center);
+                witness.measure(target, () -> SpellStrikes.deliver(player, target, kind, struck, push.lengthSqr() < 1e-3 ? way : push));
+            }
             if (!measured) {
                 ServerTraces.burstAll(world, List.of(center), PresentationParticleStyle.EXPLOSION,
-                        PresentationElement.FIRE, 1.0F, 1.0F, 24);
-                player.playSound(SoundEvents.GENERIC_EXPLODE.value(), 0.9F, 1.05F);
+                        cue, (float) boundedRadius, Math.max(.2F, Strike.width(energy)), 24);
+                ServerTraces.sound(player, SoundEvents.GENERIC_EXPLODE.value(), 1.2F * Strike.loudness(energy), 1.05F);
             }
+            return witness;
         }
 
         private boolean measuredPresentation() {
@@ -473,7 +556,8 @@ public final class SemanticSpellExecutor {
         /** Only actual changes to eligible observed bodies may strengthen a cue. */
         private final class ImpactMeasurement {
             private final SettledCastPresentation.Draft draft;
-            private double hpDrop, momentum;
+            private float strongest;
+            private final List<SettledCastPresentation.Reached> reached = new ArrayList<>();
 
             ImpactMeasurement(SettledCastPresentation.Draft draft) { this.draft = draft; }
 
@@ -487,14 +571,25 @@ public final class SemanticSpellExecutor {
                 apply.run();
                 double drop = before - SettledCastPresentation.healthAndAbsorption(target);
                 double change = movement.distanceTo(target.getDeltaMovement());
-                if (Double.isFinite(drop)) hpDrop = Math.max(hpDrop, drop);
-                if (Double.isFinite(change)) momentum = Math.max(momentum, change);
+                float strength = SettledCastPresentation.measuredStrength(Math.max(0, drop), change, SpellStrikes.mass(target));
+                strongest = Math.max(strongest, strength);
+                if (strength > 0) reached.add(SettledCastPresentation.Reached.of(target, strength));
             }
 
             void stage() {
                 if (draft != null) persistentEffects.stageSettledPresentation(
-                        SettledCastPresentation.finish(draft, hpDrop, momentum));
+                        SettledCastPresentation.finish(draft, strongest, reached));
             }
+
+            void stageBlast(double energy) {
+                if (draft != null) persistentEffects.stageSettledPresentation(SettledCastPresentation.blast(draft, energy));
+            }
+
+            /** For what lands after the cast has been paid for. */
+            boolean publish() { return draft != null && SettledCastPresentation.publish(player, SettledCastPresentation.finish(draft, strongest, reached)); }
+
+            /** A blast is seen even where it hurt nobody. */
+            boolean publishBlast(double energy) { return draft != null && SettledCastPresentation.publish(player, SettledCastPresentation.blast(draft, energy)); }
         }
 
         private void teleportCaster() {
@@ -512,9 +607,8 @@ public final class SemanticSpellExecutor {
             player.teleportTo(destination.x, destination.y, destination.z);
             player.setDeltaMovement(Vec3.ZERO);
             player.fallDistance = 0.0F;
-            ServerTraces.burstAll(world, List.of(origin, destination), PresentationParticleStyle.SPARK,
-                    PresentationElement.SPACE, 0.8F, 1.0F, 16);
-            player.playSound(SoundEvents.CHORUS_FRUIT_TELEPORT, 0.8F, 1.15F);
+            ServerTraces.jump(player, origin, destination);
+            ServerTraces.sound(player, SoundEvents.CHORUS_FRUIT_TELEPORT, 0.8F, 1.15F);
         }
 
         private void impulse(String direction) {
@@ -522,37 +616,53 @@ public final class SemanticSpellExecutor {
             List<WorldEffect.Impulse> impulses = new ArrayList<>();
             if (direction.equals("caster")) {
                 Vec3 look = player.getViewVector(1).normalize();
-                impulses.add(new WorldEffect.Impulse(player.getStringUUID(),
-                        new Vector3(look.x * magnitude, Math.max(.18, look.y * magnitude + .22),
-                                look.z * magnitude), 1));
+                double energy = SemanticCostModel.travel(magnitude);
+                Vec3 leap = new Vec3(look.x * magnitude, Math.max(.18, look.y * magnitude + .22), look.z * magnitude)
+                        .normalize().scale(Strike.push(energy, SpellStrikes.mass(player)));
+                impulses.add(new WorldEffect.Impulse(player.getStringUUID(), new Vector3(leap.x, leap.y, leap.z), energy, 1));
             } else {
                 List<LivingEntity> targets = livingTargets().stream().limit(repeat).toList();
                 requireTarget(targets, "impulse target disappeared during cast wind-up");
                 List<LivingEntity> permitted = targets.stream()
                         .filter(target -> SpellSecurityPolicy.canAffectEntity(player, target)).toList();
                 if (permitted.isEmpty()) rejectPolicy("impulse target is protected by server policy");
+                double energy = Strike.energy(magnitude) / permitted.size();
                 for (LivingEntity target : permitted) {
-                    Vec3 vector = direction.equals("down") ? new Vec3(0, -magnitude, 0)
-                            : target.position().subtract(player.position()).normalize().scale(magnitude).add(0, .2, 0);
+                    Vec3 way = direction.equals("down") ? new Vec3(0, -1, 0)
+                            : target.position().subtract(player.position()).multiply(1, 0, 1).normalize().add(0, .2, 0).normalize();
+                    Vec3 vector = way.scale(Strike.push(energy, SpellStrikes.mass(target)));
                     impulses.add(new WorldEffect.Impulse(target.getStringUUID(),
-                            new Vector3(vector.x, vector.y, vector.z), 1));
+                            new Vector3(vector.x, vector.y, vector.z), energy, 1));
                 }
             }
-            NeoForgeVmService.applySemanticImpulses(player, impulses).ifPresent(outcome -> {
+            NeoForgeVmService.applySemanticImpulses(player, impulses, this::unspent).ifPresent(outcome -> {
                 throw new ExecutionRejection(outcome, "Semantic impulse target became unavailable");
             });
         }
 
+        /**
+         * A pool of energy around the caster. A blow has to use it up before it reaches the body, one for one, so it stops
+         * as much health as the same mana would have taken in an attack. A second one adds to what is left of the first.
+         */
         private void barrier() {
-            applyStatus(player, MobEffects.DAMAGE_RESISTANCE, duration, 1);
-            applyStatus(player, MobEffects.ABSORPTION, duration, 1);
-            player.playSound(SoundEvents.SHIELD_BLOCK, .8F, 1.3F);
+            float holds = player.getAbsorptionAmount() + (float) (Strike.energy(magnitude) / Strike.HEALTH);
+            int level = (int) Math.ceil(holds / 4 - 1e-4) - 1;
+            if (level > 255) rejectPolicy("The barrier cannot hold more");
+            if (level < 0) return;
+            var had = player.getEffect(MobEffects.ABSORPTION);
+            applyStatus(player, MobEffects.ABSORPTION, duration, had == null ? level : Math.max(level, had.getAmplifier()));
+            // The game gives whole steps of four. This is what was paid for.
+            player.setAbsorptionAmount(holds);
+            double energy = Strike.energy(magnitude);
+            if (persistentEffects != null) persistentEffects.stagePaid(() -> PaidBarrier.hold(player, energy));
+            SpellAuras.barrier(player, holds * Strike.HEALTH, cueElement(), duration);
+            ServerTraces.sound(player, SoundEvents.SHIELD_BLOCK, Strike.loudness(energy), 1.3F);
         }
 
         private BlockState thermalTarget(BlockPos pos) {
             if (!world.hasChunkAt(pos)) rejectUnloaded("Thermal target unloaded");
             BlockState state = world.getBlockState(pos);
-            if (!world.getWorldBorder().isWithinBounds(pos) || !state.isSolidRender(world, pos)
+            if (!world.getWorldBorder().isWithinBounds(pos) || !CarvedShape.solid(state, world, pos)
                     || !canModify(pos, state)) rejectPolicy("Thermal target is protected or unsuitable");
             return state;
         }
@@ -574,15 +684,35 @@ public final class SemanticSpellExecutor {
                 // A prepaid 0.08 units per scheduled tick, capped by the finite duration;
                 // only accepted attenuation on the payer debits this protection pool.
                 var ward = MotionCast.prepareCounterfield(player, hit.getBlockPos(), ticks, .08 * ticks);
-                settleEnergy(ward::validate, ward::publish, null);
+                settleEnergy(ward::validate, () -> {
+                    ward.publish();
+                    persistentEffects.stagePaid(ward::paid);
+                }, null);
                 return;
             }
-            if (!Energy.validField(energy)) rejectPolicy("Invalid anchored field geometry");
+            if (!Energy.validField(energy) || !Energy.validEmptyField(energy)) rejectPolicy("Invalid anchored field geometry");
             if (!Energy.validWidth(energy)) rejectPolicy("Invalid thermal channel width");
             if (!Energy.validExposedLink(energy)) rejectPolicy("Invalid exposed thermal route");
             if (energy.size() == 1 && energy.getFirst().op() == Energy.Op.BEAM) {
-                opticalBeam(energy.getFirst().amount(), anchor);
-                settleEnergy(() -> {}, () -> {}, anchor);
+                var storage = ThermalStorage.get(world);
+                long now = world.getGameTime();
+                opticalBeam(energy.getFirst().amount(), anchor, storage, now);
+                if (struck == null) {
+                    settleEnergy(() -> {}, () -> {}, anchor);
+                    return;
+                }
+                BlockPos pos = struck;
+                var state = world.getBlockState(pos);
+                var cell = storage.read(pos, state, now);
+                var contact = ThermalContact.plan(player, pos, now, cell, cell.withHeat(cell.heat() + absorbed));
+                settleEnergy(() -> {
+                    if (thermalTarget(pos) != state) rejectPolicy("The lit surface changed before settlement");
+                    contact.validate();
+                }, () -> {
+                    storage.write(pos, state, ThermalEnvironment.react(player, pos, contact.cell()), player);
+                    contact.publish();
+                    if (contact.drop() != null) ThermalContact.trace(world, Vec3.atBottomCenterOf(pos.above()).add(0, .04, 0), contact.spent());
+                }, anchor);
                 return;
             }
             if (anchor == null) {
@@ -609,7 +739,7 @@ public final class SemanticSpellExecutor {
                 for (var step : energy) motion.apply(step, Energy.AMBIENT);
                 motion.validate();
                 settleEnergy(motion::validate, () -> {
-                    int motionAxis = motion.publish();
+                    int motionAxis = publish(motion);
                     if (persistentEffects != null && motionAxis > 0)
                         persistentEffects.observeLesson(new TeachingLessons.Evidence(false, false, false, motionAxis));
                 }, anchor);
@@ -633,6 +763,14 @@ public final class SemanticSpellExecutor {
                 if (manaCoupled) coupledInputs.put(pos, cell);
                 return new Energy.Contact(cell, ThermalStorage.material(state));
             }, energy, motion, ambient);
+            boolean passesOnNewHeat = storage.arrivedNow(focus, now) && result.focus().heat() < before.heat()
+                    || result.cells().entrySet().stream().anyMatch(entry -> {
+                        var link = entry.getKey();
+                        BlockPos pos = focus.offset(link.x(), link.y(), link.z());
+                        return storage.arrivedNow(pos, now)
+                                && entry.getValue().heat() < storage.read(pos, states.get(pos), now).heat();
+                    });
+            if (passesOnNewHeat && persistentEffects != null && persistentEffects.waitForHeat()) throw new HeatStillArriving();
             motion.validate();
             if (!storage.room(states.keySet(), now)) rejectPolicy("Thermal site limit reached");
             if (result.lift() > 0 && (player.hasEffect(MobEffects.LEVITATION)
@@ -645,22 +783,32 @@ public final class SemanticSpellExecutor {
                     // The thermal solver has already debited the exact radiant output.
                     // Replace the local lamp, never duplicate that energy at both ends.
                     Vec3 outgoing = Vec3.atLowerCornerOf(normal.getNormal());
-                    traceBeam(result.light(), Vec3.atCenterOf(emitter).add(outgoing.scale(.501)), outgoing);
+                    traceBeam(result.light(), Vec3.atCenterOf(emitter).add(outgoing.scale(.501)), outgoing, storage, pos -> {
+                        if (pos.equals(focus)) return result.focus().heat();
+                        var offset = pos.subtract(focus);
+                        var touched = result.cells().get(new Energy.Offset(offset.getX(), offset.getY(), offset.getZ()));
+                        return touched != null ? touched.heat() : storage.read(pos, world.getBlockState(pos), now).heat();
+                    });
                 } else {
                     planLight(emitter.relative(normal), result.light() * 10);
                 }
             }
             if (result.pulseTicks() > 0) planPulse(focus.relative(surface), result.pulseTicks());
             if (result.lift() > 0) {
-                applyStatus(player, MobEffects.LEVITATION, result.lift() * 2, 0);
+                applyStatus(player, MobEffects.LEVITATION, result.lift(), 0);
             }
             var contacts = new java.util.LinkedHashMap<BlockPos, ThermalContact>();
-            contacts.put(focus, ThermalContact.plan(player, focus, now, before, result.focus()));
+            contacts.put(focus, ThermalContact.plan(player, focus, now, before, lit(focus, result.focus())));
             result.cells().forEach((link, cell) -> {
                 BlockPos pos = focus.offset(link.x(), link.y(), link.z());
                 var initial = storage.read(pos, states.get(pos), now);
-                contacts.put(pos, ThermalContact.plan(player, pos, now, initial, cell));
+                contacts.put(pos, ThermalContact.plan(player, pos, now, initial, lit(pos, cell)));
             });
+            if (struck != null && !contacts.containsKey(struck)) {
+                states.put(struck, thermalTarget(struck));
+                var initial = storage.read(struck, states.get(struck), now);
+                contacts.put(struck, ThermalContact.plan(player, struck, now, initial, lit(struck, initial)));
+            }
             Runnable validate = () -> {
                 motion.validate();
                 contacts.values().forEach(ThermalContact::validate);
@@ -677,7 +825,7 @@ public final class SemanticSpellExecutor {
                 if (pulseOutlet != null) validatePulseOutlet();
             };
             Runnable write = () -> {
-                int motionAxis = motion.publish();
+                int motionAxis = publish(motion);
                 boolean warmed = false;
                 boolean routed = false;
                 for (var entry : contacts.entrySet()) {
@@ -693,12 +841,17 @@ public final class SemanticSpellExecutor {
                     if (pos.equals(focus)) warmed = cell.heat() > oldHeat;
                     else if (cell.heat() != oldHeat) routed = true;
                 }
+                var coupling = result.manaCoupling();
+                if (persistentEffects != null && coupling != null && coupling.residualWaste() > 0)
+                    persistentEffects.leaveUnconverted(new PersistentEffectService.Batch.Unconverted(
+                            block.getLocation(), coupling.residualWaste(), coupling.declaredHeat()));
+                if (result.idle() > 0) unspent(block.getLocation(), result.idle());
                 if (persistentEffects != null) {
                     boolean transferred = routed && result.flows().values().stream().anyMatch(n -> n != 0);
                     persistentEffects.observeLesson(new TeachingLessons.Evidence(warmed, transferred, false, motionAxis));
                 }
                 contacts.forEach((pos, contact) -> {
-                    if (contact.drop() != null) ThermalContact.trace(world, Vec3.atBottomCenterOf(pos.above()).add(0, .04, 0));
+                    if (contact.drop() != null) ThermalContact.trace(world, Vec3.atBottomCenterOf(pos.above()).add(0, .04, 0), contact.spent());
                 });
             };
             settleEnergy(validate, write, anchor, () -> {
@@ -707,10 +860,11 @@ public final class SemanticSpellExecutor {
                 // without actual transport, retain the existing local cue.
                 if (result.flows().values().stream().noneMatch(delta -> delta != 0)) {
                     int difference = contacts.get(focus).cell().heat() - Energy.AMBIENT;
-                    ServerTraces.motes(world, block.getLocation(), PresentationParticleStyle.MOTES,
-                            difference < 0 ? PresentationElement.ICE : difference > 0
-                                    ? PresentationElement.FIRE : PresentationElement.ARCANE,
-                            .35F, Math.min(1F, .2F + Math.abs(difference) / 128F), 24);
+                    var felt = difference < 0 ? PresentationElement.ICE : difference > 0 ? PresentationElement.FIRE : PresentationElement.ARCANE;
+                    float strength = Math.min(1F, .2F + Math.abs(difference) / 128F);
+                    long id = ServerTraces.sign(world, vectorregnum.neoforge.presentation.WorldSignPayload.Kind.FELT, felt, block.getLocation(),
+                            block.getDirection(), strength);
+                    ServerTraces.motes(world, id, block.getLocation(), PresentationParticleStyle.MOTES, felt, .35F, strength, 24);
                 }
                 result.flows().forEach((link, delta) -> {
                     if (delta == 0) return;
@@ -729,7 +883,7 @@ public final class SemanticSpellExecutor {
             });
         }
 
-        private void opticalBeam(int budget, BlockPos anchor) {
+        private void opticalBeam(int budget, BlockPos anchor, ThermalStorage storage, long now) {
             Vec3 start = player.getEyePosition();
             Vec3 aim = player.getViewVector(1);
             if (anchor != null) {
@@ -741,10 +895,16 @@ public final class SemanticSpellExecutor {
                 start = Vec3.atBottomCenterOf(anchor.above()).add(0, .001, 0);
                 aim = new Vec3(0, 1, 0);
             }
-            traceBeam(budget, start, aim);
+            traceBeam(budget, start, aim, storage, pos -> storage.read(pos, world.getBlockState(pos), now).heat());
         }
 
-        private void traceBeam(int budget, Vec3 start, Vec3 aim) {
+        /** The cell with the light this cast sends into it added. */
+        private Energy.Cell lit(BlockPos pos, Energy.Cell cell) {
+            return pos.equals(struck) ? cell.withHeat(cell.heat() + absorbed) : cell;
+        }
+
+        private void traceBeam(int budget, Vec3 start, Vec3 aim, ThermalStorage storage,
+                java.util.function.ToIntFunction<BlockPos> heat) {
             var optics = new OpticalWorld(player);
             var trace = Optics.trace(new Vector3(start.x, start.y, start.z),
                     new Vector3(aim.x, aim.y, aim.z), budget, optics);
@@ -752,16 +912,25 @@ public final class SemanticSpellExecutor {
                     || trace.segments().isEmpty() || !optics.validate())
                 rejectPolicy("Optical route is unavailable");
             var endpoint = new BlockPos(trace.x(), trace.y(), trace.z());
-            if (trace.remaining() > 0 && world.isEmptyBlock(endpoint)) {
-                int ticks = Math.min(120, trace.remaining()) * 10;
-                planLight(endpoint, ticks);
+            int scattered = trace.remaining();
+            if (scattered > 0 && trace.struck() != null) {
+                var pos = new BlockPos(trace.struck().x(), trace.struck().y(), trace.struck().z());
+                var state = world.getBlockState(pos);
+                if (CarvedShape.solid(state, world, pos) && storage.room(java.util.Set.of(pos), world.getGameTime())) {
+                    absorbed = Math.min(OpticalWorld.absorbed(scattered, world, pos, state),
+                            Energy.CAPACITY - heat.applyAsInt(pos));
+                    if (absorbed > 0) struck = pos;
+                    scattered -= absorbed;
+                }
             }
+            if (scattered > 0 && ManaGlowBlock.empty(world.getBlockState(endpoint))) planLight(endpoint, Math.min(120, scattered) * 10);
+            dimmed = trace.dimmed();
             opticalVisual = () -> ServerTraces.optical(world, trace);
         }
 
         private void planLight(BlockPos pos, int ticks) {
             if (pendingLight != null || !world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(pos)
-                    || world.isOutsideBuildHeight(pos) || !world.isEmptyBlock(pos)
+                    || world.isOutsideBuildHeight(pos) || !ManaGlowBlock.empty(world.getBlockState(pos))
                     || !canModify(pos, world.getBlockState(pos)))
                 rejectPolicy("Light needs an empty permitted face");
             var light = TemporarySpellContent.mageLight();
@@ -772,6 +941,7 @@ public final class SemanticSpellExecutor {
                 if (!world.hasChunkAt(pos) || world.getBlockState(pos) != before || !canModify(pos, before)
                         || !world.setBlock(pos, light.defaultBlockState(), Block.UPDATE_ALL))
                     rejectPolicy("Light placement refused");
+                if (persistentEffects != null && ticks > 1) persistentEffects.blockPlaced(pos, light);
                 world.scheduleTick(pos, light, ticks);
             };
         }
@@ -794,7 +964,7 @@ public final class SemanticSpellExecutor {
                     (x, z) -> world.getChunkSource().getChunkNow(x, z) != null))
                 rejectUnloaded("Pulse outlet or its immediate neighbors unloaded");
             if (!world.getWorldBorder().isWithinBounds(pulseOutlet)
-                    || world.isOutsideBuildHeight(pulseOutlet) || !pulseOutletBefore.isAir()
+                    || world.isOutsideBuildHeight(pulseOutlet) || !ManaGlowBlock.empty(pulseOutletBefore)
                     || world.getBlockState(pulseOutlet) != pulseOutletBefore
                     || !canModify(pulseOutlet, pulseOutletBefore))
                 rejectPolicy("Pulse needs an empty permitted face");
@@ -814,9 +984,11 @@ public final class SemanticSpellExecutor {
                     if (!world.setBlock(pulseOutlet, signal.defaultBlockState(),
                             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE))
                         rejectPolicy("Pulse placement refused");
+                    if (persistentEffects != null && pulseDuration > 1) persistentEffects.blockPlaced(pulseOutlet, signal);
                     world.scheduleTick(pulseOutlet, signal, pulseDuration);
                 }
                 write.run();
+                for (var part : dimmed) LooseMana.get(world).lit(new BlockPos(part.at().x(), part.at().y(), part.at().z()), part.units());
                 if (pulseOutlet != null) {
                     try {
                         world.updateNeighborsAt(pulseOutlet, TemporarySpellContent.oracleSignal());
@@ -855,18 +1027,30 @@ public final class SemanticSpellExecutor {
             }
         }
 
+        private int publish(MotionCast motion) {
+            int axis = motion.publish();
+            if (persistentEffects != null) motion.leaveUnspent(persistentEffects);
+            return axis;
+        }
+
+        /** Energy that found nothing to do. It spills where it was sent once the cast has been paid for. */
+        private void unspent(Vec3 at, double mana) {
+            if (persistentEffects != null) persistentEffects.leaveUnspent(at, mana);
+        }
+
         private void placeLight() {
             if (block == null) rejectUnloaded("block target disappeared during cast wind-up");
             BlockPos pos = block.getBlockPos().relative(block.getDirection());
-            placeLightAt(pos, duration);
+            int ticks = durationConfigured ? duration : SemanticCostModel.DEFAULT_TICKS, level = ManaLight.lamp(magnitude);
+            if (level > 0 && !placeLightAt(pos, level, ticks)) unspent(Vec3.atCenterOf(pos), SemanticCostModel.light(magnitude, ticks));
         }
 
-        private boolean placeLightAt(BlockPos pos, int ticks) {
+        private boolean placeLightAt(BlockPos pos, int level, int ticks) {
             if (!world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(pos)
-                    || !world.isEmptyBlock(pos) || !canModify(pos, world.getBlockState(pos))) return false;
+                    || !ManaGlowBlock.empty(world.getBlockState(pos)) || !canModify(pos, world.getBlockState(pos))) return false;
             var light = TemporarySpellContent.mageLight();
             prepareBlock(pos, light, ticks);
-            if (!world.setBlock(pos, light.defaultBlockState(), Block.UPDATE_ALL)) return false;
+            if (!world.setBlock(pos, light.defaultBlockState().setValue(MageLightBlock.LEVEL, level), Block.UPDATE_ALL)) return false;
             world.scheduleTick(pos, light, ticks);
             trackBlock(pos, light, ticks);
             return true;
@@ -886,28 +1070,40 @@ public final class SemanticSpellExecutor {
                     }
                     BlockPos pos = positions.next();
                     examined++;
-                    if (!world.hasChunkAt(pos)) continue;
+                    if (pos.distSqr(player.blockPosition()) > radius * radius || !world.hasChunkAt(pos)) continue;
                     BlockState state = world.getBlockState(pos);
                     if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)
                             && canModify(pos, state)) crops.add(pos.immutable());
                 }
+                List<BlockPos> harvested = new ArrayList<>();
                 for (BlockPos pos : crops) {
                     if (!world.hasChunkAt(pos)) continue;
                     BlockState state = world.getBlockState(pos);
                     if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)
-                            && canModify(pos, state)) world.destroyBlock(pos, true, player);
+                            && canModify(pos, state) && world.destroyBlock(pos, true, player)) harvested.add(pos);
                 }
+                SpellBursts.blocks(world, SpellBurstPayload.Kind.BROKEN, cueElement(), player.blockPosition(), harvested);
                 return;
             }
             if (block == null) rejectUnloaded("block target disappeared during cast wind-up");
             BlockPos center = block.getBlockPos(); int maximum = Math.min(64, (int) Math.pow(radius + 1, 3));
-            int broken = 0; int r = Math.min(3, (int) Math.ceil(radius / 2));
-            for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, -r, -r), center.offset(r, r, r))) {
+            List<BlockPos> broken = new ArrayList<>(); int r = Math.min(3, (int) Math.ceil(radius / 2));
+            double left = Strike.energy(magnitude);
+            // From the middle outward. The energy breaks what is nearest and goes no further than it lasts.
+            for (BlockPos pos : BlockPos.betweenClosedStream(center.offset(-r, -r, -r), center.offset(r, r, r)).map(BlockPos::immutable)
+                    .sorted(Comparator.comparingDouble(pos -> pos.distSqr(center))).toList()) {
                 if (!world.hasChunkAt(pos)) continue;
                 BlockState state = world.getBlockState(pos);
-                if (!state.isAir() && state.getDestroySpeed(world, pos) >= 0 && world.getBlockEntity(pos) == null
-                        && canModify(pos, state) && world.destroyBlock(pos, true, player) && ++broken >= maximum) break;
+                if (state.isAir() || state.getDestroySpeed(world, pos) < 0 || world.getBlockEntity(pos) != null || !canModify(pos, state)) continue;
+                double bonds = Matter.bonds(state.getDestroySpeed(world, pos));
+                if (bonds > left + 1e-6) break;
+                if (!world.destroyBlock(pos, true, player)) continue;
+                left -= bonds;
+                broken.add(pos);
+                if (broken.size() >= maximum) break;
             }
+            unspent(Vec3.atCenterOf(center), left);
+            SpellBursts.blocks(world, SpellBurstPayload.Kind.BROKEN, cueElement(), center, broken);
         }
 
         private void transmute(String into) {
@@ -915,9 +1111,13 @@ public final class SemanticSpellExecutor {
             if (!into.equals("minecraft:stone")) return;
             BlockPos pos = block.getBlockPos();
             if (!world.hasChunkAt(pos)) rejectUnloaded("transmutation target unloaded");
-            BlockState old = world.getBlockState(pos);
-            if (!old.isAir() && old.getDestroySpeed(world, pos) >= 0 && world.getBlockEntity(pos) == null
-                    && canModify(pos, old)) world.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            BlockState old = world.getBlockState(pos), stone = Blocks.STONE.defaultBlockState();
+            double energy = Strike.energy(magnitude), bonds = old.getDestroySpeed(world, pos) < 0 ? Double.POSITIVE_INFINITY
+                    : Matter.remade(old.getDestroySpeed(world, pos), stone.getDestroySpeed(world, pos));
+            boolean changed = !old.isAir() && old != stone && bonds <= energy + 1e-6 && world.getBlockEntity(pos) == null
+                    && canModify(pos, old) && world.setBlock(pos, stone, Block.UPDATE_ALL);
+            unspent(Vec3.atCenterOf(pos), changed ? energy - bonds : energy);
+            if (changed) SpellBursts.blocks(world, SpellBurstPayload.Kind.CHANGED, cueElement(), pos, List.of(pos));
         }
 
         private void particles(String style) {
@@ -928,21 +1128,19 @@ public final class SemanticSpellExecutor {
                         .limit(targetLimit)
                         .map(entity -> entity.position().add(0, entity.getBbHeight() * .5, 0))
                         .toList();
-                ServerTraces.perception(player, points, PresentationParticleStyle.SPARK,
-                        PresentationElement.ARCANE, 0.35F, 0.8F, 12);
+                ServerTraces.perception(player, PresentationTraceKind.SENSED_BODY, points, .35F, SENSED_TICKS);
             } else if (style.equals("vein_trace")) {
-                List<Vec3> ores = new ArrayList<>(32);
+                List<BlockPos> ores = new ArrayList<>();
                 BlockPos center = player.blockPosition(); int r = Math.min(12, (int) radius);
                 for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, -r, -r), center.offset(r, r, r))) {
-                    if (!world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(pos)) continue;
-                    BlockState sample = world.getBlockState(pos);
-                    if (isOre(sample) && canModify(pos, sample)) {
-                        ores.add(new Vec3(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5));
-                        if (ores.size() >= 32) break;
-                    }
+                    if (pos.distSqr(center) > radius * radius || !world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(pos)) continue;
+                    if (isOre(world.getBlockState(pos))) ores.add(pos.immutable());
                 }
-                ServerTraces.perception(player, ores, PresentationParticleStyle.SPARK,
-                        PresentationElement.ARCANE, 0.35F, 0.7F, 14);
+                // The nearest 32, not whichever corner of the cube is read first.
+                ServerTraces.perception(player, PresentationTraceKind.SENSED_BLOCK, ores.stream()
+                        .sorted(Comparator.comparingDouble(pos -> pos.distSqr(center)))
+                        .filter(pos -> canModify(pos, world.getBlockState(pos)))
+                        .limit(32).map(Vec3::atCenterOf).toList(), .5F, SENSED_TICKS);
             } else {
                 // All other Render styles are deliberately cosmetic and bounded.
                 ServerTraces.ring(world, player.position().add(0, .05, 0),
@@ -958,7 +1156,7 @@ public final class SemanticSpellExecutor {
             int ticks = SemanticSchema.integer(step.operands(), "ticks");
             List<ServerPlayer> targets = nearestEntities(cappedEntities(world, ServerPlayer.class,
                             player.getBoundingBox().inflate(range), target -> target != player
-                                    && target.isAlive()
+                                    && target.isAlive() && SpellReach.around(player, range, target)
                                     && SpellSecurityPolicy.canAffectEntity(player, target)),
                     player.position(), 1);
             if (targets.isEmpty()) rejectUnloaded("forced-attention target disappeared during cast");
@@ -982,29 +1180,34 @@ public final class SemanticSpellExecutor {
         private void redstone(int strength) {
             // The signal itself reveals presence. Apply the same observation rules
             // as a private outline before allowing any public output. Bound the ray work.
-            if (strength == 0 || (!force && hostiles(player, radius, 32).stream().noneMatch(this::canPerceive)))
+            int lifetime = Math.max(OracleSignalBlock.LIFETIME_TICKS, duration);
+            if (strength == 0) return;
+            if (!force && hostiles(player, radius, 32).stream().noneMatch(this::canPerceive)) {
+                unspent(player.position(), Energy.signal(strength, lifetime));
                 return;
+            }
             for (Direction direction : Direction.Plane.HORIZONTAL) {
                 BlockPos pos = player.blockPosition().relative(direction);
-                if (world.hasChunkAt(pos) && world.isEmptyBlock(pos) && SpellSecurityPolicy.canModifyBlock(player, pos,
+                if (world.hasChunkAt(pos) && ManaGlowBlock.empty(world.getBlockState(pos)) && SpellSecurityPolicy.canModifyBlock(player, pos,
                         world.getBlockState(pos))) {
-                    int lifetime = Math.max(OracleSignalBlock.LIFETIME_TICKS, duration);
                     prepareBlock(pos, TemporarySpellContent.oracleSignal(), lifetime);
-                    if (world.setBlock(pos, TemporarySpellContent.oracleSignal().defaultBlockState(),
+                    if (world.setBlock(pos, TemporarySpellContent.oracleSignal().defaultBlockState().setValue(OracleSignalBlock.POWER, strength),
                             Block.UPDATE_ALL)) {
                         world.scheduleTick(pos, TemporarySpellContent.oracleSignal(), lifetime);
                         trackBlock(pos, TemporarySpellContent.oracleSignal(), lifetime);
+                        ServerTraces.placed(player, Vec3.atCenterOf(pos));
                         return;
                     }
                 }
             }
+            unspent(player.position(), Energy.signal(strength, lifetime));
         }
 
         private boolean canModify(BlockPos pos, BlockState state) {
             return SpellSecurityPolicy.canModifyBlock(player, pos, state);
         }
 
-        private void applyStatus(LivingEntity target,
+        private boolean applyStatus(LivingEntity target,
                 net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect,
                 int ticks, int amplifier) {
             if (persistentEffects != null && ticks > 1) {
@@ -1014,6 +1217,7 @@ public final class SemanticSpellExecutor {
             if (applied && persistentEffects != null && ticks > 1) {
                 persistentEffects.trackStatus(target, effect.value(), amplifier, ticks);
             }
+            return applied;
         }
 
         private void trackBlock(BlockPos pos, Block expected, int ticks) {
@@ -1085,12 +1289,19 @@ public final class SemanticSpellExecutor {
         }).orElse(Double.POSITIVE_INFINITY);
     }
 
-    static void verifySpatialBudget(ServerPlayer player, List<SemanticInstruction> steps, double paid) {
+    /** Rechecks a paid jump where the caster now stands and aims. Returns the price it really needs. */
+    static double verifySpatialBudget(ServerPlayer player, List<SemanticInstruction> steps, double paid) {
         long jumps = steps.stream().filter(s -> s.opcode() == SemanticOpcode.TELEPORT_CASTER).count();
-        if (jumps > 1 || (jumps == 1 && teleportSurcharge(player) > paid)) {
-            throw new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED,
-                    "Teleport exceeds the reserved spatial cost");
-        }
+        if (jumps == 0) return 0;
+        if (jumps > 1) throw new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED, "Only one jump is allowed");
+        double needed = teleportSurcharge(player);
+        // An unloaded path is the server's failure, so it still refunds. Everything else blocked the jump.
+        if (!Double.isFinite(needed) && loadedRay(player, SEMANTIC_RAYCAST_RANGE)
+                .filter(hit -> player.serverLevel().hasChunkAt(hit.getBlockPos().relative(hit.getDirection()))).isEmpty())
+            throw new ExecutionRejection(ResourceEscrow.Outcome.UNLOADED_TARGET, "Jump path is not loaded");
+        if (needed > paid) throw new ExecutionRejection(ResourceEscrow.Outcome.JUMP_BLOCKED,
+                "The landing is blocked or farther than the paid distance");
+        return needed;
     }
 
     private static java.util.Optional<BlockHitResult> blockHit(ServerPlayer player, double range) {
@@ -1131,7 +1342,8 @@ public final class SemanticSpellExecutor {
     }
     private static List<Monster> hostiles(ServerPlayer player, double radius, int maximum) {
         return nearestEntities(cappedEntities(player.serverLevel(), Monster.class,
-                        player.getBoundingBox().inflate(radius), Entity::isAlive),
+                        player.getBoundingBox().inflate(radius),
+                        body -> body.isAlive() && SpellReach.around(player, radius, body)),
                 player.position(), maximum);
     }
 

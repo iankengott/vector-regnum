@@ -41,7 +41,7 @@ import vectorregnum.neoforge.PlayerAttachmentContent;
 import vectorregnum.neoforge.TemporarySpellContent;
 import vectorregnum.neoforge.ThermalStorage;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 @GameTestHolder("vector_regnum")
@@ -278,7 +278,7 @@ public final class TeachingLessonsGameTests {
     public void onlyLoadedVisiblePermittedShelvesOfferAnOptionalClue(GameTestHelper test) {
         var player = player(test);
         var world = test.getLevel();
-        var claimData = ClaimSavedData.get(world);
+        var claimData = SpellGroundTrial.get(world);
         var claimOwner = UUID.randomUUID();
         record Lane(BlockPos shelf, BlockPos wall, Vec3 feet, ClaimLedger.ClaimKey key,
                     net.minecraft.world.level.block.state.BlockState oldShelf,
@@ -767,7 +767,7 @@ public final class TeachingLessonsGameTests {
         var villager = test.spawn(EntityType.VILLAGER, new BlockPos(4, 2, 2));
         var wallLow = new BlockPos(3, 2, 2);
         var wallHigh = wallLow.above();
-        var claimData = ClaimSavedData.get(test.getLevel());
+        var claimData = SpellGroundTrial.get(test.getLevel());
         var original = claimData.ledger();
         try {
             villager.setNoAi(true);

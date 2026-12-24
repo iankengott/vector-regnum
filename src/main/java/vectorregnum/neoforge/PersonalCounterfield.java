@@ -30,6 +30,8 @@ final class PersonalCounterfield {
     private final Vec3 origin;
     private final long expires;
     private double remaining;
+    private final double pool, energy;
+    private boolean paid;
 
     private PersonalCounterfield(Activation activation) {
         owner = activation.owner;
@@ -39,7 +41,8 @@ final class PersonalCounterfield {
         origin = activation.origin;
         // MotionCast runs before VM publication. The first covered tick is the next one.
         expires = world.getGameTime() + 1 + activation.ticks;
-        remaining = activation.prepaidMomentum;
+        remaining = pool = activation.prepaidMomentum;
+        energy = Energy.Op.COUNTERFIELD.energy(activation.ticks);
     }
 
     private static void require(boolean ok) {
@@ -62,7 +65,7 @@ final class PersonalCounterfield {
                 || !world.getWorldBorder().isWithinBounds(owner.blockPosition())
                 || !SpellSecurityPolicy.canAffectEntity(owner, owner)) return false;
         return support != null && scopeState(world, scope) == support
-                && support.isSolidRender(world, scope) && SpellSecurityPolicy.canModifyBlock(owner, scope, support);
+                && CarvedShape.solid(support, world, scope) && SpellSecurityPolicy.canModifyBlock(owner, scope, support);
     }
 
     static final class Activation {
@@ -73,7 +76,7 @@ final class PersonalCounterfield {
         private final Vec3 origin;
         private final int ticks;
         private final double prepaidMomentum;
-        private boolean published;
+        private PersonalCounterfield published;
 
         Activation(ServerPlayer owner, BlockPos scope, int ticks, double prepaidMomentum) {
             world = owner.serverLevel();
@@ -91,16 +94,23 @@ final class PersonalCounterfield {
         }
 
         void validate() {
-            require(!published && eligible(owner, world, scope, support, origin));
+            require(published == null && eligible(owner, world, scope, support, origin));
             prune();
             require(!ACTIVE.containsKey(owner.getUUID()) && ACTIVE.size() < MAX_ACTIVE);
         }
 
         void publish() {
             validate();
-            ACTIVE.put(owner.getUUID(), new PersonalCounterfield(this));
-            published = true;
+            var field = new PersonalCounterfield(this);
+            ACTIVE.put(owner.getUUID(), field);
+            // It holds only while its owner stays within reach of where they cast it, so they see that edge.
+            SpellAuras.reach(world, owner.position(), Math.sqrt(RADIUS_SQUARED), () -> field.remaining / field.pool, vectorregnum.core.presentation.PresentationElement.ARCANE, -1, ticks + 1, owner,
+                    () -> ACTIVE.get(owner.getUUID()) == field && field.active());
+            published = field;
         }
+
+        /** The cast has really been paid. What the field does not use up is let go when it ends. */
+        void paid() { published.paid = true; }
     }
 
     private boolean active() {
@@ -118,9 +128,26 @@ final class PersonalCounterfield {
         remaining = Math.max(0, remaining - CounterfieldAttenuation.committed(reserved, acceptedFraction));
     }
 
-    static void prune() { ACTIVE.values().removeIf(field -> !field.active()); }
+    private void end() {
+        if (paid) LooseMana.get(world).spill(origin, energy * remaining / pool);
+        remaining = 0;
+    }
 
-    static void cancel(UUID owner) { ACTIVE.remove(owner); }
+    static void prune() {
+        ACTIVE.values().removeIf(field -> {
+            if (field.active()) return false;
+            field.end();
+            return true;
+        });
+    }
 
-    static void clear() { ACTIVE.clear(); }
+    static void cancel(UUID owner) {
+        var field = ACTIVE.remove(owner);
+        if (field != null) field.end();
+    }
+
+    static void clear() {
+        ACTIVE.values().forEach(PersonalCounterfield::end);
+        ACTIVE.clear();
+    }
 }

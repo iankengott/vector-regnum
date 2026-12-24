@@ -34,7 +34,7 @@ import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.NeoForgeVmService;
 import vectorregnum.neoforge.VectorRegnumMod;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 import vectorregnum.neoforge.progression.CarriedManaStockCodec.Cell;
@@ -122,6 +122,7 @@ public final class CarriedManaWorldBackingGameTests {
                 test.assertTrue(scene.read() == installed && scene.dryPad(),
                         "restored authority reads the exact same private committed row at the same real contacts");
                 test.assertTrue(scene.fixture.close(scene.actor) && scene.fixture.read(scene.actor).isEmpty()
+                                && !backing.authorizes(installed)
                                 && backing.current().orElseThrow() == installed && !backing.isDirty(),
                         "retiring the fixture does not publish or dirty the in-memory backing");
                 scene.close();
@@ -161,8 +162,8 @@ public final class CarriedManaWorldBackingGameTests {
             BlockPos selected = null;
             for (int band = 0; band < 5; band++) {
                 var site = new BlockPos(x, at.getY() + 2 + 7 * band, z);
-                if (dryPad(site) && ClaimSavedData.get(world).ledger().at(key(site)).isEmpty()
-                        && ClaimSavedData.get(world).ledger().at(key(site.south())).isEmpty()) {
+                if (dryPad(site) && SpellGroundTrial.get(world).ledger().at(key(site)).isEmpty()
+                        && SpellGroundTrial.get(world).ledger().at(key(site.south())).isEmpty()) {
                     selected = site;
                     break;
                 }
@@ -261,7 +262,7 @@ public final class CarriedManaWorldBackingGameTests {
 
         void claimA() {
             var contact = key(a);
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             test.assertTrue(data.ledger().at(contact).isEmpty(), "only touch an unused claim key");
             var change = data.ledger().claim(contact, claimant, "", ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(change.accepted() && data.replace(change.ledger()), "temporary foreign claim is installed");
@@ -272,7 +273,7 @@ public final class CarriedManaWorldBackingGameTests {
 
         void release() {
             if (claim == null) return;
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             var change = data.ledger().release(claim, claimant, false);
             test.assertTrue(change.accepted() && data.replace(change.ledger()), "release only this fixture's claim");
             claim = null;

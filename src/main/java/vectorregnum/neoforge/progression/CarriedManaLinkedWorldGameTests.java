@@ -70,6 +70,11 @@ public final class CarriedManaLinkedWorldGameTests {
     @GameTest(templateNamespace = TRIAL_NAMESPACE, template = "empty", timeoutTicks = 40,
             batch = "finite_carrier_linked_contacts_isolated")
     public static void heldFixtureTokenFollowsCommittedRowsButDropDoesNotMovePriorStock(GameTestHelper test) {
+        String phase = System.getenv("VR_CARRIER_CHECKPOINT");
+        if (phase != null && !phase.equals("write")) {
+            verifySuspended(test, phase);
+            return;
+        }
         var scene = new Scene(test);
         scene.guard(() -> {
             scene.setup();
@@ -123,12 +128,56 @@ public final class CarriedManaLinkedWorldGameTests {
                             scene.intactAfterDenial(settled, previousRecord);
                             scene.close();
                             scene.assertOriginalInventories();
+                            if ("write".equals(phase)) checkpoint(scene);
                             test.succeed();
                         });
                     });
                 });
             });
         });
+    }
+
+    // Exclusive to the opt-in GameTest namespace. The first JVM reports the
+    // independently provisioned identities and sites to the test runner. The
+    // next JVM receives them from the runner, never from the saved stock row.
+    private static void checkpoint(Scene scene) {
+        var p = scene.provision;
+        var storage = scene.world.getDataStorage();
+        String key = "vector_regnum_trial_" + p.bootstrap();
+        scene.test.assertTrue(storage.get(CarriedManaTrialSavedData.factory(p), key) == null,
+                "unique checkpoint key must not replace an existing row");
+        storage.set(key, scene.backing);
+        scene.backing.setDirty();
+        storage.save();
+        VectorRegnumMod.LOGGER.info("CARRIER_PROVISION={},{},{},{},{},{},{},{},{}",
+                p.owner(), p.token(), p.bootstrap(), p.first().x(), p.first().y(), p.first().z(),
+                p.second().x(), p.second().y(), p.second().z());
+    }
+
+    private static void verifySuspended(GameTestHelper test, String receipt) {
+        test.assertTrue(receipt.length() <= 192, "bounded carrier receipt");
+        String[] fields = receipt.split(",", -1);
+        test.assertTrue(fields.length == 9, "expected three identities and two positions");
+        var world = test.getLevel();
+        var p = new Provision(UUID.fromString(fields[0]), UUID.fromString(fields[1]), UUID.fromString(fields[2]),
+                world.dimension().location().toString(), receiptCell(fields, 3), receiptCell(fields, 6),
+                8192, 8192, 8192, 0, 0, 0, ISSUED_Q);
+        var storage = world.getDataStorage();
+        String key = "vector_regnum_trial_" + p.bootstrap();
+        var data = storage.get(CarriedManaTrialSavedData.factory(p), key);
+        test.assertTrue(data != null, "the previous process saved the complete stock row");
+        var row = data.current().orElseThrow();
+        test.assertValueEqual(row, new Row(p, 3, 382, 3872, 354), "exact third revision after server restart");
+        test.assertTrue(!data.authorizes(row) && !data.replaceExact(row, new Row(p, 4, 380, 3872, 356))
+                        && data.current().orElseThrow() == row && !data.isDirty(),
+                "restored stock is suspended even with the exact prior and a conserved successor");
+        VectorRegnumMod.LOGGER.info("CARRIER_SUSPENDED={} revision=3 quanta={}", p.bootstrap(), ISSUED_Q);
+        test.succeed();
+    }
+
+    private static Cell receiptCell(String[] fields, int start) {
+        return new Cell(Integer.parseInt(fields[start]), Integer.parseInt(fields[start + 1]),
+                Integer.parseInt(fields[start + 2]));
     }
 
     private record Connected(ServerPlayer actor, EmbeddedChannel connection, int selection, List<ItemStack> inventory) {}
@@ -222,6 +271,14 @@ public final class CarriedManaLinkedWorldGameTests {
             tokenCopy = token.copy();
             inv.setItem(ownerSlot, token);
             inventoryEpoch = inv.getTimesChanged();
+            // Attempt replay before the live issue reaches either uniqueness registry.
+            var restored = CarriedManaTrialSavedData.restore(provision,
+                    backing.save(new CompoundTag(), world.registryAccess())).orElseThrow();
+            var replay = restored.current().orElseThrow();
+            test.assertTrue(replay.equals(row) && !restored.isDirty()
+                            && CarriedManaFixtureStackLease.bind(owner(), provision, restored, replay, token).isEmpty()
+                            && CarriedManaWorldFixture.openBacked(owner(), provision, replay, restored).isEmpty(),
+                    "a restored opening cannot claim the real token or open the two loaded contacts");
             lease = CarriedManaFixtureStackLease.bind(owner(), provision, backing, row, token).orElseThrow();
             test.assertTrue(lease.currentFor(owner()) && backing.current().orElseThrow() == row && !backing.isDirty(),
                     "exact item preflight alone neither installs nor dirties a private stock revision");
@@ -255,7 +312,9 @@ public final class CarriedManaLinkedWorldGameTests {
         }
 
         void intactAfterDenial(Row settled, byte[] saved) {
-            test.assertTrue(backing.current().orElseThrow() == settled && !backing.isDirty()
+            test.assertTrue(!backing.authorizes(settled)
+                            && !backing.replaceExact(settled, new Row(provision, 4, 380, 3872, 356))
+                            && backing.current().orElseThrow() == settled && !backing.isDirty()
                             && Arrays.equals(saved, bytes()) && padLoaded(first),
                     "denial cannot change last exact private revision, complete numeric bytes, or dirty bit");
             stocks(detached(saved), 3, 382, 3872, 354);

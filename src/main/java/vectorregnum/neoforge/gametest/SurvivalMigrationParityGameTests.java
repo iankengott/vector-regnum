@@ -66,7 +66,8 @@ public final class SurvivalMigrationParityGameTests {
         step(cleanup, () -> {
             t.assertTrue(ProgressionData.get(fresh).ids().isEmpty(), "new player has no retired research");
             t.assertValueEqual(0.0, ManaData.available(fresh), "new player starts without mana");
-            ManaData.setForTesting(fresh, CAPACITY, 0);
+            // Whoever reached the old limit gets what their shards give now, like everybody else.
+            ManaData.setForTesting(fresh, 3 * CAPACITY, 0);
             fresh.setData(PlayerAttachmentContent.MANA_AFFINITY, "ICE");
             fresh.setData(PlayerAttachmentContent.NATURAL_ELEMENT, "FIRE");
             loadLegacySave(t, migrated);

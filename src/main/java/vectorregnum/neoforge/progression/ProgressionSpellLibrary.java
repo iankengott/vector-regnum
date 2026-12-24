@@ -45,14 +45,14 @@ public final class ProgressionSpellLibrary {
 
             spell("aegis_shell", "Aegis Shell", SpellCategory.DEFENSE, 2, 155,
                     op(ORIGIN_SELF), op(ELEMENT_ARCANE), op(SHAPE_BARRIER),
-                    number(SET_RADIUS, "blocks", 2.5), number(SET_DURATION, "ticks", 120), op(EXECUTE)),
+                    number(SET_MAGNITUDE, "power", 2), number(SET_DURATION, "ticks", 120), op(EXECUTE)),
             spell("kinetic_ward", "Kinetic Ward", SpellCategory.DEFENSE, 3, 210,
                     op(ORIGIN_SELF), number(SELECT_NEARBY_ENTITIES, "radius", 4), op(FILTER_HOSTILE),
                     number(SET_MAGNITUDE, "power", 2.5), text(APPLY_IMPULSE, "direction", "away"),
                     number(SET_DURATION, "ticks", 80), op(EXECUTE)),
             spell("stone_aegis", "Stone Aegis", SpellCategory.DEFENSE, 2, 150,
                     op(ORIGIN_SELF), op(ELEMENT_EARTH), op(SHAPE_BARRIER),
-                    number(SET_RADIUS, "blocks", 2.5), number(SET_DURATION, "ticks", 160),
+                    number(SET_MAGNITUDE, "power", 2), number(SET_DURATION, "ticks", 160),
                     op(EXECUTE)),
 
             spell("vector_step", "Vector Step", SpellCategory.MOVEMENT, 1, 65,
@@ -65,12 +65,12 @@ public final class ProgressionSpellLibrary {
                     op(TELEPORT_CASTER), op(EXECUTE)),
 
             spell("mage_light", "Mage Light", SpellCategory.UTILITY, 1, 30,
-                    op(RAYCAST_BLOCK), number(SET_DURATION, "ticks", 1200), op(PLACE_LIGHT), op(EXECUTE)),
+                    op(RAYCAST_BLOCK), number(SET_MAGNITUDE, "power", .4), number(SET_DURATION, "ticks", 1200), op(PLACE_LIGHT), op(EXECUTE)),
             spell("excavate", "Excavate", SpellCategory.UTILITY, 2, 180,
-                    op(RAYCAST_BLOCK), number(SET_RADIUS, "blocks", 2), text(BREAK_BLOCKS, "mode", "safe"),
+                    op(RAYCAST_BLOCK), number(SET_RADIUS, "blocks", 2), number(SET_MAGNITUDE, "power", 4), text(BREAK_BLOCKS, "mode", "safe"),
                     op(EXECUTE)),
             spell("stoneweave", "Stoneweave", SpellCategory.UTILITY, 2, 130,
-                    op(RAYCAST_BLOCK), text(TRANSMUTE_BLOCK, "into", "minecraft:stone"), op(EXECUTE)),
+                    op(RAYCAST_BLOCK), number(SET_MAGNITUDE, "power", 1.6), text(TRANSMUTE_BLOCK, "into", "minecraft:stone"), op(EXECUTE)),
 
             spell("life_sense", "Life Sense", SpellCategory.DETECTION, 1, 70,
                     op(ORIGIN_SELF), number(SELECT_NEARBY_ENTITIES, "radius", 16), op(FILTER_LIVING),

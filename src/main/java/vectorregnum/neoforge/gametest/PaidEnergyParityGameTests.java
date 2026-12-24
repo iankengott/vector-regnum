@@ -246,9 +246,9 @@ public final class PaidEnergyParityGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 95, batch = "parity_individual_ritual_energy")
-    public void offeringBackedIndividualRitualWorksButPooledEnergyDoesNot(GameTestHelper t) {
+    public void offeringBackedIndividualRitualWorksButCopiesOfEnergyDoNot(GameTestHelper t) {
         var p = setup(t);
-        t.assertValueEqual(0, command(t, p, "ritual create split 500 0 100"), "unsupported pooled design refused");
+        t.assertValueEqual(0, command(t, p, "ritual create replicate 500 0 100"), "copies of a heater refused");
         balance(t, p, FUNDS, "refused pooled design took no funds");
         p.getInventory().add(new ItemStack(Items.QUARTZ));
         ok(t, p, "reagents stage offering 1");

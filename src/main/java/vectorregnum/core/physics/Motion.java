@@ -55,21 +55,38 @@ public final class Motion {
             return impulse(change.scaled(1 / inverse()));
         }
 
+        /** Braking rubs all of the lost motion into heat. What the store cannot hold leaves with the air. */
         public Exchange capture(int percent, int heat) {
             var next = drag(percent);
-            int recovered = (int) Math.floor(Math.max(0, energy() - next.energy()) * .75);
+            int recovered = (int) Math.floor(Math.max(0, energy() - next.energy()) + 1e-9);
             return new Exchange(next, Math.min(Energy.CAPACITY, heat + recovered));
         }
 
         public Exchange drive(Vector3 axis, int amount, int heat) {
             int available = Math.max(0, Math.min(amount, heat - Energy.AMBIENT));
-            var next = push(axis, 1.5, available * .75);
+            if (available == 0) return new Exchange(this, heat);
+            var next = push(axis, 1.5, HeatEngine.work(heat, heat - available));
             if (next == this) return new Exchange(this, heat);
-            int spent = Math.clamp((int) Math.ceil((next.energy() - energy()) / .75), 1, available);
+            int spent = Math.max(1, HeatEngine.fuel(heat, available, next.energy() - energy()));
             return new Exchange(next, heat - spent);
         }
     }
 
     public record Exchange(Frame frame, int heat) {}
+
+    /** What a body moves with, in mana. */
+    public static double kinetic(double mass, double speed) { return 16 * mass * speed * speed; }
+
+    /**
+     * How much of a change of velocity this energy can bring about, from 0 to 1. Only motion that is added has to be
+     * paid for. A body that is braked gives its motion up.
+     */
+    public static double affordable(double mass, Vector3 velocity, Vector3 change, double energy) {
+        if (!(mass > 0) || !(energy >= 0) || !Double.isFinite(mass)) throw new IllegalArgumentException("Invalid force budget");
+        double square = dot(change, change), along = dot(velocity, change), most = energy / (16 * mass);
+        if (square + 2 * along <= most) return 1;
+        return Math.clamp((Math.sqrt(along * along + square * most) - along) / square, 0, 1);
+    }
+
     private static double dot(Vector3 a, Vector3 b) { return a.x()*b.x()+a.y()*b.y()+a.z()*b.z(); }
 }

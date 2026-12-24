@@ -14,6 +14,8 @@ public final class ManaCrystalNodeBlockEntity extends BlockEntity {
 
     private int rechargeProgressTicks;
     private int growthProgressTicks;
+    /** Looked at every minute. Crystals from older worlds were looked at once a day. */
+    private boolean watched;
 
     public ManaCrystalNodeBlockEntity(BlockPos pos, BlockState state) {
         super(ProgressionContent.MANA_CRYSTAL_NODE_ENTITY.get(), pos, state);
@@ -32,8 +34,11 @@ public final class ManaCrystalNodeBlockEntity extends BlockEntity {
     public void setProgress(ManaSourceGrowthRules.SourceState state) {
         rechargeProgressTicks = state.rechargeProgressTicks();
         growthProgressTicks = state.growthProgressTicks();
+        watched = true;
         setChanged();
     }
+
+    boolean watched() { return watched; }
 
     @Override
     public void onLoad() {
@@ -46,6 +51,10 @@ public final class ManaCrystalNodeBlockEntity extends BlockEntity {
                         state.setValue(ManaCrystalNodeBlock.AFFINITY, affinity.canonical()),
                         Block.UPDATE_ALL);
             }
+            // Crafted crystals from older worlds never had a turn.
+            if (level instanceof net.minecraft.server.level.ServerLevel world && !state.getValue(ManaCrystalNodeBlock.NATURAL)
+                    && !world.getBlockTicks().hasScheduledTick(worldPosition, state.getBlock()))
+                world.scheduleTick(worldPosition, state.getBlock(), ManaVesselItem.LEAK_INTERVAL);
         }
     }
 
@@ -54,11 +63,13 @@ public final class ManaCrystalNodeBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         rechargeProgressTicks = clampProgress(tag.getInt(RECHARGE_PROGRESS));
         growthProgressTicks = clampProgress(tag.getInt(GROWTH_PROGRESS));
+        watched = tag.getBoolean("watched");
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        if (watched) tag.putBoolean("watched", true);
         if (rechargeProgressTicks > 0) {
             tag.putInt(RECHARGE_PROGRESS, rechargeProgressTicks);
         }

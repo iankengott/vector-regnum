@@ -1,0 +1,7 @@
+{
+ "parent": "vector_regnum:block/runed_mana_cell_core",
+ "textures": {
+  "gem": "vector_regnum:block/p36/runed_mana_cell_gem_light",
+  "particle": "vector_regnum:block/p36/runed_mana_cell_gem_light"
+ }
+}

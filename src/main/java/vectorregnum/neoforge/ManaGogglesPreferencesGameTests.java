@@ -37,6 +37,13 @@ import vectorregnum.neoforge.ManaGogglesSight.Snapshot;
 @GameTestHolder("vector_regnum")
 @PrefixGameTestTemplate(false)
 public final class ManaGogglesPreferencesGameTests {
+    // Exact readings are compared while blocks move and chunks load, so the ground's part is held still.
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "ambient_goggles_mode_memory")
+    public static void holdGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).holdStill(); }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "ambient_goggles_mode_memory")
+    public static void releaseGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).release(); }
+
     @GameTest(template = "empty", timeoutTicks = 145, batch = "ambient_goggles_mode_memory")
     public void acceptedModeSurvivesRewearAndActualReconnectButNeverRestoresOptIn(GameTestHelper t) {
         var rig = new Rig(t);

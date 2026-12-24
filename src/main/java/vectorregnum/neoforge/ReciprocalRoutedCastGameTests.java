@@ -104,7 +104,7 @@ public final class ReciprocalRoutedCastGameTests {
                         payer.position().distanceTo(Vec3.atCenterOf(scene.pos(NODE))),
                         test.getBlockState(NODE).getValue(ManaCrystalNodeBlock.AFFINITY), ManaData.channelAffinity(payer));
                 test.assertTrue(ReciprocalPaidBudget.q10(unfunded.finalCost().mana()) >= 0
-                                && wouldNeed > 100 && wouldNeed <= 100 + linkedOffer && ManaData.capacity(payer) == 200,
+                                && wouldNeed > 100 && wouldNeed <= 100 + linkedOffer && ManaData.capacity(payer) == 2 * ManaDrawRules.CAPACITY_PER_SHARD,
                         "an ordinary top-up really could charge the live linked source");
                 test.assertTrue(ReciprocalRoutedCast.begin(payer, handle, domain, prior, aimed).isEmpty()
                                 && scene.charges() == 1 && ManaData.available(payer) == 100
@@ -268,8 +268,8 @@ public final class ReciprocalRoutedCastGameTests {
             var physicalShards = new ItemStack(ProgressionContent.manaCrystalShard(), 2);
             player.setItemInHand(InteractionHand.MAIN_HAND, physicalShards);
             test.assertTrue(click(node).consumesAction() && physicalShards.getCount() == 1
-                            && ManaData.capacity(player) == 100 && click(node).consumesAction()
-                            && physicalShards.isEmpty() && ManaData.capacity(player) == 200
+                            && ManaData.capacity(player) == ManaDrawRules.CAPACITY_PER_SHARD && click(node).consumesAction()
+                            && physicalShards.isEmpty() && ManaData.capacity(player) == 2 * ManaDrawRules.CAPACITY_PER_SHARD
                             && ManaData.available(player) == 0 && charges() == 2,
                     "two real shard uses give capacity only; both source charges remain");
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);

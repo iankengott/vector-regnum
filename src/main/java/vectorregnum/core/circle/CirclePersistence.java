@@ -106,6 +106,7 @@ public final class CirclePersistence {
             case CircleValue.NumberValue number -> "n:" + text(number.canonicalText());
             case CircleValue.TextValue string -> "s:" + text(string.value());
             case CircleValue.BooleanValue bool -> "b:" + (bool.value() ? "1" : "0");
+            case CircleValue.DesignValue design -> "c:" + text(encode(design.circle()));
         };
     }
 
@@ -123,6 +124,9 @@ public final class CirclePersistence {
         }
         if (encoded.equals("b:1") || encoded.equals("b:0")) {
             return CircleValue.bool(encoded.equals("b:1"));
+        }
+        if (encoded.startsWith("c:")) {
+            return new CircleValue.DesignValue(decode(plainText(encoded.substring(2), "nested circle")));
         }
         throw new PersistenceException("unknown parameter encoding");
     }

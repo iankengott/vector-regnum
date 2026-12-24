@@ -34,7 +34,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.neoforge.CircleAuthoringService;
 import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 
@@ -50,7 +50,7 @@ public final class InscriptionDeskGameTests {
     public void signedDeskJournalCanBeCopiedOnlyFromNearbyVisiblePermittedLectern(GameTestHelper t) {
         var p = survival(t);
         var level = t.getLevel();
-        var data = ClaimSavedData.get(level);
+        var data = SpellGroundTrial.get(level);
         var initialClaims = data.ledger();
         try {
             t.setBlock(DESK, Blocks.LECTERN);

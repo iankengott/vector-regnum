@@ -39,10 +39,11 @@ class ManaCostModelTest {
                 Instruction.raycast(SelectionFilter.ANY, 12, 3, s),
                 Instruction.impulse(25, 2, s),
                 Instruction.loop(0, 4, s)));
-        assertEquals(100, program.declaredCost().physicalWork());
+        assertEquals(0, program.declaredCost().physicalWork());
         assertEquals(48, program.declaredCost().range());
         assertEquals(80, program.declaredCost().durationTicks());
-        assertEquals(8, program.declaredCost().rarity());
+        assertEquals(8 + 25, program.declaredCost().rarity(), "energy is paid one for one, and rarity costs four");
+        assertEquals(100, program.repeated(i -> program.instructions().get(i).energy()));
         assertEquals(8, program.declaredCost().memorySlots());
         assertEquals(12, program.declaredCost().perceptionSamples());
         assertEquals(4, program.declaredCost().controlFlowSteps());
@@ -67,8 +68,7 @@ class ManaCostModelTest {
                 Instruction.push(new RuntimeValue.NumberValue(1), s),
                 Instruction.impulse(100, 0, s),
                 Instruction.loop(0, 4, s)));
-        assertEquals(once.declaredCost().physicalWork() * 4,
-                looped.declaredCost().physicalWork(), 1e-12);
+        assertEquals(once.declaredCost().rarity() * 4, looped.declaredCost().rarity(), 1e-12);
         assertEquals(once.declaredCost().memorySlots() * 4,
                 looped.declaredCost().memorySlots());
     }

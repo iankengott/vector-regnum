@@ -2,6 +2,8 @@ package vectorregnum.neoforge.multiplayer;
 
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.DataResult;
+import java.util.Set;
+import java.util.stream.Collectors;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -26,6 +28,7 @@ public final class ClaimSavedData extends SavedData {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private ClaimLedger ledger;
+    private Set<ClaimLedger.ClaimKey> protectedChunks;
 
     public ClaimSavedData() {
         this(ClaimLedger.EMPTY);
@@ -33,6 +36,7 @@ public final class ClaimSavedData extends SavedData {
 
     public ClaimSavedData(ClaimLedger ledger) {
         this.ledger = ledger == null ? ClaimLedger.EMPTY : ledger.migrated();
+        index();
     }
 
     public static SavedData.Factory<ClaimSavedData> factory() {
@@ -42,6 +46,16 @@ public final class ClaimSavedData extends SavedData {
     /** Returns the one claim ledger owned by this dimension. */
     public static ClaimSavedData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(factory(), FILE_ID);
+    }
+
+    /** Constant-time lookup for mob checks, which can run every tick. */
+    boolean protects(ClaimLedger.ClaimKey key) {
+        return protectedChunks.contains(key);
+    }
+
+    private void index() {
+        protectedChunks = ledger.claims().stream().map(ClaimLedger.Claim::key)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     public ClaimLedger ledger() {
@@ -57,6 +71,7 @@ public final class ClaimSavedData extends SavedData {
                 ? ClaimLedger.EMPTY : replacement.migrated();
         if (ledger.equals(normalized)) return false;
         ledger = normalized;
+        index();
         setDirty();
         return true;
     }

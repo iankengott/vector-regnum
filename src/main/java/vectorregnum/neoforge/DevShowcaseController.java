@@ -313,7 +313,7 @@ public final class DevShowcaseController {
                         + "persistence_claim={} player_schema={} create_renderer_probe={} "
                         + "element_palette_count=14 affinity_matrix=100,75,50,25 opposed_floor=25 "
                         + "natural_element=server_authoritative channel_attunement={} "
-                        + "casting_methods=6 reagent_kinds=4 ritual_offering=quartz field_manual=16 "
+                        + "casting_methods=6 reagent_kinds=4 ritual_offering=quartz field_manual=17 "
                         + "persistent_contracts=queued five_spell_expansion=5",
                 player.getGameProfile().getName(),
                 circle.sigils().size(),
@@ -342,7 +342,7 @@ public final class DevShowcaseController {
                             + "shared_stack=atomic branch_order=stable_server_tick "
                             + "variables=64 iterators=16 iterator_steps=1024 "
                             + "active_branches=8 total_branches=32 signals=128 "
-                            + "outputs=64 output_chars=256 field_manual=16 "
+                            + "outputs=64 output_chars=256 field_manual=17 "
                             + "command=\"/vectorregnum vm control_demo\"",
                     player.getGameProfile().getName());
             launchPriority25Showcase(player);
@@ -365,7 +365,7 @@ public final class DevShowcaseController {
                 "VISUAL_CHECKPOINT_READY milestone=priority_25 player={} source=authored_contract "
                         + "minimum_participants=2 modes=split,replicate exact_terms=true "
                         + "atomic_escrow=true restart_safe=true prestart_refund=exactly_once "
-                        + "multiplayer_execution_proof=5_gametests field_manual=16 "
+                        + "multiplayer_execution_proof=5_gametests field_manual=17 "
                         + "command=\"/vectorregnum ritual status\"",
                 player.getGameProfile().getName());
         launchPriority26Showcase(player);
@@ -386,7 +386,7 @@ public final class DevShowcaseController {
                         + "capabilities=render_only,spell_disruption,forced_attention,wild_magic "
                         + "range=32 duration_ticks=1200 targets=16 attention_ticks=40 "
                         + "disruption_window=10 deterministic=true truth_telegraph=true "
-                        + "accessibility=local_versioned field_manual=16 "
+                        + "accessibility=local_versioned field_manual=17 "
                             + "gametest_proof=3 command=\"/vectorregnum ritual status\"",
                 player.getGameProfile().getName());
         launchPriority27Showcase(player);
@@ -406,7 +406,7 @@ public final class DevShowcaseController {
                 "VISUAL_CHECKPOINT_READY milestone=priority_27 player={} api_version=1 "
                         + "domains=6 optional=true companion_dependencies=0 providers=8 "
                         + "story_listeners=8 query_radius=64 query_entries=256 "
-                        + "server_authoritative=true gametest_proof=6 field_manual=16",
+                        + "server_authoritative=true gametest_proof=6 field_manual=17",
                 player.getGameProfile().getName());
         launchPriority28Showcase(player);
     }
@@ -445,7 +445,7 @@ public final class DevShowcaseController {
                 .withStyle(ChatFormatting.GRAY), false);
         VectorRegnumMod.LOGGER.info(
                 "VISUAL_CHECKPOINT_READY milestone=priority_29 player={} "
-                        + "library_spells={} field_manual=16 locales=en_us,es_es "
+                        + "library_spells={} field_manual=17 locales=en_us,es_es "
                         + "release_channel=alpha survival=guided art=original",
                 player.getGameProfile().getName(), ProgressionSpellLibrary.ALL.size());
     }
@@ -476,7 +476,7 @@ public final class DevShowcaseController {
                     .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), false);
             VectorRegnumMod.LOGGER.info(
                     "PERSISTENT_EFFECT_CHECKPOINT_READY player={} contracts={} upkeep_remaining={} "
-                    + "saved_data={} field_manual=16 command=\"/vectorregnum effect status\"",
+                    + "saved_data={} field_manual=17 command=\"/vectorregnum effect status\"",
                     player.getGameProfile().getName(), contracts.size(), upkeep,
                     vectorregnum.neoforge.effect.PersistentEffectSavedData.FILE_ID);
             launchPriority24Showcase(player);
@@ -509,7 +509,7 @@ public final class DevShowcaseController {
             }
             if (ticks > 180) {
                 if (ticks == 240) VectorRegnumMod.LOGGER.info("THERMAL_DIAL_READY");
-                ThermalEnvironment.frost(player.serverLevel(), center.add(0, -.56, 0));
+                ThermalEnvironment.frost(player.serverLevel(), ServerTraces.nextInstanceId(), center.add(0, -.56, 0), 64);
                 var face = player.getNearestViewDirection().getOpposite();
                 ServerTraces.thermalDial(player.serverLevel(), center.subtract(right.scale(.56)), face, 128);
                 ServerTraces.thermalDial(player.serverLevel(), center.add(right.scale(.56)), face, 640);
@@ -517,7 +517,7 @@ public final class DevShowcaseController {
             }
             if (ticks > 120) {
                 if (ticks == 180) VectorRegnumMod.LOGGER.info("THERMAL_CONTACT_READY");
-                ThermalContact.trace(player.serverLevel(), center.add(0, -.28, 0));
+                ThermalContact.trace(player.serverLevel(), center.add(0, -.28, 0), 48);
                 return;
             }
             // A physical link is exactly one cardinal block. The old camera-relative

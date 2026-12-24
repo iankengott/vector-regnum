@@ -1,5 +1,1693 @@
 {
-  "multipart": [
-    { "apply": { "model": "vector_regnum:block/mana_crystal_node" } }
-  ]
+ "multipart": [
+  {
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_rock"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_water"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_fire"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_air"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_earth"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_lightning"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_time"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_space"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_light"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_dark"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_nature"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_ice"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_sound"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_void"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_arcane"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "0",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth0_frost"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_water"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_fire"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_air"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_earth"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_lightning"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_time"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_space"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_light"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_dark"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_nature"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_ice"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_sound"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_void"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_arcane"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "1",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth1_frost"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_water"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_fire"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_air"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_earth"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_lightning"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_time"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_space"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_light"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_dark"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_nature"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_ice"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_sound"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_void"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_arcane"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "2",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth2_frost"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_water"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_fire"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_air"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_earth"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_lightning"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_time"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_space"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_light"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_dark"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_nature"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_ice"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_sound"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_void"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_arcane"
+   }
+  },
+  {
+   "when": {
+    "growth_stage": "3",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_growth3_frost"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_water"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_fire"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_air"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_earth"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_lightning"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_time"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_space"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_light"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_dark"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_nature"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_ice"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_sound"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_void"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_arcane"
+   }
+  },
+  {
+   "when": {
+    "charge": "1|2|3|4|5|6|7|8",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge1_frost"
+   }
+  },
+  {
+   "when": {
+    "charge": "0"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_spent1"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_water"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_fire"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_air"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_earth"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_lightning"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_time"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_space"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_light"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_dark"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_nature"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_ice"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_sound"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_void"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_arcane"
+   }
+  },
+  {
+   "when": {
+    "charge": "2|3|4|5|6|7|8",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge2_frost"
+   }
+  },
+  {
+   "when": {
+    "charge": "0|1"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_spent2"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_water"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_fire"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_air"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_earth"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_lightning"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_time"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_space"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_light"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_dark"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_nature"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_ice"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_sound"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_void"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_arcane"
+   }
+  },
+  {
+   "when": {
+    "charge": "3|4|5|6|7|8",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge3_frost"
+   }
+  },
+  {
+   "when": {
+    "charge": "0|1|2"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_spent3"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_water"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_fire"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_air"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_earth"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_lightning"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_time"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_space"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_light"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_dark"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_nature"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_ice"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_sound"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_void"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_arcane"
+   }
+  },
+  {
+   "when": {
+    "charge": "4|5|6|7|8",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge4_frost"
+   }
+  },
+  {
+   "when": {
+    "charge": "0|1|2|3"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_spent4"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_water"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_fire"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_air"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_earth"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_lightning"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_time"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_space"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_light"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_dark"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_nature"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_ice"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_sound"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_void"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_arcane"
+   }
+  },
+  {
+   "when": {
+    "charge": "5|6|7|8",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge5_frost"
+   }
+  },
+  {
+   "when": {
+    "charge": "0|1|2|3|4"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_spent5"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_water"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_fire"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_air"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_earth"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_lightning"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_time"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_space"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_light"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_dark"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_nature"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_ice"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_sound"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_void"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_arcane"
+   }
+  },
+  {
+   "when": {
+    "charge": "6|7|8",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge6_frost"
+   }
+  },
+  {
+   "when": {
+    "charge": "0|1|2|3|4|5"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_spent6"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_water"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_fire"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_air"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_earth"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_lightning"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_time"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_space"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_light"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_dark"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_nature"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_ice"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_sound"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_void"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_arcane"
+   }
+  },
+  {
+   "when": {
+    "charge": "7|8",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge7_frost"
+   }
+  },
+  {
+   "when": {
+    "charge": "0|1|2|3|4|5|6"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_spent7"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_water"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_fire"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_air"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_earth"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_lightning"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_time"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_space"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_light"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_dark"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_nature"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_ice"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_sound"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_void"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_arcane"
+   }
+  },
+  {
+   "when": {
+    "charge": "8",
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_charge8_frost"
+   }
+  },
+  {
+   "when": {
+    "charge": "0|1|2|3|4|5|6|7"
+   },
+   "apply": {
+    "model": "vector_regnum:block/mana_crystal_node_spent8"
+   }
+  }
+ ]
 }

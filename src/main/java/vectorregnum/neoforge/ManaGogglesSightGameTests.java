@@ -40,7 +40,7 @@ import vectorregnum.neoforge.ManaGogglesSight.Action;
 import vectorregnum.neoforge.ManaGogglesSight.Mode;
 import vectorregnum.neoforge.ManaGogglesSight.Snapshot;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
 import vectorregnum.neoforge.progression.ProgressionContent;
@@ -49,6 +49,13 @@ import vectorregnum.neoforge.progression.ProgressionContent;
 @GameTestHolder("vector_regnum")
 @PrefixGameTestTemplate(false)
 public final class ManaGogglesSightGameTests {
+    // Exact readings are compared while blocks move and chunks load, so the ground's part is held still.
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "ambient_goggles_privacy")
+    public static void holdGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).holdStill(); }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "ambient_goggles_privacy")
+    public static void releaseGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).release(); }
+
     @GameTest(template = "empty", timeoutTicks = 260, batch = "ambient_goggles_privacy")
     public static void actualWornGogglesResolveThreeScalesAndOnlyVisiblePermittedCharge(GameTestHelper t) {
         var f = new Fixture(t);
@@ -232,6 +239,12 @@ public final class ManaGogglesSightGameTests {
         }
 
         void initialize() {
+            // A crystal left by a finished test nearby would share the claimed chunk and vanish with it.
+            for (var pos : BlockPos.betweenClosed(gaze.offset(-9,-9,-9),gaze.offset(9,9,9)))
+                if (world.getBlockState(pos).is(ProgressionContent.MANA_CRYSTAL_NODE.get())) {
+                    com.mojang.logging.LogUtils.getLogger().info("GOGGLES_FIXTURE removed a leftover crystal at {}",pos.subtract(gaze));
+                    world.setBlockAndUpdate(pos,Blocks.AIR.defaultBlockState());
+                }
             viewer=connect("goggle",gaze);
             other=connect("guest",gaze.south(3));
             for (int x=-2;x<=5;x++) for (int y=1;y<=3;y++) for (int z=0;z<=6;z++)
@@ -260,14 +273,14 @@ public final class ManaGogglesSightGameTests {
         void claim() {
             claimKey=MultiplayerLifecycleService.key(world,crystal);
             t.assertFalse(claimKey.equals(MultiplayerLifecycleService.key(world,gaze)),"viewer chunk remains permitted");
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var change=data.ledger().claim(claimKey,claimOwner,"",ClaimLedger.Access.OWNER_ONLY);
             t.assertTrue(change.accepted() && data.replace(change.ledger()),"claim takes effect");
         }
 
         void release() {
             if (claimKey==null) return;
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var change=data.ledger().release(claimKey,claimOwner,false);
             if (change.accepted()) data.replace(change.ledger());
             claimKey=null;

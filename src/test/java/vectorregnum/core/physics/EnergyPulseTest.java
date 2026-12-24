@@ -25,9 +25,12 @@ class EnergyPulseTest {
                 var result = Energy.apply(0, new Energy.Cell(Energy.AMBIENT + surplus, 0, 0),
                         Energy.Material.COPPER, offset -> { throw new AssertionError(offset); },
                         List.of(new Energy.Step(Energy.Op.PULSE, max)));
-                int ticks = Math.min(max, Math.max(0, surplus) / 4);
-                assertEquals(ticks, result.pulseTicks());
-                assertEquals(Energy.AMBIENT + surplus - 4 * ticks, result.focus().heat());
+                int start = Energy.AMBIENT + surplus, left = result.focus().heat(), ticks = result.pulseTicks();
+                double had = surplus <= 0 ? 0 : HeatEngine.work(start, Energy.AMBIENT);
+                assertEquals(Math.min(max, (int) (had / Energy.SIGNAL + 1e-9)), ticks);
+                assertEquals(start - left, result.burned());
+                if (ticks == 0) assertEquals(start, left);
+                else assertTrue(HeatEngine.work(start, left) >= ticks * Energy.SIGNAL - 1e-9, "never more signal than work");
                 assertEquals(0, result.converted());
                 assertEquals(0, result.light() + result.lift());
             }
@@ -41,7 +44,7 @@ class EnergyPulseTest {
         var code = ready.compiledProgram().orElseThrow().instructions();
         assertTrue(Vm2CircleCompiler.validPulseProgram(code));
         assertEquals(1, Vm2CircleCompiler.pulseIndex(code));
-        assertEquals(10, code.get(1).cost().durationTicks());
+        assertEquals(0, code.get(1).cost().durationTicks(), "the heat pays for the signal");
         for (var bad : List.of(compile("PULSE 9", "PULSE 10"),
                 compile("ABOVE 260", "PULSE 10"), compile("RADIATE 4", "PULSE 10"),
                 compile("BEAM 10", "PULSE 10"), compile("AXIS 1", "PULSE 10"),

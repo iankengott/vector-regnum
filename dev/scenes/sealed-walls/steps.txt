@@ -1,0 +1,36 @@
+# A sealed obsidian room around one cube of loose mana, seen from outside at night.
+run /function scene:setup
+wait 8
+chat scene ready
+shot 1-empty
+run /function scene:some
+run /function scene:near
+key 1
+wait 2
+use
+wait .7
+shot 2-holds
+run /function scene:lots
+wait 4
+use
+wait .7
+shot 3-seeps-lens
+run /function scene:far
+wait 3
+shot 4-seeps-far
+wait 1.2
+shot 5-seeps-far
+# The alloy tooltips, one hotbar slot each.
+key e
+wait 1
+point 532 494
+shot 6-alloy-plain
+point 568 494
+shot 7-alloy-grain
+point 604 494
+shot 8-alloy-mine
+point 640 494
+shot 9-alloy-poured
+point 676 494
+shot 10-alloy-other
+key Escape

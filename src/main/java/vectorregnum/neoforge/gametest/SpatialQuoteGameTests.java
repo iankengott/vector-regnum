@@ -137,7 +137,7 @@ public final class SpatialQuoteGameTests {
             var program = compiled.vm2().compiledProgram().orElseThrow();
             var ordinary = CastingResourceService.integratedBaseline(p, "authored_circle",
                     Element.SPACE, method,
-                    ManaData.adjustedCost(p, program.manaCost().total(), Element.SPACE),
+                    ManaData.adjustedCost(p, program.manaCost().atOnce(), Element.SPACE),
                     program.instructions().size(),
                     ManaData.adjustedUpkeep(p, program.manaCost().duration(), Element.SPACE),
                     ManaData.instability(p, Element.SPACE));
@@ -159,8 +159,8 @@ public final class SpatialQuoteGameTests {
             t.assertValueEqual(1, CastingResourceService.staged(p).units(ReagentKind.MANA),
                     "quoting does not consume staged ingredients");
             t.assertTrue(CircleAuthoringService.cooperativeBaseline(p,
-                    CircleAuthoringService.session(p).current()).isEmpty(),
-                    "a valid individual teleport cannot receive a pooled quote");
+                    CircleAuthoringService.session(p).current(), false).isEmpty(),
+                    "copies of a jump cannot receive a pooled quote");
         } finally {
             CastingResourceService.clearStaged(p);
             t.getLevel().getServer().getPlayerList().remove(p);

@@ -89,6 +89,17 @@ public final class MasterBookAccessGameTests {
             int direct = MasterAccess.open(privilegedContext, 4, "affinity");
             test.assertTrue(direct == 0 && delivered.size() == 5,
                     "neither the stale command nor direct access emits another page after deop");
+
+            // An elevated source derived from the stale context still names the deopped player.
+            var elevatedContext = privilegedContext.withPermission(4);
+            test.assertTrue(elevatedContext.hasPermission(4) && elevatedContext.getPlayer() == player
+                            && !MasterAccess.allowed(elevatedContext),
+                    "an elevated source cannot outrank the real player's revoked permission");
+            dispatcher.performPrefixedCommand(elevatedContext, "vectorregnum master 3 vm_");
+            dispatcher.performPrefixedCommand(privilegedContext, "vectorregnum master 0 diagnosis stack_underflow");
+            int elevatedDirect = MasterAccess.open(elevatedContext, 0, "diagnosis");
+            test.assertTrue(elevatedDirect == 0 && delivered.size() == 5,
+                    "stale and elevated searches emit no MasterPage after deop");
         } finally {
             player.connection = actualConnection;
             if (list.getOps().get(profile) != null) list.deop(profile);

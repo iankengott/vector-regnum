@@ -137,4 +137,24 @@ class PresentationTracePayloadTest {
         // Guards against accidental drift to registry-dependent serialization.
         assertTrue(FriendlyByteBuf.class.isAssignableFrom(RegistryFriendlyByteBuf.class));
     }
+
+    @Test
+    void diagramMarksKeepTheirPlaceAndSizeWhileRingsKeepTheirRadius() {
+        var point = new net.minecraft.world.phys.Vec3(1, 2, 3);
+        var mote = TraceCueFactory.single(7, PresentationTraceKind.MOTES, PresentationParticleStyle.MOTES,
+                PresentationElement.ICE, point, null, null, null, .06F, 4, .25F, 9);
+        assertEquals(.2, mote.instruction().parameters().get("radius"), 1.0e-6);
+        var mark = TraceCueFactory.still(mote, .05);
+        assertEquals(.05, mark.instruction().parameters().get("radius"), 1.0e-6);
+        assertEquals(1.0, mark.instruction().parameters().get(TraceCueFactory.STILL));
+        assertEquals(mote.instruction().parameters().get("element"),
+                mark.instruction().parameters().get("element"));
+        assertEquals(point, mark.point());
+        assertEquals(mark.instruction(), mark.program().instructions().getFirst());
+        var ring = TraceCueFactory.single(7, PresentationTraceKind.RING, PresentationParticleStyle.END_ROD,
+                PresentationElement.ARCANE, point, null, null, null, 2.25F, 6, .5F, 9);
+        assertEquals(2.25, TraceCueFactory.still(ring, 0).instruction().parameters().get("radius"), 1.0e-6);
+        assertEquals(.26, TraceCueFactory.still(ring, .26).instruction().parameters().get("radius"), 1.0e-6,
+                "a nested circle may be smaller than any other ring");
+    }
 }

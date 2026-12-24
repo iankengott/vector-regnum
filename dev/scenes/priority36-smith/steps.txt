@@ -1,0 +1,287 @@
+# The smith's hammers and the maul, and the legs of two robes in a stride. Turntable: see scripts/README.md.
+run /function scene:setup
+wait 2
+key 1
+key F5
+wait 0.3
+key F5
+key F1
+wait 0.6
+run /function scene:hammer
+wait 1.2
+run /xp set @a 0 levels
+wait 0.4
+shot hammer-front
+run /xp set @a 1 levels
+wait 0.4
+shot hammer-half
+run /xp set @a 2 levels
+wait 0.4
+shot hammer-side
+run /function scene:carver
+wait 1.2
+run /xp set @a 0 levels
+wait 0.4
+shot carver-front
+run /xp set @a 1 levels
+wait 0.4
+shot carver-half
+run /xp set @a 2 levels
+wait 0.4
+shot carver-side
+run /function scene:maul
+wait 1.2
+run /xp set @a 0 levels
+wait 0.4
+shot maul-front
+run /xp set @a 1 levels
+wait 0.4
+shot maul-half
+run /xp set @a 2 levels
+wait 0.4
+shot maul-side
+attack
+wait 0.12
+shot maul-swing
+wait 0.6
+run /function scene:starfall
+wait 1.2
+run /xp set @a 0 levels
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down w
+wait 0.35
+shot starfall-walk-0-a
+wait 0.2
+shot starfall-walk-0-b
+up w
+wait 0.3
+run /xp set @a 1 levels
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down w
+wait 0.35
+shot starfall-walk-1-a
+wait 0.2
+shot starfall-walk-1-b
+up w
+wait 0.3
+run /xp set @a 2 levels
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down w
+wait 0.35
+shot starfall-walk-2-a
+wait 0.2
+shot starfall-walk-2-b
+up w
+wait 0.3
+run /xp set @a 3 levels
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down w
+wait 0.35
+shot starfall-walk-3-a
+wait 0.2
+shot starfall-walk-3-b
+up w
+wait 0.3
+run /xp set @a 6 levels
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down w
+wait 0.35
+shot starfall-walk-6-a
+wait 0.2
+shot starfall-walk-6-b
+up w
+wait 0.3
+run /tp @a 200.5 -60 200.5 0 0
+run /xp set @a 0 levels
+wait 0.3
+down Shift_L
+wait 0.6
+shot starfall-sneak-0
+up Shift_L
+wait 0.2
+run /xp set @a 1 levels
+wait 0.3
+down Shift_L
+wait 0.6
+shot starfall-sneak-1
+up Shift_L
+wait 0.2
+run /xp set @a 2 levels
+wait 0.3
+down Shift_L
+wait 0.6
+shot starfall-sneak-2
+up Shift_L
+wait 0.2
+run /function scene:rootbound
+wait 1.2
+run /xp set @a 0 levels
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down w
+wait 0.35
+shot rootbound-walk-0-a
+wait 0.2
+shot rootbound-walk-0-b
+up w
+wait 0.3
+run /xp set @a 1 levels
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down w
+wait 0.35
+shot rootbound-walk-1-a
+wait 0.2
+shot rootbound-walk-1-b
+up w
+wait 0.3
+run /xp set @a 2 levels
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down w
+wait 0.35
+shot rootbound-walk-2-a
+wait 0.2
+shot rootbound-walk-2-b
+up w
+wait 0.3
+run /xp set @a 3 levels
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down w
+wait 0.35
+shot rootbound-walk-3-a
+wait 0.2
+shot rootbound-walk-3-b
+up w
+wait 0.3
+run /xp set @a 6 levels
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down w
+wait 0.35
+shot rootbound-walk-6-a
+wait 0.2
+shot rootbound-walk-6-b
+up w
+wait 0.3
+run /tp @a 200.5 -60 200.5 0 0
+run /xp set @a 0 levels
+wait 0.3
+down Shift_L
+wait 0.6
+shot rootbound-sneak-0
+up Shift_L
+wait 0.2
+run /xp set @a 1 levels
+wait 0.3
+down Shift_L
+wait 0.6
+shot rootbound-sneak-1
+up Shift_L
+wait 0.2
+run /xp set @a 2 levels
+wait 0.3
+down Shift_L
+wait 0.6
+shot rootbound-sneak-2
+up Shift_L
+wait 0.2
+run /attribute Dev minecraft:generic.scale base set 2
+run /function scene:maul
+wait 1.2
+run /xp set @a 0 levels
+wait 0.4
+shot goliath-maul-front
+run /xp set @a 2 levels
+wait 0.4
+shot goliath-maul-side
+attack
+wait 0.12
+shot goliath-maul-swing
+wait 0.6
+run /function scene:hammer
+wait 1.2
+run /xp set @a 0 levels
+wait 0.4
+shot goliath-hammer-front
+key F5
+key F1
+run /xp set @a 0 levels
+run /attribute Dev minecraft:generic.scale base set 1
+run /function scene:bar
+wait 1.2
+key 1
+wait 0.7
+shot hand-1
+key 2
+wait 0.7
+shot hand-2
+key 3
+wait 0.7
+shot hand-3
+key 4
+wait 0.7
+shot hand-4
+key 5
+wait 0.7
+shot hand-5
+key 6
+wait 0.7
+shot hand-6
+key 7
+wait 0.7
+shot hand-7
+key 8
+wait 0.7
+shot hand-8
+key 9
+wait 0.7
+shot hand-9
+run /gamemode survival @a
+wait 0.5
+key e
+wait 1
+point 496 494
+wait 0.5
+shot tip-1
+point 532 494
+wait 0.5
+shot tip-2
+point 568 494
+wait 0.5
+shot tip-3
+point 604 494
+wait 0.5
+shot tip-4
+point 640 494
+wait 0.5
+shot tip-5
+point 748 494
+wait 0.5
+shot tip-8
+key Escape
+wait 0.5
+run /function scene:frames
+wait 1.5
+key 9
+shot frames
+run /kill @e[type=item]
+run /fill 194 -60 206 208 -55 206 air
+run /kill @e[type=item_frame]
+key 1
+run /function scene:target
+wait 2
+attack
+wait 0.1
+shot strike
+wait 0.5
+run /gamerule sendCommandFeedback true
+run /data get entity @e[tag=t,limit=1] Health
+wait .4
+shot struck

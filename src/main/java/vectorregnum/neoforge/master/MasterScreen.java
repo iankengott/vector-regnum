@@ -15,7 +15,8 @@ public final class MasterScreen extends Screen {
     private final MasterPage page;
     private EditBox search;
     private List<FormattedCharSequence> lines;
-    private int left, span, offset, visible;
+    private MasterScreenLayout layout;
+    private int offset;
 
     private MasterScreen(MasterPage page) {
         super(Component.literal("Master Book"));
@@ -28,23 +29,21 @@ public final class MasterScreen extends Screen {
     }
 
     @Override protected void init() {
-        span = Math.min(430, width - 24);
-        left = (width - span) / 2;
-        search = new EditBox(font, left + 6, 30, span - 64, 18, Component.literal("Search entries"));
+        layout = MasterScreenLayout.calculate(Math.max(1, width), Math.max(1, height));
+        search = new EditBox(font, layout.left() + 6, 30, layout.searchWidth(), 18, Component.literal("Search entries"));
         search.setMaxLength(64);
         search.setFilter(value -> value.matches("[a-zA-Z0-9_ .:/-]{0,64}"));
         search.setHint(Component.literal("Spell, sigil or subject"));
         search.setValue(page.query());
         addRenderableWidget(search);
         addRenderableWidget(Button.builder(Component.literal("Find"), b -> request(0))
-                .bounds(left + span - 54, 29, 49, 20).build());
+                .bounds(layout.findButtonX(), 29, layout.findButtonWidth(), 20).build());
         addRenderableWidget(Button.builder(Component.literal("Back"), b -> request(page.index() - 1))
-                .bounds(left + 5, height - 27, 60, 20).build()).active = page.index() > 0;
+                .bounds(layout.backButtonX(), height - 27, layout.navButtonWidth(), 20).build()).active = page.index() > 0;
         addRenderableWidget(Button.builder(Component.literal("Next"), b -> request(page.index() + 1))
-                .bounds(left + span - 65, height - 27, 60, 20).build()).active = page.index() + 1 < page.total();
-        lines = font.split(Component.literal(page.body()), span - 30);
-        visible = Math.max(1, (height - 115) / 11);
-        offset = 0;
+                .bounds(layout.nextButtonX(), height - 27, layout.navButtonWidth(), 20).build()).active = page.index() + 1 < page.total();
+        lines = font.split(Component.literal(page.body()), layout.textWrapWidth());
+        offset = layout.clampScroll(offset, lines.size());
     }
 
     private void request(int index) {
@@ -60,32 +59,54 @@ public final class MasterScreen extends Screen {
 
     @Override public boolean keyPressed(int key, int scan, int mods) {
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) { request(0); return true; }
+        boolean searchFocused = search != null && search.isFocused();
+        MasterScreenLayout.ScrollAction action = switch (key) {
+            case GLFW.GLFW_KEY_PAGE_UP -> MasterScreenLayout.ScrollAction.PAGE_UP;
+            case GLFW.GLFW_KEY_PAGE_DOWN -> MasterScreenLayout.ScrollAction.PAGE_DOWN;
+            case GLFW.GLFW_KEY_UP -> searchFocused ? null : MasterScreenLayout.ScrollAction.LINE_UP;
+            case GLFW.GLFW_KEY_DOWN -> searchFocused ? null : MasterScreenLayout.ScrollAction.LINE_DOWN;
+            case GLFW.GLFW_KEY_HOME -> searchFocused ? null : MasterScreenLayout.ScrollAction.HOME;
+            case GLFW.GLFW_KEY_END -> searchFocused ? null : MasterScreenLayout.ScrollAction.END;
+            default -> null;
+        };
+        if (action != null && layout != null && lines != null) {
+            offset = layout.scrollByKey(offset, action, lines.size());
+            return true;
+        }
         return super.keyPressed(key, scan, mods);
     }
 
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
-        offset = Math.clamp(offset - (int) Math.signum(dy) * 3, 0, Math.max(0, lines.size() - visible));
+        if (layout == null || lines == null) return false;
+        offset = layout.scrollByWheel(offset, dy, lines.size());
         return true;
     }
 
     @Override public void renderBackground(GuiGraphics g, int x, int y, float delta) {}
 
     @Override public void render(GuiGraphics g, int x, int y, float delta) {
+        int left = layout.left();
+        int span = layout.span();
+        int visible = layout.visibleLines();
         g.fill(0, 0, width, height, 0xec17121c);
         g.fill(left, 5, left + span, height - 4, 0xff3b2a38);
         g.fill(left + 2, 53, left + span - 2, height - 31, 0xffeedfbe);
         g.drawCenteredString(font, "MASTER BOOK   /   " + MasterBook.EDITION, width / 2, 13, 0xffefcc83);
-        g.drawString(font, font.plainSubstrByWidth(page.title(), span - 24), left + 12, 62, 0xff552840, false);
+        String title = MasterScreenLayout.ellipsize(page.title(), layout.titleWidth(),
+                font::width, font::plainSubstrByWidth);
+        g.drawString(font, title, left + 12, 62, 0xff552840, false);
         g.fill(left + 12, 74, left + span - 12, 75, 0xffb49162);
         for (int i = 0; i < visible && i + offset < lines.size(); i++) {
             g.drawString(font, lines.get(i + offset), left + 12, 81 + 11 * i, 0xff2a2025, false);
         }
-        if (lines.size() > visible) {
-            int track = height - 115;
-            int y0 = 81 + (track - 12) * offset / (lines.size() - visible);
-            g.fill(left + span - 9, y0, left + span - 6, y0 + 12, 0xff82485a);
+        if (layout.hasScrollbar(lines.size())) {
+            MasterScreenLayout.ScrollThumb thumb = layout.thumb(offset, lines.size());
+            g.fill(left + span - 9, thumb.y(), left + span - 6, thumb.bottom(), 0xff82485a);
         }
-        g.drawCenteredString(font, (page.index() + 1) + " / " + page.total(), width / 2, height - 21, 0xffeedfbe);
+        String counter = (page.index() + 1) + " / " + page.total();
+        if (layout.counterFits(font.width(counter))) {
+            g.drawCenteredString(font, counter, width / 2, height - 21, 0xffeedfbe);
+        }
         super.render(g, x, y, delta);
     }
 }

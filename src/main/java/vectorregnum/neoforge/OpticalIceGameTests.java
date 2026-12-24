@@ -105,8 +105,8 @@ public final class OpticalIceGameTests {
                             .filter(effect -> effect.ownerId().equals(id)).toList();
                     t.assertValueEqual(1, leases.size(), "one paid light lease");
                     var lease = leases.getFirst();
-                    t.assertValueEqual(310L, lease.naturalDeadlineTick() - lease.startTick(),
-                            "the actual endpoint receives 31 remaining units");
+                    t.assertValueEqual(140L, lease.naturalDeadlineTick() - lease.startTick(),
+                            "31 units arrive, stone keeps 17 as heat and 14 light the endpoint");
                 } finally {
                     PersistentEffectSavedData.get(level).ledger().entries().values().stream()
                             .filter(effect -> effect.ownerId().equals(id)).toList()

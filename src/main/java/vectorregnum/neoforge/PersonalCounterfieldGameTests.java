@@ -20,7 +20,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 @GameTestHolder("vector_regnum")
@@ -101,7 +101,7 @@ public final class PersonalCounterfieldGameTests {
             test.assertTrue(refused(walked::publish), "prepared activation cannot follow its owner out of scope");
             move(test, player, base.above());
             var claimDenied = MotionCast.prepareCounterfield(player, scope, 20, 1);
-            var claims = ClaimSavedData.get(test.getLevel());
+            var claims = SpellGroundTrial.get(test.getLevel());
             var key = MultiplayerLifecycleService.key(test.getLevel(), scope);
             UUID unrelatedOwner = UUID.randomUUID();
             var claim = claims.ledger().claim(key, unrelatedOwner, "", ClaimLedger.Access.OWNER_ONLY);

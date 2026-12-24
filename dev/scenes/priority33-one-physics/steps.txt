@@ -1,0 +1,68 @@
+size 1280 720
+# Light that is paid for, the glow of a gathering cast, metal that shares its heat, and a spell that breaks partway.
+server execute as Dev at @s run function scene:setup
+wait 6
+key F1
+server execute as Dev at @s run function scene:at_dim
+server execute as Dev at @s run function scene:lamp_dim
+server execute as Dev at @s run function scene:cast
+wait 3
+server execute as Dev at @s run function scene:at_half
+server execute as Dev at @s run function scene:lamp_half
+wait 0.6
+server execute as Dev at @s run function scene:cast
+wait 3
+server execute as Dev at @s run function scene:at_full
+server execute as Dev at @s run function scene:lamp_full
+wait 0.6
+server execute as Dev at @s run function scene:cast
+wait 3
+server execute as Dev at @s run function scene:view
+wait 2
+shot lamps
+server execute as Dev at @s run function scene:shelf
+wait 14
+shot shelf-in-the-open
+server execute as Dev at @s run function scene:dam
+wait 25
+shot glowstone-behind-a-dam
+server execute as Dev at @s run function scene:open
+wait 14
+shot glowstone-in-the-open
+server execute as Dev at @s run function scene:rich
+server execute as Dev at @s run function scene:charge_100
+wait 0.6
+server execute as Dev at @s run function scene:cast
+wait 0.6
+shot charge-200
+wait 6
+server execute as Dev at @s run function scene:rich
+server execute as Dev at @s run function scene:charge_500
+wait 0.6
+server execute as Dev at @s run function scene:cast
+wait 0.6
+shot charge-1000
+wait 6
+server execute as Dev at @s run function scene:rich
+server execute as Dev at @s run function scene:charge_2400
+wait 0.6
+server execute as Dev at @s run function scene:cast
+wait 0.6
+shot charge-4800
+wait 6
+server execute as Dev at @s run function scene:lump_hot
+wait 1.2
+shot lumps-hot
+server execute as Dev at @s run function scene:report
+wait 12
+shot lumps-later
+server execute as Dev at @s run function scene:report
+server gamemode survival @a
+server execute as Dev at @s run function scene:setup
+wait 3
+key F1
+server execute as Dev at @s run function scene:broken
+wait 0.6
+server execute as Dev at @s run function scene:cast
+wait 2.2
+shot spilled

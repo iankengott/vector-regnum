@@ -1,5 +1,9 @@
 {
-  "variants": {
-    "": { "model": "vector_regnum:block/engraved_spell_circle" }
+ "multipart": [
+  {
+   "apply": {
+    "model": "vector_regnum:block/engraved_spell_circle"
+   }
   }
+ ]
 }

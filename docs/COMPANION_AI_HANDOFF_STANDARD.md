@@ -11,12 +11,8 @@ contract and add only repository-specific boundaries and invariants.
 2. **Current checkpoint** — distinguish confirmed implementation from plans.
    A scaffold must say it is a scaffold and must not imply build, commands,
    tests, or gameplay exist.
-3. **Subagent collaboration** — a named ordered ladder, not an open choice.
-   Here that is the temporary free ox-alpha (`opencode/x-preview-f-free`) first
-   while it is still offered, opencode deepseekflash
-   (`opencode/deepseek-v4-flash-free`, `--variant max`) second, GPT-6 Luna max third,
-   Sol xhigh or Opus 5 medium only when
-   extremely necessary. Bounded non-overlapping files; the parent owns
+3. **Subagent collaboration** — follow the standing delegation policy. Prefer Claude Opus 5.6 for audio design, GPT-6.3 Astra for 3D, and both Opus 5.6 and Astra for video editing. For general work, Sonnet 5.6 or Gemini 4 Neon is a flexible default.
+   Assign bounded, non-overlapping files. The parent owns
    integration, documentation, and the full verification ladder, and verifies
    subagent output rather than trusting a summary.
 4. **Repository and machine boundaries** — exact public remote and local path;

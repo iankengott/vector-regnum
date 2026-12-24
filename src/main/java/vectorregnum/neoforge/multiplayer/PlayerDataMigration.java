@@ -9,14 +9,18 @@ import vectorregnum.neoforge.progression.ManaAffinity;
 
 /** Pure migration rules for persistent player magic state. */
 public final class PlayerDataMigration {
-    public static final int CURRENT_SCHEMA = 3;
+    public static final int CURRENT_SCHEMA = 4;
+    /** Since schema 4 a shard gives 300 capacity where it gave 100. What was grown before is raised once to match. */
+    private static final int SHARDS_TRIPLED = 4;
 
     private PlayerDataMigration() { }
 
     public static Snapshot migrate(Snapshot stored, boolean deathCopy, double maximumCapacity,
             UUID playerId) {
-        double capacity = finiteClamp(stored.capacity(), 0.0, maximumCapacity);
-        double mana = finiteClamp(stored.mana(), 0.0, capacity);
+        double before = finiteClamp(stored.capacity(), 0.0, maximumCapacity);
+        // The mana itself stays as it is. Only the room for it grows.
+        double mana = finiteClamp(stored.mana(), 0.0, before);
+        double capacity = stored.schema() < SHARDS_TRIPLED ? Math.min(maximumCapacity, before * 3) : before;
         String affinity = normalizeChannel(stored.affinity());
         String naturalElement = normalizeNatural(stored.naturalElement());
         if (naturalElement.isEmpty()) {

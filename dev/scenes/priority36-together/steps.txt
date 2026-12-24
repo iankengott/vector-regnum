@@ -1,0 +1,100 @@
+size 1280 720
+players 2
+# A Goliath in Starfall and a player of ordinary size in Rootbound cast together: facing each other, then side by side.
+server function scene:setup
+wait 6
+key F1
+mate key F1
+wait 1
+shot stand
+mate shot stand-seen
+server function scene:facing
+server function scene:staff
+wait 1.5
+server tick rate 4
+server function scene:cast
+wait 1.2
+shot staff-0
+mate shot staff-0-seen
+wait 1.5
+shot staff-1
+mate shot staff-1-seen
+wait 1.5
+shot staff-2
+mate shot staff-2-seen
+server tick rate 20
+wait 3
+server function scene:facing
+server function scene:hand
+wait 1.5
+server tick rate 4
+server function scene:cast
+wait 1.2
+shot hand-0
+mate shot hand-0-seen
+wait 1.5
+shot hand-1
+mate shot hand-1-seen
+wait 1.5
+shot hand-2
+mate shot hand-2-seen
+server tick rate 20
+wait 3
+server function scene:facing
+server function scene:orb
+wait 1.5
+server tick rate 4
+server function scene:cast
+wait 1.2
+shot orb-0
+mate shot orb-0-seen
+wait 1.5
+shot orb-1
+mate shot orb-1-seen
+wait 1.5
+shot orb-2
+mate shot orb-2-seen
+server tick rate 20
+wait 3
+server function scene:facing
+server function scene:finger
+wait 1.5
+server tick rate 4
+server function scene:cast
+wait 1.2
+shot finger-0
+mate shot finger-0-seen
+wait 1.5
+shot finger-1
+mate shot finger-1-seen
+wait 1.5
+shot finger-2
+mate shot finger-2-seen
+server tick rate 20
+wait 3
+key F5
+key F5
+server function scene:beside
+server function scene:staff
+wait 1.5
+shot beside-staff
+server tick rate 4
+server function scene:cast
+wait 2.4
+shot beside-staff-1
+wait 1.5
+shot beside-staff-2
+server tick rate 20
+wait 3
+server function scene:beside
+server function scene:orb
+wait 1.5
+shot beside-orb
+server tick rate 4
+server function scene:cast
+wait 2.4
+shot beside-orb-1
+wait 1.5
+shot beside-orb-2
+server tick rate 20
+wait 3

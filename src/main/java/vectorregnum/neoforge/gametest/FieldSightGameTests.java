@@ -125,6 +125,8 @@ public final class FieldSightGameTests {
         test.setBlock(relay, AutomationContent.automationRelay());
         AutomationRelayBlockEntity device = test.getBlockEntity(relay);
         var pig = test.spawn(EntityType.PIG, relay.above());
+        // A wandering pig can leave the platform before the cast fires.
+        pig.goalSelector.removeAllGoals(goal -> true);
         double start = pig.getY();
         double[] peak = {start};
         test.onEachTick(() -> peak[0] = Math.max(peak[0], pig.getY()));
@@ -134,7 +136,7 @@ public final class FieldSightGameTests {
         test.runAfterDelay(63, () -> {
             try {
                 test.assertValueEqual(1L, device.acceptedActivations(), "relay accepted work");
-                test.assertValueEqual(1L, device.successfulActivations(), "relay settled successfully");
+                test.assertValueEqual(1L, device.successfulActivations(), "relay settled successfully: " + device.lastOutcome());
                 test.assertTrue(peak[0] > start + .50, "relay lifted a real target by " + (peak[0] - start));
                 test.assertValueEqual(7, lessons(player), "relay work gives no personal practice");
                 test.assertFalse(FieldSight.hasSkill(player), "relay did not teach innate sight");

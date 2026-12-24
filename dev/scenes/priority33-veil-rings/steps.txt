@@ -1,0 +1,261 @@
+size 1920 1080
+players 2
+# Spells that last on a body or around a place, for players with Veil. Mate is a second player who looks on.
+# Nothing is frozen here: bodies fall, burn away and get hit while the pictures are taken.
+run /function scene:setup
+wait 4
+key F1
+mate key F1
+# Shards for a channel wide enough for the ice nova
+key 1
+wait .5
+run /function scene:source
+wait 2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+run /vectorregnum mana
+wait 1
+# Warm-up: the first cast may come late.
+now /function scene:make_barrier
+wait 1
+now /function scene:go
+wait 6
+now /function scene:milk
+# night
+now /function scene:make_slow
+wait 1
+now /function scene:go
+wait 2.6
+shot hold-night-start
+wait 2
+shot hold-night-half
+wait 1.4
+shot hold-night-late
+wait 1.5
+now /function scene:make_barrier
+wait 1
+now /function scene:go
+wait 2.4
+shot barrier-eye-night
+mate shot barrier-mate-night
+wait 0.4
+now /function scene:hit
+shot barrier-hit-eye-night
+mate shot barrier-hit-mate-night
+wait 0.8
+now /function scene:hit
+wait 0.8
+shot barrier-left-eye-night
+now /function scene:hit
+wait 0.8
+shot barrier-spent-eye-night
+mate shot barrier-spent-mate-night
+wait 2
+key F5
+key F5
+now /function scene:make_barrier
+wait 1
+now /function scene:go
+wait 2.6
+shot barrier-front-night
+now /function scene:milk
+wait 0.1
+shot barrier-over-night
+wait 1
+now /function scene:make_feather
+wait 1
+now /function scene:go
+wait 2
+now /function scene:mate_up
+now /function scene:fall
+wait 1.2
+shot feather-front-night
+wait 1.2
+mate shot feather-mate-night
+wait 1
+key F5
+now /function scene:make_feather
+wait 1
+now /function scene:go
+wait 2
+now /function scene:fall
+wait 1.8
+shot feather-eye-night
+wait 1.5
+now /function scene:make_nova
+wait 1
+now /function scene:nova
+wait 0.7
+shot reach-night-wait
+mate shot reach-mate-night
+wait 0.35
+shot reach-night-late
+wait 0.3
+shot reach-night-strike
+wait 2
+now /function scene:make_ward
+wait 1
+now /function scene:go
+wait 2.6
+shot ward-eye-night
+mate shot ward-mate-night
+wait 2
+now /function scene:day
+wait 0.5
+# day
+now /function scene:make_slow
+wait 1
+now /function scene:go
+wait 2.6
+shot hold-day-start
+wait 2
+shot hold-day-half
+wait 1.4
+shot hold-day-late
+wait 1.5
+now /function scene:make_barrier
+wait 1
+now /function scene:go
+wait 2.4
+shot barrier-eye-day
+mate shot barrier-mate-day
+wait 0.4
+now /function scene:hit
+shot barrier-hit-eye-day
+mate shot barrier-hit-mate-day
+wait 0.8
+now /function scene:hit
+wait 0.8
+shot barrier-left-eye-day
+now /function scene:hit
+wait 0.8
+shot barrier-spent-eye-day
+mate shot barrier-spent-mate-day
+wait 2
+key F5
+key F5
+now /function scene:make_barrier
+wait 1
+now /function scene:go
+wait 2.6
+shot barrier-front-day
+now /function scene:milk
+wait 0.1
+shot barrier-over-day
+wait 1
+now /function scene:make_feather
+wait 1
+now /function scene:go
+wait 2
+now /function scene:mate_up
+now /function scene:fall
+wait 1.2
+shot feather-front-day
+wait 1.2
+mate shot feather-mate-day
+wait 1
+key F5
+now /function scene:make_feather
+wait 1
+now /function scene:go
+wait 2
+now /function scene:fall
+wait 1.8
+shot feather-eye-day
+wait 1.5
+now /function scene:make_nova
+wait 1
+now /function scene:nova
+wait 0.7
+shot reach-day-wait
+mate shot reach-mate-day
+wait 0.35
+shot reach-day-late
+wait 0.3
+shot reach-day-strike
+wait 2
+now /function scene:make_ward
+wait 1
+now /function scene:go
+wait 2.6
+shot ward-eye-day
+mate shot ward-mate-day
+wait 2

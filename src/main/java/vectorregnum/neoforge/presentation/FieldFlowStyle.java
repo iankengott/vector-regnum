@@ -8,6 +8,7 @@ final class FieldFlowStyle {
     static final int MAX_VISIBILITY_CHECKS = 1024;
     static final int CACHE_TICKS = 3;
     private static final int HEAD_PERIOD = 40;
+    private static final int FEWEST_LINES = 8;
     static final int QUADS_PER_SEGMENT = 2;
     static final double CHEVRON_OUTER_TAIL = .24;
     static final double CHEVRON_INNER_TAIL = .30;
@@ -24,12 +25,13 @@ final class FieldFlowStyle {
         if (count < 5 || index < 1 || index >= count - 2
                 || !Double.isFinite(firstStrength) || !Double.isFinite(lastStrength)
                 || Math.min(firstStrength, lastStrength) < .07) return false;
-        return count < 9 ? index == (count - 2) / 2 : index % 5 == 2;
+        // One mark sits halfway, so a pull and a push away from the same centre show it equally far out.
+        return count < 12 ? index == (count - 2) / 2 : index % 5 == 2;
     }
 
     static Detail detail(double density, boolean reducedMotion, boolean photosensitive) {
         density = Double.isFinite(density) ? Math.clamp(density, 0, 1) : 0;
-        if (density < .2 || photosensitive) return new Detail(8, false, photosensitive);
+        if (density < .2 || photosensitive) return new Detail(FEWEST_LINES, false, photosensitive);
         return new Detail(density < .55 ? 15 : 24, !reducedMotion, false);
     }
 
@@ -55,9 +57,11 @@ final class FieldFlowStyle {
         }
         double width = (.008 + .028 * strength) * (.55 + .45 * envelope)
                 * (.78 + .18 * t + .10 * head);
+        // Few lines that never move cannot flash, so each is drawn wide enough to find.
+        if (detail.lines == FEWEST_LINES) width *= 1.7;
         double bodyAlpha = (72 + 152 * strength + 27 * head) * envelope;
-        int alpha = Math.clamp((int) (bodyAlpha * (detail.photosensitive ? .48 : 1) * nearFade),
-                0, detail.photosensitive ? 105 : 222);
+        int alpha = Math.clamp((int) (bodyAlpha * (detail.photosensitive ? .8 : 1) * nearFade),
+                0, detail.photosensitive ? 170 : 222);
         // Both opaque snow and dark forest can sit behind the same moving stream.
         // A narrow bright seam with a contiguous dark flank retains contrast on either.
         // Do not widen the full ribbon or layer extra additive glows over it.

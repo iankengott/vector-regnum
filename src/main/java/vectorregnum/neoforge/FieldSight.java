@@ -60,8 +60,8 @@ public final class FieldSight {
             if (context.player() instanceof ServerPlayer player) request(player);
         });
         // Only this channel changes: older clients lack the authorized spatial
-        // strength and falloff pair and must not misread subsequent entries.
-        var snapshotRegistrar = registrar.versioned("3");
+        // strength, falloff and pull or repel and must not misread subsequent entries.
+        var snapshotRegistrar = registrar.versioned("4");
         if (FMLEnvironment.dist == Dist.CLIENT) {
             snapshotRegistrar.playToClient(Snapshot.TYPE, Snapshot.CODEC,
                     (snapshot, context) -> ClientSide.accept(snapshot));
@@ -179,7 +179,8 @@ public final class FieldSight {
                 sum += overlap * alignment * relative;
             }
             output.add(new FieldView(current.center(), current.direction(), current.radius(),
-                    current.strength(), Math.clamp(sum, -1, 1), current.spatialStrength(), current.falloff()));
+                    current.strength(), Math.clamp(sum, -1, 1), current.spatialStrength(), current.falloff(),
+                    current.toward()));
         }
         return List.copyOf(output);
     }
@@ -252,7 +253,13 @@ public final class FieldSight {
     /** Local body cue plus optional exposed shape potential. Spatial strength is not net movement,
      * and the footprint is not authority to affect other entities or to query hidden geometry. */
     public record FieldView(Vec3 center, Vec3 direction, double radius, double strength, double interference,
-                            double spatialStrength, FieldGeometry.Falloff falloff) {
+                            double spatialStrength, FieldGeometry.Falloff falloff, int toward) {
+        /** {@code toward} is 1 for a pull to the centre, -1 for a push away from it, 0 for one direction throughout. */
+        public FieldView(Vec3 center, Vec3 direction, double radius, double strength, double interference,
+                         double spatialStrength, FieldGeometry.Falloff falloff) {
+            this(center, direction, radius, strength, interference, spatialStrength, falloff, 0);
+        }
+
         public FieldView(Vec3 center, Vec3 direction, double radius, double strength, double interference) {
             this(center, direction, radius, strength, interference, 0, FieldGeometry.Falloff.UNIFORM);
         }
@@ -266,7 +273,7 @@ public final class FieldSight {
                     || !Double.isFinite(interference) || Math.abs(interference) > 1
                     || !Double.isFinite(spatialStrength) || spatialStrength < 0 || spatialStrength > 1
                     || spatialStrength > 0 && Math.abs(direction.lengthSqr() - 1) > 1e-9
-                    || falloff == null) {
+                    || falloff == null || Math.abs(toward) > 1) {
                 throw new IllegalArgumentException("invalid field view");
             }
         }
@@ -312,6 +319,7 @@ public final class FieldSight {
                     case LINEAR -> 1;
                     case QUADRATIC -> 2;
                 });
+                buffer.writeByte(field.toward());
             }
         }
 
@@ -336,7 +344,7 @@ public final class FieldSight {
                         default -> throw new DecoderException("invalid field falloff");
                     };
                     fields.add(new FieldView(center, direction, radius, strength, interference,
-                            spatialStrength, falloff));
+                            spatialStrength, falloff, buffer.readByte()));
                 }
                 return new Snapshot(dimension, fields);
             } catch (IllegalArgumentException | IndexOutOfBoundsException invalid) {

@@ -1,0 +1,142 @@
+size 1280 720
+players 2
+# The four ways to cast, seen by the caster and by somebody beside them. Time runs at a fifth, so a snap can be caught.
+server execute as @a[name=Dev] at @s run function scene:setup
+wait 5
+mate key F1
+server execute as @a[name=Dev] at @s run function scene:hand
+wait .6
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 5
+server execute as @a[name=Dev] at @s run function scene:finger
+wait 1
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 0.45
+shot finger-0
+mate shot finger-0-seen
+wait 0.35
+shot finger-1
+mate shot finger-1-seen
+wait 0.35
+shot finger-2
+mate shot finger-2-seen
+wait 0.35
+shot finger-3
+mate shot finger-3-seen
+wait 0.8
+shot finger-4
+mate shot finger-4-seen
+wait 3
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:ring
+wait .6
+use
+wait .8
+shot finger-worn
+mate shot finger-worn-seen
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 0.8
+shot finger-worn-0
+mate shot finger-worn-0-seen
+wait 1.2
+shot finger-worn-1
+mate shot finger-worn-1-seen
+wait 4
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:hand
+wait 1
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 1.2
+shot hand-0
+mate shot hand-0-seen
+wait 2.2
+shot hand-1
+mate shot hand-1-seen
+wait 2.0
+shot hand-2
+mate shot hand-2-seen
+wait 0.5
+shot hand-3
+mate shot hand-3-seen
+wait 3
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:gloves
+wait .6
+use
+wait .8
+shot hand-worn
+mate shot hand-worn-seen
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 0.8
+shot hand-worn-0
+mate shot hand-worn-0-seen
+wait 1.2
+shot hand-worn-1
+mate shot hand-worn-1-seen
+wait 4
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:staff
+wait 1
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 1.5
+shot staff-0
+mate shot staff-0-seen
+wait 3.2
+shot staff-1
+mate shot staff-1-seen
+wait 2.4
+shot staff-2
+mate shot staff-2-seen
+wait 0.5
+shot staff-3
+mate shot staff-3-seen
+wait 3
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:orb
+wait 1
+server tick rate 4
+wait .5
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 1.5
+shot orb-0
+mate shot orb-0-seen
+wait 3.2
+shot orb-1
+mate shot orb-1-seen
+wait 2.4
+shot orb-2
+mate shot orb-2-seen
+wait 0.5
+shot orb-3
+mate shot orb-3-seen
+wait 3
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:forget
+wait 1.5
+shot choice
+point 900 420
+wait .3
+attack
+wait .5
+shot choice-picked
+point 480 523
+attack
+wait 1
+chat You cast by: Staff
+shot chosen

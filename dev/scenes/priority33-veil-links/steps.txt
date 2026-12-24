@@ -1,0 +1,394 @@
+size 1920 1080
+# Spells that join bodies and places, for players with Veil: jumps, strikes, holds, pushes, forces, beams and heat.
+# Frozen ticks still let a cast go off, so "tick step" shows an exact moment. The number in a name is ticks after it.
+server execute as Dev at @s run function scene:setup
+wait 2
+key F1
+key 1
+server execute as Dev at @s run function scene:source
+wait 1.5
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+server execute as Dev at @s run function scene:reset
+wait 1
+# Warm-up: the first cast may come late.
+server execute as Dev at @s run function scene:make_storm
+wait 1
+server execute as Dev at @s run function scene:go
+wait 5
+chat Escrow reserved
+# night
+server execute as Dev at @s run function scene:make_storm
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 1
+wait 0.8
+shot storm-night-1
+server tick step 2
+wait 0.8
+shot storm-night-3
+server tick step 5
+wait 0.8
+shot storm-night-8
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:make_chain
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 1
+wait 0.8
+shot chain-night-1
+server tick step 2
+wait 0.8
+shot chain-night-3
+server tick step 5
+wait 0.8
+shot chain-night-8
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:make_tidal
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 2
+wait 0.8
+shot tidal-night-2
+server tick step 6
+wait 0.8
+shot tidal-night-8
+server tick step 12
+wait 0.8
+shot tidal-night-20
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:make_ward
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 1
+wait 0.8
+shot ward-night-1
+server tick step 2
+wait 0.8
+shot ward-night-3
+server tick step 3
+wait 0.8
+shot ward-night-6
+server tick step 6
+wait 0.8
+shot ward-night-12
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:make_pull
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 3.4
+server tick step 6
+wait 0.8
+shot pull-night-6
+server tick step 8
+wait 0.8
+shot pull-night-14
+server tick step 14
+wait 0.8
+shot pull-night-28
+server tick unfreeze
+wait 2
+# Keeping a distance adds speed every server tick, frozen or not, so this one runs slowly instead.
+server execute as Dev at @s run function scene:make_keep
+wait 1
+server execute as Dev at @s run function scene:go
+wait 2.4
+server tick rate 5
+wait 1.6
+shot keep-night-a
+wait 1.2
+shot keep-night-b
+wait 3
+shot keep-night-c
+server tick rate 20
+wait 2
+server execute as Dev at @s run function scene:make_beam
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 3.4
+server tick step 3
+wait 0.8
+shot beam-eye-night-3
+server execute as Dev at @s run function scene:view_beam_top
+wait 1.5
+shot beam-night-3
+server execute as Dev at @s run function scene:view_beam_side
+wait 1.5
+shot beam-side-night-3
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:make_heat
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 3.4
+server tick step 6
+wait 0.8
+shot heat-eye-night-6
+server execute as Dev at @s run function scene:view_heat
+wait 1.5
+shot heat-night-6
+server tick step 8
+wait 0.8
+shot heat-night-14
+server tick step 8
+wait 0.8
+shot heat-night-22
+server tick unfreeze
+wait 2
+chat Escrow reserved
+server execute as Dev at @s run function scene:make_tele
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 1
+wait 0.8
+shot teleport-night-1
+server tick step 2
+wait 0.8
+shot teleport-night-3
+server tick step 3
+wait 0.8
+shot teleport-night-6
+server tick step 4
+wait 0.8
+shot teleport-night-10
+server tick unfreeze
+wait 2
+chat Escrow reserved
+# from behind, then from in front, looking back at where the caster left
+key F5
+wait 0.5
+server execute as Dev at @s run function scene:make_tele
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 1
+wait 0.8
+shot teleport-third-night-1
+server tick step 2
+wait 0.8
+shot teleport-third-night-3
+server tick step 3
+wait 0.8
+shot teleport-third-night-6
+server tick step 4
+wait 0.8
+shot teleport-third-night-10
+server tick unfreeze
+wait 2
+key F5
+wait 0.5
+server execute as Dev at @s run function scene:make_tele
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 1
+wait 0.8
+shot teleport-front-night-1
+server tick step 2
+wait 0.8
+shot teleport-front-night-3
+server tick step 3
+wait 0.8
+shot teleport-front-night-6
+server tick step 4
+wait 0.8
+shot teleport-front-night-10
+server tick unfreeze
+wait 2
+key F5
+wait 0.5
+# day
+server execute as Dev at @s run function scene:day
+wait 0.5
+server execute as Dev at @s run function scene:make_storm
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 1
+wait 0.8
+shot storm-day-1
+server tick step 2
+wait 0.8
+shot storm-day-3
+server tick step 5
+wait 0.8
+shot storm-day-8
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:make_chain
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 1
+wait 0.8
+shot chain-day-1
+server tick step 2
+wait 0.8
+shot chain-day-3
+server tick step 5
+wait 0.8
+shot chain-day-8
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:make_beam
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 3.4
+server tick step 3
+wait 0.8
+shot beam-eye-day-3
+server execute as Dev at @s run function scene:view_beam_top
+wait 1.5
+shot beam-day-3
+server execute as Dev at @s run function scene:view_beam_side
+wait 1.5
+shot beam-side-day-3
+server tick unfreeze
+wait 2
+server execute as Dev at @s run function scene:make_tele
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 1
+wait 0.8
+shot teleport-day-1
+server tick step 2
+wait 0.8
+shot teleport-day-3
+server tick step 3
+wait 0.8
+shot teleport-day-6
+server tick step 4
+wait 0.8
+shot teleport-day-10
+server tick unfreeze
+wait 2
+key F5
+key F5
+wait 0.5
+server execute as Dev at @s run function scene:make_tele
+wait 1
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 1
+wait 0.8
+shot teleport-front-day-1
+server tick step 2
+wait 0.8
+shot teleport-front-day-3
+server tick step 3
+wait 0.8
+shot teleport-front-day-6
+server tick step 4
+wait 0.8
+shot teleport-front-day-10
+server tick unfreeze
+wait 2
+key F5
+wait 0.5
+# The film, for a video of the screen. Night, first person.
+server execute as Dev at @s run function scene:film
+wait 33
+shot film-end

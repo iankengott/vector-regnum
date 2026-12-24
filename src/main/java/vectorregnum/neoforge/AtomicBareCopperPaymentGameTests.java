@@ -34,7 +34,7 @@ import vectorregnum.neoforge.CastingResourceService.AtomicBareResult;
 import vectorregnum.neoforge.CastingResourceService.CopperStage;
 import vectorregnum.neoforge.CastingResourceService.Reservation;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
 import vectorregnum.neoforge.progression.ProgressionContent;
@@ -95,7 +95,7 @@ public final class AtomicBareCopperPaymentGameTests {
             // Production approvals are read-only; this test simulates a final
             // authority loss so the helper's postdecision veto also rolls back money.
             var key = MultiplayerLifecycleService.key(f.world, f.pos(RECEIVER));
-            var claims = ClaimSavedData.get(f.world);
+            var claims = SpellGroundTrial.get(f.world);
             var stranger = UUID.randomUUID();
             var lateToken = f.prepare(f.reserve());
             var triggered = new AtomicBoolean();

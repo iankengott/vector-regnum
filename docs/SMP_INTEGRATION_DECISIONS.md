@@ -126,6 +126,9 @@ cap without concluding, it transitions into a bounded deterministic Wild Magic
 collapse and then cleans itself up atomically. It must never silently become a
 free permanent effect.
 
+Ian settled further rules for claims, relays, tablets, jumps and remote
+draws on [22 December 2026](../ROADMAP.md#ians-decisions-2026-12-22).
+
 Offline and chunk behavior is explicit:
 
 - unloaded effects do not simulate world actions;
@@ -181,7 +184,7 @@ missing or inconsistent durable half fails closed and refunds the valid half.
 Recovered mechanics keep their core idea while passing through these common
 boundaries:
 
-- server-authoritative claims, team/friendly-fire, PvP, loaded-chunk, range,
+- server-authoritative team/friendly-fire, PvP, loaded-chunk, range,
   rate, concurrency, lifetime, and world-mutation checks;
 - typed curated capabilities instead of arbitrary code, arbitrary renderer
   source, arbitrary packets, or unbounded random world mutation;
@@ -194,7 +197,7 @@ boundaries:
   a bounded ramp/rate and duration, an accessibility-safe alternative cue, and
   no client-side authority over the gameplay result;
 - hostile spell disruption must validate the active spell, attacker,
-  equipment/stance, timing window, claim/team/PvP policy, and a bounded reverse
+  equipment/stance, timing window, team/PvP policy, and a bounded reverse
   execution trace.
 
 These restrictions constrain implementation, not the central fantasy of

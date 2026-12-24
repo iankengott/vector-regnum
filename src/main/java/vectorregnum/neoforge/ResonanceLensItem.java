@@ -15,8 +15,10 @@ public final class ResonanceLensItem extends Item {
     private static final String MESSAGE = "message.vector_regnum.resonance_lens.";
 
     public enum HeatResponse { BLOCKS, SLOW, STEADY, FAST }
-    public enum LightResponse { TRANSMITS, FILTERS, REFLECTS, BLOCKS }
-    public record Reading(HeatResponse heat, LightResponse light) {}
+    public enum LightResponse { TRANSMITS, FILTERS, REFLECTS, ABSORBS, PARTLY, SCATTERS, BLOCKS }
+    /** At the block's present heat, which changes how open it is. */
+    public enum ManaResponse { PASSES, SLOWS, HOLDS, BLOCKS }
+    public record Reading(HeatResponse heat, LightResponse light, ManaResponse mana) {}
 
     public ResonanceLensItem(Properties properties) {
         super(properties);
@@ -30,10 +32,19 @@ public final class ResonanceLensItem extends Item {
         }
         var reading = read(player, context.getClickedPos());
         var message = reading.<Component>map(value -> Component.translatable(MESSAGE + "reading",
-                label("heat.", value.heat()), label("light.", value.light())))
+                label("heat.", value.heat()), label("light.", value.light()), mana(player, context.getClickedPos(), value.mana())))
                 .orElseGet(() -> Component.translatable(MESSAGE + "denied"));
-        player.sendSystemMessage(message, true);
+        long gates = reading.isPresent() ? gates(player, context.getClickedPos()) : 0;
+        player.sendSystemMessage(gates == 0 ? message : Component.translatable(MESSAGE + "inscription",
+                String.format(Locale.ROOT, "%,d", gates)), true);
         return reading.isPresent() ? InteractionResult.CONSUME : InteractionResult.FAIL;
+    }
+
+    /** Quantum sigils in the lines of a carved spell, or 0 where no working spell is carved. */
+    public static long gates(ServerPlayer player, BlockPos carving) {
+        var circle = player.serverLevel().getBlockEntity(carving) instanceof SpellTabletBlockEntity carved
+                ? carved.inscription() : null;
+        return circle == null ? 0 : CircleAuthoringService.quantumSigils(player, circle);
     }
 
     public static Optional<Reading> read(ServerPlayer player, BlockPos surface) {
@@ -48,9 +59,26 @@ public final class ResonanceLensItem extends Item {
             case AIR, WATER, ICE, GLASS -> LightResponse.TRANSMITS;
             case FILTERED_GLASS -> LightResponse.FILTERS;
             case MIRROR -> LightResponse.REFLECTS;
-            case OPAQUE, BLOCKED -> LightResponse.BLOCKS;
+            case OPAQUE -> CarvedShape.solid(state, player.serverLevel(), surface)
+                    ? darkness(OpticalWorld.absorbed(100, player.serverLevel(), surface, state)) : LightResponse.BLOCKS;
+            case BLOCKED -> LightResponse.BLOCKS;
         };
-        return Optional.of(new Reading(heat, light));
+        double open = ManaGround.open(state, surface, ThermalStorage.get(player.serverLevel()), player.serverLevel().getGameTime());
+        ManaResponse mana = open >= .7 ? ManaResponse.PASSES : open >= .4 ? ManaResponse.SLOWS
+                : open > 0 ? ManaResponse.HOLDS : ManaResponse.BLOCKS;
+        return Optional.of(new Reading(heat, light, mana));
+    }
+
+    /** A sealed block also tells how much its whole wall holds and what presses on it now. */
+    static Component mana(ServerPlayer player, BlockPos surface, ManaResponse response) {
+        var wall = response == ManaResponse.BLOCKS ? ManaGround.wall(player.serverLevel(), surface) : null;
+        if (wall == null) return label("mana.", response);
+        return Component.translatable(MESSAGE + "mana." + (wall.pressure() > wall.strength() ? "seeps" : "wall"),
+                Math.round(wall.strength()), LooseMana.amount(wall.pressure()));
+    }
+
+    private static LightResponse darkness(int percent) {
+        return percent >= 67 ? LightResponse.ABSORBS : percent > 33 ? LightResponse.PARTLY : LightResponse.SCATTERS;
     }
 
     private static Component label(String category, Enum<?> response) {

@@ -18,7 +18,7 @@ public final class CommittedManaTransportQuietGameTests {
     private static final BlockPos BEND = INLET.south();
     private static final BlockPos NODE = BEND.east();
 
-    @GameTest(template = "empty", timeoutTicks = 70, batch = "committed_mana_transport_quiet_isolated")
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "committed_mana_transport_quiet_isolated")
     public void fullOrDisconnectedReceiverStaysQuietUntilExactRouteReopens(GameTestHelper test) {
         var level = test.getLevel();
         var pos = test.absolutePos(VIAL);
@@ -28,7 +28,7 @@ public final class CommittedManaTransportQuietGameTests {
         test.setBlock(INLET, ProgressionContent.rawCrystalConduit());
         test.setBlock(BEND, ProgressionContent.rawCrystalConduit());
         test.setBlock(NODE, ProgressionContent.manaCrystalNode().defaultBlockState()
-                .setValue(ManaCrystalNodeBlock.CHARGE, 4)
+                .setValue(ManaCrystalNodeBlock.CHARGE, 8)
                 .setValue(ManaCrystalNodeBlock.AFFINITY, ManaAffinity.ARCANE)
                 .setValue(ManaCrystalNodeBlock.NATURAL, false));
         var original = receiver(test);
@@ -36,25 +36,26 @@ public final class CommittedManaTransportQuietGameTests {
         test.assertValueEqual(original.capacity(), 200, "ordinary Crystal Vial capacity");
         assertReachable(test, true);
 
-        test.runAfterDelay(12, () -> {
-            assertQuiet(test, original, 160, 2,
-                    "two matching finite charges delivered 80 each; a third cannot fit the remaining 40");
+        test.runAfterDelay(50, () -> {
+            assertQuiet(test, original, 160, 6,
+                    "two matching finite charges delivered 80 each; the crystal is now less full than the vial");
             // Different affinity does not mean incompatible. This real lower-yield
-            // transfer fits the last 40 and is safely used to reach actual fullness.
-            test.setBlock(NODE, test.getBlockState(NODE).setValue(ManaCrystalNodeBlock.AFFINITY, ManaAffinity.FIRE));
+            // transfer fits the last 40, and a full crystal pushes it all the way.
+            test.setBlock(NODE, test.getBlockState(NODE).setValue(ManaCrystalNodeBlock.CHARGE, 8).setValue(ManaCrystalNodeBlock.AFFINITY, ManaAffinity.FIRE));
         });
-        test.runAfterDelay(21, () -> {
+        test.runAfterDelay(110, () -> {
             test.assertTrue(receiver(test) == original, "the actual same vial filled through the route");
             assertReachable(test, true);
-            assertQuiet(test, original, original.capacity(), 1,
+            assertQuiet(test, original, original.capacity(), 7,
                     "full receiver emits no evidence and leaves a finite reachable charge untouched");
             test.setBlock(BEND, Blocks.AIR);
             test.setBlock(VIAL, Blocks.AIR);
             test.setBlock(VIAL, vialState);
-            test.setBlock(NODE, test.getBlockState(NODE).setValue(ManaCrystalNodeBlock.AFFINITY, ManaAffinity.ARCANE));
+            test.setBlock(NODE, test.getBlockState(NODE).setValue(ManaCrystalNodeBlock.GROWTH_STAGE, 0)
+                    .setValue(ManaCrystalNodeBlock.CHARGE, 1).setValue(ManaCrystalNodeBlock.AFFINITY, ManaAffinity.ARCANE));
             test.assertTrue(receiver(test) != original, "real empty replacement isolates the disconnected control");
         });
-        test.runAfterDelay(30, () -> {
+        test.runAfterDelay(120, () -> {
             var reopened = receiver(test);
             assertReachable(test, false);
             assertQuiet(test, reopened, 0, 1, "a capacious matching receiver cannot publish through a broken bend");
@@ -66,9 +67,9 @@ public final class CommittedManaTransportQuietGameTests {
             var current = reopened.committedTransport().orElseThrow();
             var path = List.of(test.absolutePos(NODE), test.absolutePos(BEND), test.absolutePos(INLET), pos);
             test.assertValueEqual(charge(test), 0, "reopened route consumes exactly the remaining charge");
-            test.assertValueEqual(reopened.stored(), 20, "same tick stores the first raw-conduit chunk");
+            test.assertValueEqual(reopened.stored(), 10, "same tick stores the first step");
             test.assertValueEqual(current, new CommittedManaTransport(level.getGameTime(), path, Direction.WEST,
-                    100, 25, 20, 5), "receipt matches actual debit, delivery, dissipation and exact turned path");
+                    100, 13, 10, 3), "receipt matches actual debit, delivery, dissipation and exact turned path");
             boolean immutable = false;
             try {
                 current.sourceToReceiver().add(pos);
@@ -76,7 +77,7 @@ public final class CommittedManaTransportQuietGameTests {
                 immutable = true;
             }
             test.assertTrue(immutable, "the returned transport path cannot be modified by a consumer");
-            test.runAfterDelay(8, () -> {
+            test.runAfterDelay(35, () -> {
                 assertQuiet(test, reopened, 80, 0, "ordinary later cached chunks finish without a fresh route receipt");
                 test.assertValueEqual(current.sourceToReceiver(), path, "historical receipt retains exact immutable path");
                 test.succeed();

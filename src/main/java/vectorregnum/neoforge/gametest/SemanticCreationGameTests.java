@@ -29,7 +29,7 @@ import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.TemporarySpellContent;
 import vectorregnum.neoforge.effect.PersistentEffectService;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 /** Exercises the paid player-authored route, not the development creation shortcut. */
@@ -65,7 +65,7 @@ public final class SemanticCreationGameTests {
             t.setBlock(OBSTACLE, Blocks.AIR);
         });
 
-        var claims = ClaimSavedData.get(t.getLevel());
+        var claims = SpellGroundTrial.get(t.getLevel());
         var claimKey = MultiplayerLifecycleService.key(t.getLevel(), t.absolutePos(ANCHOR));
         var claimOwner = UUID.randomUUID();
         t.runAfterDelay(56, () -> {

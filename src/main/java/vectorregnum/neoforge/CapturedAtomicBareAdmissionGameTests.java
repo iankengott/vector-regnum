@@ -93,7 +93,7 @@ public final class CapturedAtomicBareAdmissionGameTests {
             var shards = new ItemStack(ProgressionContent.manaCrystalShard(), 2);
             owner.setItemInHand(InteractionHand.MAIN_HAND, shards);
             test.assertTrue(click(owner, hit).consumesAction() && click(owner, hit).consumesAction()
-                    && shards.isEmpty() && ManaData.capacity(owner) == 200 && ManaData.available(owner) == 0
+                    && shards.isEmpty() && ManaData.capacity(owner) == 2 * ManaDrawRules.CAPACITY_PER_SHARD && ManaData.available(owner) == 0
                     && charge(test) == 2, "two ordinary shard uses give capacity, no funds");
             owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             double distance = owner.position().distanceTo(Vec3.atCenterOf(node));

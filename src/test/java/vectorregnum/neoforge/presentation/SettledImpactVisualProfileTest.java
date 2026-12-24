@@ -27,14 +27,12 @@ final class SettledImpactVisualProfileTest {
         return new SettledImpactPayload(2, WORLD, Kind.LOCAL, element, medium, START, START, START, radius, strength);
     }
 
-    @Test void measuredRangeControlsFlightAndDoesNotSubstituteTheAreaForTheHit() {
-        int previous = 0;
+    @Test void whatHasSettledHasArrivedAndDoesNotSubstituteTheAreaForTheHit() {
         for (double range : new double[]{.6, 5, 9, 12, 20}) {
             var cue = directed(PresentationElement.ICE, Medium.SOLID, range, 2, .3f);
             var path = SettledImpactVisualProfile.path(cue);
             assertNotNull(path);
-            assertTrue(cue.visualTicks() >= previous && cue.visualTicks() >= 4 && cue.visualTicks() <= 7);
-            previous = cue.visualTicks();
+            assertEquals(1, cue.visualTicks());
             assertEquals(cue.impact(), path.impact());
             assertNotEquals(cue.areaCenter(), path.impact());
             assertEquals(new Vec3(1, 0, 0), path.direction());

@@ -27,7 +27,7 @@ import vectorregnum.core.physics.Energy;
 import vectorregnum.core.physics.LocalManaExchange;
 import vectorregnum.core.physics.LocalManaExchange.Snapshot;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
@@ -82,7 +82,7 @@ public final class ReciprocalManaTrialStateGameTests {
                     && ReciprocalManaTrialState.installDraw(real, trial, domain, window, action).isEmpty(),
                     "no same-tick duplicate consumes the already accepted draw twice");
 
-            var data = ClaimSavedData.get(f.world);
+            var data = SpellGroundTrial.get(f.world);
             var key = MultiplayerLifecycleService.key(f.world, f.worldPos(NODE));
             var claim = data.ledger().claim(key, other.getUUID(), "", ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(claim.accepted() && data.replace(claim.ledger()), "real claim withdraws owner's world authority");

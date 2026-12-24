@@ -185,7 +185,7 @@ final class ManaExchangeDomain {
     }
 
     private static boolean plainConductor(ServerLevel world, BlockPos pos, BlockState state) {
-        return !state.hasBlockEntity() && state.getFluidState().isEmpty() && state.isSolidRender(world, pos)
+        return !state.hasBlockEntity() && state.getFluidState().isEmpty() && CarvedShape.solid(state, world, pos)
                 && ThermalStorage.material(state).throughput > 0;
     }
 

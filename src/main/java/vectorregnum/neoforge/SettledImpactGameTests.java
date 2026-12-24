@@ -235,11 +235,19 @@ public final class SettledImpactGameTests {
                     } else {
                         close(test, ManaData.available(player), balance - quote.mana(),
                                 "exact settled base cost with unused upkeep refunded");
-                        double expectedDrop = local ? power * 3 + 3 : radius == 0 ? power * 3 + 4
-                                : (power * 3 + 2) * (1 - .5 * Math.min(1,
-                                        bodyStart.distanceTo(areaCenter) / Math.max(1, radius)));
+                        var kind = vectorregnum.core.Element.valueOf(element.name());
+                        var body = SpellStrikes.body(target);
+                        double energy = vectorregnum.core.physics.Strike.energy(power);
+                        var law = local ? vectorregnum.core.physics.Strike.place(kind, power, energy, 1, 0, body)
+                                : radius == 0 ? vectorregnum.core.physics.Strike.bolt(kind, power, energy, SpellStrikes.distance(player, target), body)
+                                : vectorregnum.core.physics.Strike.blast(kind, power, energy, 1, Math.min(8, radius), body);
+                        double expectedDrop = law.points() + (kind == vectorregnum.core.Element.FIRE ? law.lingering() / vectorregnum.core.physics.Strike.HEALTH % 1 : 0);
+                        // What burns may have hurt a few times by now, and nobody loses more health than they have.
+                        double atOnce = expectedDrop;
+                        expectedDrop = Math.min(health, expectedDrop + (kind == vectorregnum.core.Element.FIRE ? Math.rint(health - target.getHealth() - expectedDrop) : 0));
+                        test.assertTrue(expectedDrop - atOnce <= Math.floor(law.lingering() / vectorregnum.core.physics.Strike.HEALTH), "no more burning than its heat");
                         double actualDrop = health - target.getHealth();
-                        close(test, actualDrop, expectedDrop, "the real body receives authored magic damage");
+                        close(test, actualDrop, expectedDrop, "the real body takes up what the law says");
                         if (control != null) close(test, control.getHealth(), outsideHealth, "outside control untouched");
                         if (upgraded) {
                             test.assertValueEqual(observed.size(), 1, "one measured cue for the committed effect");
@@ -251,7 +259,8 @@ public final class SettledImpactGameTests {
                             test.assertValueEqual(trace.element(), element, "actual authored element");
                             test.assertValueEqual(trace.medium(), SettledImpactPayload.Medium.AIR, "loaded contact medium");
                             close(test, trace.radius(), radius, "effective committed area radius");
-                            close(test, trace.strength(), actualDrop / 20, "cue strength measures realized health change");
+                            close(test, trace.strength(), !local && radius > 0 ? vectorregnum.core.physics.Strike.strength(energy)
+                                    : SettledCastPresentation.measuredStrength(Math.min(health, atOnce), law.speed(), body.mass()), "a blast is as strong as its energy, a strike as what really changed");
                             if (local) {
                                 test.assertTrue(trace.start().distanceToSqr(feet) < EPS
                                         && trace.impact().equals(trace.start()) && trace.areaCenter().equals(trace.start())
@@ -265,11 +274,8 @@ public final class SettledImpactGameTests {
                                 if (radius > 0) {
                                     test.assertTrue(trace.impact().distanceToSqr(trace.areaCenter()) > .02,
                                             "the blast center did not replace the exact collider");
-                                    test.assertTrue(radius == 5 ? trace.start().distanceTo(trace.impact()) > 4
-                                                    && trace.strength() > .7F
-                                                    : trace.start().distanceTo(trace.impact()) < 3
-                                                    && trace.strength() < .55F,
-                                            "variants differ in actual travel length and measured strength");
+                                    test.assertTrue(radius == 5 ? trace.start().distanceTo(trace.impact()) > 4 : trace.start().distanceTo(trace.impact()) < 3,
+                                            "variants differ in actual travel length");
                                 }
                             }
                         } else test.assertTrue(observed.isEmpty(), "older clients never receive an unnegotiated cue");

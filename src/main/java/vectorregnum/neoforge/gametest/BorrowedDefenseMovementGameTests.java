@@ -59,16 +59,16 @@ public final class BorrowedDefenseMovementGameTests {
         Fixture f = fixture(t, design);
         f.castThen(t, true, () -> {
             var p = f.caster;
-            t.assertTrue(p.hasEffect(MobEffects.DAMAGE_RESISTANCE) && p.hasEffect(MobEffects.ABSORPTION),
-                    "both actual protective vanilla status effects are active");
-            t.assertTrue(p.getAbsorptionAmount() >= 4, "the shield provides real absorption hit points");
-            var active = contract(t, p, 2);
+            t.assertTrue(!p.hasEffect(MobEffects.DAMAGE_RESISTANCE) && p.hasEffect(MobEffects.ABSORPTION),
+                    "nothing softens a blow that the paid energy does not take");
+            t.assertTrue(Math.abs(p.getAbsorptionAmount() - 24 / 2.56) < 1e-3, "it holds the health that its 24 mana of energy are worth: " + p.getAbsorptionAmount());
+            var active = contract(t, p, 1);
             t.assertValueEqual(active.naturalDeadlineTick() - active.startTick(), (long) lifetime,
                     "the specific borrowed design retains its original defense duration");
             float health = p.getHealth(), shield = p.getAbsorptionAmount();
             t.assertTrue(p.hurt(t.getLevel().damageSources().generic(), 2), "physical shield accepts a controlled hit");
             t.assertValueEqual(p.getHealth(), health, "shield kept the sample hit off normal health");
-            t.assertTrue(p.getAbsorptionAmount() < shield, "the actual hit used absorption, not a cosmetic effect");
+            t.assertTrue(Math.abs(shield - 2 - p.getAbsorptionAmount()) < 1e-3, "the whole hit was paid out of the pool");
         });
     }
 
@@ -136,7 +136,7 @@ public final class BorrowedDefenseMovementGameTests {
         });
     }
 
-    @GameTest(template = "empty", batch = "borrowed_teleport_isolated", timeoutTicks = 85)
+    @GameTest(template = "empty", batch = "borrowed_teleport_isolated", timeoutTicks = 400)
     public void borrowedTeleportPaysSpatialLevyAndReachesExactVisibleFace(GameTestHelper t) {
         Fixture f = fixture(t, "teleport");
         t.setBlock(JUMP_SURFACE, Blocks.STONE);

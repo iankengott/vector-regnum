@@ -24,6 +24,7 @@ import vectorregnum.core.ritual.CooperativeRitual;
 import vectorregnum.core.automation.AutomationRule;
 import vectorregnum.neoforge.automation.AutomationContent;
 import vectorregnum.neoforge.automation.AutomationRelayBlockEntity;
+import vectorregnum.neoforge.automation.RelayLinking;
 import vectorregnum.neoforge.effect.PersistentEffectService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 import vectorregnum.neoforge.progression.ManaAffinity;
@@ -98,6 +99,25 @@ public final class VectorRegnumCommands {
         TeachingLessons.register(root);
         ResearchJournal.register(root);
         root.then(circleCommands());
+        var casting = Commands.literal("casting").executes(context -> casting(context.getSource()))
+                .then(Commands.literal("ask").executes(context -> {
+                    vectorregnum.neoforge.channel.Channels.offer(context.getSource().getPlayerOrException());
+                    return 1;
+                }))
+                .then(Commands.literal("take_off").executes(context -> {
+                    vectorregnum.neoforge.channel.Channels.takeOff(context.getSource().getPlayerOrException());
+                    return 1;
+                }))
+                .then(Commands.literal("forget").requires(source -> source.hasPermission(2)).executes(context -> {
+                    vectorregnum.neoforge.channel.Channels.forget(context.getSource().getPlayerOrException());
+                    return 1;
+                }));
+        for (var type : vectorregnum.core.casting.CastingType.values()) casting.then(Commands.literal("choose").then(Commands.literal(type.id()).executes(context -> {
+            if (vectorregnum.neoforge.channel.Channels.choose(context.getSource().getPlayerOrException(), type)) return 1;
+            context.getSource().sendFailure(Component.translatable("message.vector_regnum.casting_type.already"));
+            return 0;
+        })));
+        root.then(casting);
         root.then(reagentCommands());
         root.then(ritualCommands());
         root.then(libraryCommands());
@@ -108,7 +128,10 @@ public final class VectorRegnumCommands {
                 .executes(context -> devkit(context.getSource())));
         root.then(Commands.literal("showcase")
                 .requires(source -> source.hasPermission(2))
-                .executes(context -> showcase(context.getSource())));
+                .executes(context -> showcase(context.getSource()))
+                .then(Commands.literal("signs").executes(context -> showSigns(context.getSource())))
+                .then(Commands.literal("crowd").then(Commands.argument("stage", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3))
+                        .executes(context -> showCrowd(context.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "stage"))))));
         dispatcher.register(root);
     }
 
@@ -168,6 +191,18 @@ public final class VectorRegnumCommands {
                 .then(Commands.argument("ring", IntegerArgumentType.integer(0, 15))
                         .then(Commands.argument("slot", IntegerArgumentType.integer(0, 63))
                                 .executes(context -> removeSigil(context.getSource(),
+                                        IntegerArgumentType.getInteger(context, "ring"),
+                                        IntegerArgumentType.getInteger(context, "slot"))))));
+        circle.then(Commands.literal("size")
+                .then(Commands.argument("rings", IntegerArgumentType.integer(1, 16))
+                        .then(Commands.argument("slots", IntegerArgumentType.integer(1, 64))
+                                .executes(context -> resizeCircle(context.getSource(),
+                                        IntegerArgumentType.getInteger(context, "rings"),
+                                        IntegerArgumentType.getInteger(context, "slots"))))));
+        circle.then(Commands.literal("open")
+                .then(Commands.argument("ring", IntegerArgumentType.integer(0, 15))
+                        .then(Commands.argument("slot", IntegerArgumentType.integer(0, 63))
+                                .executes(context -> openNested(context.getSource(),
                                         IntegerArgumentType.getInteger(context, "ring"),
                                         IntegerArgumentType.getInteger(context, "slot"))))));
         var bind = Commands.literal("bind");
@@ -304,6 +339,22 @@ public final class VectorRegnumCommands {
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                 .executes(context -> inspectAutomation(context.getSource(),
                                         BlockPosArgument.getBlockPos(context, "pos")))));
+        automation.then(Commands.literal("link")
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .then(Commands.literal("held").executes(context -> relinkAutomation(context.getSource(),
+                                        BlockPosArgument.getBlockPos(context, "pos"), (player, relay) ->
+                                                RelayLinking.linkHeld(player, relay, player.getMainHandItem()))))
+                                .then(Commands.argument("target", BlockPosArgument.blockPos())
+                                        .executes(context -> {
+                                            var target = BlockPosArgument.getBlockPos(context, "target");
+                                            return relinkAutomation(context.getSource(),
+                                                    BlockPosArgument.getBlockPos(context, "pos"), (player, relay) ->
+                                                            RelayLinking.link(player, relay, target));
+                                        }))))
+                .then(Commands.literal("unlink")
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .executes(context -> relinkAutomation(context.getSource(),
+                                        BlockPosArgument.getBlockPos(context, "pos"), RelayLinking::unlink))));
         var rule = Commands.literal("rule");
         for (AutomationRule.TriggerMode mode : AutomationRule.TriggerMode.values()) {
             rule.then(Commands.literal(mode.name().toLowerCase())
@@ -333,6 +384,84 @@ public final class VectorRegnumCommands {
                 ? 1 : 0;
     }
 
+    /** The quiet signs of the world in two rows on the floor ahead. Only a picture: no block changes. */
+    private static int showSigns(CommandSourceStack source) {
+        ServerPlayer player = targetPlayer(source);
+        if (player == null) return noPlayer(source);
+        var world = player.serverLevel();
+        var ahead = player.getDirection();
+        var kinds = vectorregnum.neoforge.presentation.WorldSignPayload.Kind.values();
+        for (int i = 0; i < kinds.length; i++) {
+            var kind = kinds[i];
+            var floor = net.minecraft.world.phys.Vec3.atBottomCenterOf(player.blockPosition().relative(ahead, 3 + i / 4 * 2).relative(ahead.getClockWise(), i % 4 * 2 - 3));
+            boolean whole = kind == vectorregnum.neoforge.presentation.WorldSignPayload.Kind.BOILED || kind == vectorregnum.neoforge.presentation.WorldSignPayload.Kind.MELTED;
+            vectorregnum.neoforge.presentation.ServerTraces.sign(world, kind, kind.shown(), whole ? floor.add(0, .5, 0) : floor, net.minecraft.core.Direction.UP, whole ? 1 : .7);
+        }
+        return kinds.length;
+    }
+
+    /**
+     * Every mob near the player seems to cast at once, to measure what a crowd costs to draw. Nothing is cast and nobody pays.
+     *
+     * @param stage 0 gathers mana, 1 lets the spells fly, 2 lets them strike
+     */
+    private static int showCrowd(CommandSourceStack source, int stage) {
+        ServerPlayer player = targetPlayer(source);
+        if (player == null) return noPlayer(source);
+        var world = player.serverLevel();
+        var elements = vectorregnum.core.presentation.PresentationElement.values();
+        var bodies = world.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(48));
+        for (int i = 0; i < bodies.size(); i++) {
+            var body = bodies.get(i);
+            var element = elements[i % elements.length];
+            var way = body.getLookAngle();
+            long id = body.getUUID().getLeastSignificantBits() & Long.MAX_VALUE;
+            java.util.function.BiConsumer<vectorregnum.neoforge.presentation.CastStagePayload.Stage, Integer> tell = (what, ticks) ->
+                    vectorregnum.neoforge.presentation.ServerTraces.stage(world, new vectorregnum.neoforge.presentation.CastStagePayload(id, body.getUUID(), what, element,
+                            what == vectorregnum.neoforge.presentation.CastStagePayload.Stage.LANDED ? body.getEyePosition().add(way.scale(8)) : body.getEyePosition(),
+                            way.scale(.4), .8F, .3F, 0, ticks));
+            switch (stage) {
+                case 0 -> {
+                    tell.accept(vectorregnum.neoforge.presentation.CastStagePayload.Stage.WIND_UP, 40);
+                    if (i % 2 == 0) SpellAuras.barrier(body, 24, element, 100);
+                }
+                case 1 -> {
+                    tell.accept(vectorregnum.neoforge.presentation.CastStagePayload.Stage.RELEASED, 0);
+                    tell.accept(vectorregnum.neoforge.presentation.CastStagePayload.Stage.FLIGHT, 20);
+                }
+                case 3 -> linked(world, bodies, i, element);
+                default -> {
+                    tell.accept(vectorregnum.neoforge.presentation.CastStagePayload.Stage.LANDED, 0);
+                    SpellBursts.escaped(id, world, body.getEyePosition().add(way.scale(8)), element, 2);
+                }
+            }
+        }
+        return bodies.size();
+    }
+
+    /** One tick of a body that holds the next one, shines a light and now and then strikes three others at once. Run it every tick. */
+    private static void linked(net.minecraft.server.level.ServerLevel world, java.util.List<net.minecraft.world.entity.Mob> bodies, int i,
+            vectorregnum.core.presentation.PresentationElement element) {
+        var body = bodies.get(i);
+        var next = bodies.get((i + 1) % bodies.size());
+        if (next == body) return;
+        vectorregnum.neoforge.presentation.ServerTraces.hold(world, body, next, next.getBoundingBox().getCenter(), .7, i % 3 == 2);
+        if (world.getGameTime() % 5 != 0) return;
+        var eye = body.getEyePosition();
+        var end = eye.add(body.getLookAngle().scale(12));
+        vectorregnum.neoforge.presentation.ServerTraces.optical(world, new vectorregnum.core.physics.Optics.Trace(java.util.List.of(
+                new vectorregnum.core.physics.Optics.Segment(new vectorregnum.core.vm2.Vector3(eye.x, eye.y, eye.z), new vectorregnum.core.vm2.Vector3(end.x, end.y, end.z), 48,
+                        vectorregnum.core.physics.Optics.Material.AIR)), 0, 0, 0, 0, 0, vectorregnum.core.physics.Optics.Stop.RANGE));
+        if (world.getGameTime() % 20 != 0) return;
+        var ends = new java.util.ArrayList<vectorregnum.neoforge.presentation.SpellLinkPayload.End>();
+        for (int other = 2; other < 5; other++) {
+            var struck = bodies.get((i + other) % bodies.size());
+            ends.add(new vectorregnum.neoforge.presentation.SpellLinkPayload.End(struck.getId(), struck.getBoundingBox().getCenter(), .6F));
+        }
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersInDimension(world, new vectorregnum.neoforge.presentation.SpellLinkPayload(
+                vectorregnum.neoforge.presentation.ServerTraces.nextInstanceId(), vectorregnum.neoforge.presentation.SpellLinkPayload.Kind.STRUCK, element, body.getId(), eye, ends));
+    }
+
     private static int showcase(CommandSourceStack source) {
         ServerPlayer player = targetPlayer(source);
         if (player == null) return noPlayer(source);
@@ -341,6 +470,17 @@ public final class VectorRegnumCommands {
         CastService.cast(player, SpellPresets.ICE_NOVA, false);
         player.sendSystemMessage(Component.literal("VECTOR-REGNUM • VISUAL COMPILATION")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+        return 1;
+    }
+
+    private static int casting(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var type = vectorregnum.neoforge.channel.Channels.of(player).type();
+        var conduit = vectorregnum.neoforge.channel.Channels.conduit(player);
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.casting_type.status",
+                Component.translatable("casting_type.vector_regnum." + type.map(vectorregnum.core.casting.CastingType::id).orElse("none")),
+                String.format(java.util.Locale.ROOT, "%.1f", conduit.ticks(100) / 20), String.format(java.util.Locale.ROOT, "%.1f", conduit.ticks(2_500) / 20),
+                String.format(java.util.Locale.ROOT, "%.0f", conduit.heat())).withStyle(ChatFormatting.AQUA), false);
         return 1;
     }
 
@@ -562,6 +702,19 @@ public final class VectorRegnumCommands {
                 ? 1 : noPlayerIfNull(source, player);
     }
 
+    private static int resizeCircle(CommandSourceStack source, int rings, int slots) {
+        ServerPlayer player = targetPlayer(source);
+        if (player == null) return noPlayer(source);
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(CircleAuthoringService.resize(player, rings, slots)), false);
+        return 1;
+    }
+
+    private static int openNested(CommandSourceStack source, int ring, int slot) {
+        ServerPlayer player = targetPlayer(source);
+        return player != null && CircleAuthoringService.openNested(player, ring, slot)
+                ? 1 : noPlayerIfNull(source, player);
+    }
+
     private static int bindMedium(CommandSourceStack source, SpellMedium medium) {
         ServerPlayer player = targetPlayer(source);
         return player != null && CircleAuthoringService.giveMedium(player, medium)
@@ -624,7 +777,7 @@ public final class VectorRegnumCommands {
         AutomationRelayBlockEntity relay = automationRelay(source, pos);
         if (relay == null) return 0;
         if (!SpellSecurityPolicy.canModifyBlock(player, pos, relay.getBlockState())) {
-            player.sendSystemMessage(Component.literal("Claims or world permissions prevent programming this relay")
+            player.sendSystemMessage(Component.literal("Spawn protection or the world border prevents programming this relay")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
         }
@@ -644,6 +797,14 @@ public final class VectorRegnumCommands {
         return 1;
     }
 
+    private static int relinkAutomation(CommandSourceStack source, BlockPos pos,
+            java.util.function.BiPredicate<ServerPlayer, AutomationRelayBlockEntity> change) {
+        ServerPlayer player = automationActor(source);
+        if (player == null) return 0;
+        AutomationRelayBlockEntity relay = automationRelay(source, pos);
+        return relay != null && change.test(player, relay) ? 1 : 0;
+    }
+
     private static int configureAutomationRule(CommandSourceStack source, BlockPos pos,
             AutomationRule.TriggerMode mode, int threshold, int cooldown) {
         ServerPlayer player = automationActor(source);
@@ -651,7 +812,7 @@ public final class VectorRegnumCommands {
         AutomationRelayBlockEntity relay = automationRelay(source, pos);
         if (relay == null) return 0;
         if (!SpellSecurityPolicy.canModifyBlock(player, pos, relay.getBlockState())) {
-            player.sendSystemMessage(Component.literal("Claims or world permissions prevent changing this relay")
+            player.sendSystemMessage(Component.literal("Spawn protection or the world border prevents changing this relay")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
         }
@@ -672,7 +833,7 @@ public final class VectorRegnumCommands {
         AutomationRelayBlockEntity relay = automationRelay(source, pos);
         if (relay == null) return 0;
         if (!SpellSecurityPolicy.canModifyBlock(player, pos, relay.getBlockState())) {
-            player.sendSystemMessage(Component.literal("Claims or world permissions prevent triggering this relay")
+            player.sendSystemMessage(Component.literal("Spawn protection or the world border prevents triggering this relay")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
         }

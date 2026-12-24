@@ -167,6 +167,15 @@ public record CooperativeRitual(
         return copy(State.STARTED, "", updated);
     }
 
+    /** Records how much of the pool has done its work. Everyone paid part of the pool, so everyone keeps paying that part of it. */
+    public CooperativeRitual spend(double mana) {
+        requireStarted();
+        double pool = participants.stream().mapToDouble(Participant::allocatedMana).sum();
+        if (!(mana > 0) || pool <= 0) return this;
+        double part = Math.min(1, mana / pool);
+        return copy(State.STARTED, "", participants.stream().map(value -> value.withSpentMana(value.allocatedMana() * part)).toList());
+    }
+
     public CooperativeRitual settle(ResourceEscrow.Outcome outcome) {
         return settle(outcome, outcome.name().toLowerCase(Locale.ROOT));
     }
@@ -174,17 +183,18 @@ public record CooperativeRitual(
     public CooperativeRitual settle(ResourceEscrow.Outcome outcome, String reason) {
         Objects.requireNonNull(outcome, "outcome");
         if (state.terminal()) return this;
-        if (state != State.STARTED && outcome.consumesResources()) {
+        if (state != State.STARTED && (outcome.consumesResources() || outcome.spillsMana())) {
             throw new IllegalStateException("pre-start ritual cannot consume resources");
         }
-        ParticipantStatus terminal = outcome.consumesResources()
-                ? ParticipantStatus.CONSUMED : ParticipantStatus.REFUNDED;
+        ParticipantStatus terminal = outcome.consumesResources() ? ParticipantStatus.CONSUMED
+                : outcome.spillsMana() ? ParticipantStatus.SPILLED : ParticipantStatus.REFUNDED;
         List<Participant> updated = participants.stream()
                 .map(value -> value.status() == ParticipantStatus.RESERVED
                         ? value.withStatus(terminal) : value)
                 .toList();
         State next = outcome == ResourceEscrow.Outcome.SUCCESS ? State.SUCCEEDED
-                : outcome.consumesResources() ? State.FAULTED : State.CANCELLED;
+                : outcome.consumesResources() ? State.FAULTED
+                : outcome.spillsMana() ? State.SPILLED : State.CANCELLED;
         return copy(next, boundedText(reason, "reason", 96), updated);
     }
 
@@ -290,10 +300,12 @@ public record CooperativeRitual(
         STARTED,
         SUCCEEDED,
         FAULTED,
-        CANCELLED;
+        CANCELLED,
+        /** A paid jump was blocked. The mana is around the caster and everything else went back. */
+        SPILLED;
 
         public boolean terminal() {
-            return this == SUCCEEDED || this == FAULTED || this == CANCELLED;
+            return this == SUCCEEDED || this == FAULTED || this == CANCELLED || this == SPILLED;
         }
 
         public boolean startedOrTerminal() {
@@ -305,7 +317,8 @@ public record CooperativeRitual(
         INVITED,
         RESERVED,
         CONSUMED,
-        REFUNDED
+        REFUNDED,
+        SPILLED
     }
 
     public record Terms(double maxMana, int maxReagentUnits, double maxUpkeep) {
@@ -336,9 +349,10 @@ public record CooperativeRitual(
         }
     }
 
+    /** @param spentMana the part of the allocated mana that has done its work, which a refund keeps back */
     public record Participant(UUID playerId, String name, Terms terms,
             ParticipantStatus status, ReagentLoadout loadout,
-            double allocatedMana, double allocatedUpkeep) {
+            double allocatedMana, double allocatedUpkeep, double spentMana) {
         public Participant {
             Objects.requireNonNull(playerId, "playerId");
             name = boundedText(name, "participant name", MAX_NAME_LENGTH);
@@ -354,6 +368,9 @@ public record CooperativeRitual(
                     || allocatedUpkeep > terms.maxUpkeep() + 1.0e-9) {
                 throw new IllegalArgumentException("ritual allocation exceeds approved maximum");
             }
+            if (!(spentMana >= 0.0 && spentMana <= allocatedMana)) {
+                throw new IllegalArgumentException("spent ritual mana exceeds its allocation");
+            }
             if (status == ParticipantStatus.INVITED && !loadout.isEmpty()) {
                 throw new IllegalArgumentException("unapproved participant cannot hold reagents");
             }
@@ -361,13 +378,13 @@ public record CooperativeRitual(
 
         public static Participant invited(UUID id, String name, Terms terms) {
             return new Participant(id, name, terms, ParticipantStatus.INVITED,
-                    ReagentLoadout.empty(), 0.0, 0.0);
+                    ReagentLoadout.empty(), 0.0, 0.0, 0.0);
         }
 
         public Participant reserve(ReagentLoadout exactLoadout) {
             Objects.requireNonNull(exactLoadout, "exactLoadout");
             return new Participant(playerId, name, terms, ParticipantStatus.RESERVED,
-                    exactLoadout, 0.0, 0.0);
+                    exactLoadout, 0.0, 0.0, 0.0);
         }
 
         public Participant allocate(Allocation allocation) {
@@ -375,12 +392,12 @@ public record CooperativeRitual(
                 throw new IllegalStateException("only a reserved participant can receive an allocation");
             }
             return new Participant(playerId, name, terms, status, loadout,
-                    allocation.mana(), allocation.upkeep());
+                    allocation.mana(), allocation.upkeep(), 0.0);
         }
 
         private Participant withStatus(ParticipantStatus replacement) {
             return new Participant(playerId, name, terms, replacement, loadout,
-                    allocatedMana, allocatedUpkeep);
+                    allocatedMana, allocatedUpkeep, spentMana);
         }
 
         private Participant withCommittedUpkeep(double committedUpkeep) {
@@ -388,7 +405,12 @@ public record CooperativeRitual(
                 throw new IllegalArgumentException("committed upkeep exceeds approved allocation");
             }
             return new Participant(playerId, name, terms, status, loadout,
-                    allocatedMana, committedUpkeep);
+                    allocatedMana, committedUpkeep, spentMana);
+        }
+
+        private Participant withSpentMana(double spent) {
+            return new Participant(playerId, name, terms, status, loadout,
+                    allocatedMana, allocatedUpkeep, Math.clamp(spent, 0.0, allocatedMana));
         }
     }
 }

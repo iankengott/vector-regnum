@@ -1,0 +1,61 @@
+size 1920 1080
+# The page of a circle as sharp lines of light, for players with Veil: near, far, from the side, by night and by day.
+run /function scene:setup
+wait 2
+key F1
+key 1
+run /vectorregnum circle vm_starter
+wait 0.1
+shot starter-draw-a
+wait 0.3
+shot starter-draw-b
+wait 2.5
+shot starter-night
+run /function scene:close
+wait 1
+shot starter-close
+run /vectorregnum circle vm_starter
+run /function scene:side
+wait 1
+shot starter-side
+run /function scene:far
+wait 1
+shot starter-far
+run /function scene:back
+run /vectorregnum circle new inner
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_BEAM
+run /vectorregnum circle parameter 0 0 256
+run /vectorregnum circle place 0 1 EXECUTE
+run /vectorregnum circle size 1 2
+wait 2.5
+shot rim-full
+run /vectorregnum circle size 1 8
+run /vectorregnum circle bind book
+wait 0.5
+run /vectorregnum circle new outer
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_CIRCLE
+run /vectorregnum circle place 0 3 EXECUTE
+wait 0.5
+run /function scene:empty
+run /function scene:up
+run /vectorregnum circle bind book
+wait 0.5
+run /vectorregnum circle new third
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_CIRCLE
+run /vectorregnum circle place 0 3 VM_CIRCLE
+run /vectorregnum circle place 0 6 EXECUTE
+wait 2.5
+shot nested-night
+run /function scene:day
+wait 1
+shot nested-day
+run /function scene:close
+wait 1
+shot nested-close-day
+run /function scene:back
+run /vectorregnum circle vm_starter
+wait 2.5
+shot starter-day

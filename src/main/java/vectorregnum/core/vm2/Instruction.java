@@ -111,6 +111,10 @@ public record Instruction(Opcode opcode, SourceLocation source, RuntimeValue lit
         return new Instruction(Opcode.SET_DURATION, source, null, ticks, 0, null,
                 new ManaCostModel.Input(0, 0, ticks, 0, 0, 0, 0), null, null);
     }
+    /** The same time, for a program in which it holds nothing. */
+    public Instruction unheld() {
+        return new Instruction(opcode, source, null, argument, secondArgument, null, ManaCostModel.Input.ZERO, null, null);
+    }
     public static Instruction select(SelectionFilter filter, double declaredRange, int samples,
             SourceLocation source) {
         return perception(Opcode.SELECT_RADIUS, filter, declaredRange, samples, source);
@@ -132,7 +136,9 @@ public record Instruction(Opcode opcode, SourceLocation source, RuntimeValue lit
         return physics(Opcode.ACCELERATION, declaredWork, rarity, source);
     }
     public static Instruction damping(double declaredWork, double rarity, SourceLocation source) {
-        return physics(Opcode.DAMPING, declaredWork, rarity, source);
+        // A brake only takes motion away, so there is no energy to pay for.
+        return new Instruction(Opcode.DAMPING, source, null, 0, 0, null,
+                new ManaCostModel.Input(declaredWork, 0, 0, rarity, 0, 0, 0), null, null);
     }
     public static Instruction followPath(double declaredWork, double rarity, SourceLocation source) {
         return physics(Opcode.FOLLOW_PATH, declaredWork, rarity, source);
@@ -143,9 +149,19 @@ public record Instruction(Opcode opcode, SourceLocation source, RuntimeValue lit
     public static Instruction keepDistance(double declaredWork, double rarity, SourceLocation source) {
         return physics(Opcode.KEEP_DISTANCE, declaredWork, rarity, source);
     }
+    /** The work a force may do is paid one for one. */
     private static Instruction physics(Opcode opcode, double work, double rarity, SourceLocation source) {
-        return new Instruction(opcode, source, null, 0, 0, null,
-                new ManaCostModel.Input(work, 0, 0, rarity, 0, 0, 0), null, null);
+        return new Instruction(opcode, source, new RuntimeValue.NumberValue(work), 0, 0, null,
+                new ManaCostModel.Input(0, 0, 0, rarity + work / 4, 0, 0, 0), null, null);
+    }
+
+    /** The most motion this force may put into bodies during a whole cast, in mana. */
+    public double energy() {
+        return switch (opcode) {
+            case IMPULSE, ACCELERATION, FOLLOW_PATH, MOVE_TOWARD, KEEP_DISTANCE ->
+                    literal instanceof RuntimeValue.NumberValue work ? work.value() : 0;
+            default -> 0;
+        };
     }
 
     /** Loader-neutral semantic step. It consumes no VM stack and emits one ordered effect. */

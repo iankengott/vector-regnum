@@ -1,0 +1,275 @@
+# The wizard sets and staffs on a standard body and a Goliath, still, walking, sneaking and casting.
+run /function scene:setup
+wait 2
+run /vectorregnum library template featherfall
+wait 6
+run /function scene:starfall
+wait 1.5
+key F5
+wait 0.3
+key F5
+key F1
+wait 0.6
+run /xp set @a 0 levels
+wait 0.4
+shot starfall-front
+run /xp set @a 1 levels
+wait 0.4
+shot starfall-half
+run /xp set @a 2 levels
+wait 0.4
+shot starfall-side
+run /xp set @a 4 levels
+wait 0.4
+shot starfall-back
+run /xp set @a 2 levels
+wait 0.4
+down w
+wait 0.35
+shot starfall-walk-1
+wait 0.2
+shot starfall-walk-2
+up w
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down Shift_L
+wait 0.6
+shot starfall-sneak-side
+up Shift_L
+run /xp set @a 0 levels
+wait 0.4
+down Shift_L
+wait 0.6
+shot starfall-sneak-front
+up Shift_L
+now /vectorregnum library cast featherfall
+wait .5
+shot starfall-cast-front
+wait 1.2
+run /xp set @a 2 levels
+wait 0.4
+now /vectorregnum library cast featherfall
+wait .5
+shot starfall-cast-side
+wait 1.2
+run /function scene:rootbound
+wait 1.5
+run /xp set @a 0 levels
+wait 0.4
+shot rootbound-front
+run /xp set @a 1 levels
+wait 0.4
+shot rootbound-half
+run /xp set @a 2 levels
+wait 0.4
+shot rootbound-side
+run /xp set @a 4 levels
+wait 0.4
+shot rootbound-back
+run /xp set @a 2 levels
+wait 0.4
+down w
+wait 0.35
+shot rootbound-walk-1
+wait 0.2
+shot rootbound-walk-2
+up w
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down Shift_L
+wait 0.6
+shot rootbound-sneak-side
+up Shift_L
+run /xp set @a 0 levels
+wait 0.4
+down Shift_L
+wait 0.6
+shot rootbound-sneak-front
+up Shift_L
+now /vectorregnum library cast featherfall
+wait .5
+shot rootbound-cast-front
+wait 1.2
+run /xp set @a 2 levels
+wait 0.4
+now /vectorregnum library cast featherfall
+wait .5
+shot rootbound-cast-side
+wait 1.2
+run /function scene:emberglass
+wait 1.5
+run /xp set @a 0 levels
+wait 0.4
+shot emberglass-front
+run /xp set @a 1 levels
+wait 0.4
+shot emberglass-half
+run /xp set @a 2 levels
+wait 0.4
+shot emberglass-side
+run /xp set @a 4 levels
+wait 0.4
+shot emberglass-back
+run /xp set @a 2 levels
+wait 0.4
+down w
+wait 0.35
+shot emberglass-walk-1
+wait 0.2
+shot emberglass-walk-2
+up w
+run /tp @a 200.5 -60 200.5 0 0
+wait 0.4
+down Shift_L
+wait 0.6
+shot emberglass-sneak-side
+up Shift_L
+run /xp set @a 0 levels
+wait 0.4
+down Shift_L
+wait 0.6
+shot emberglass-sneak-front
+up Shift_L
+now /vectorregnum library cast featherfall
+wait .5
+shot emberglass-cast-front
+wait 1.2
+run /xp set @a 2 levels
+wait 0.4
+now /vectorregnum library cast featherfall
+wait .5
+shot emberglass-cast-side
+wait 1.2
+# Levels from 8: slim arms, from 16: a cape, from 24: both. Only with the turntable, see scripts/README.md.
+run /function scene:starfall
+wait 1
+run /xp set @a 8 levels
+wait 0.4
+shot fit-slim-front
+run /xp set @a 10 levels
+wait 0.4
+shot fit-slim-side
+run /xp set @a 20 levels
+wait 0.4
+shot fit-cape-back
+run /xp set @a 18 levels
+wait 0.4
+shot fit-cape-side
+run /xp set @a 29 levels
+wait 0.4
+shot fit-cape-slim-half
+run /xp set @a 18 levels
+wait 0.4
+down w
+wait 0.4
+shot fit-cape-walk
+up w
+down Shift_L
+wait 0.6
+shot fit-cape-sneak
+up Shift_L
+run /function scene:elytra
+wait 1
+run /xp set @a 4 levels
+wait 0.4
+shot fit-elytra-back
+run /xp set @a 2 levels
+wait 0.4
+shot fit-elytra-side
+run /attribute Dev minecraft:generic.scale base set 2
+run /function scene:starfall
+wait 1.2
+run /xp set @a 0 levels
+wait 0.4
+shot goliath-starfall-front
+run /xp set @a 2 levels
+wait 0.4
+shot goliath-starfall-side
+now /vectorregnum library cast featherfall
+wait .5
+shot goliath-starfall-cast
+wait 1
+down w
+wait 0.5
+shot goliath-walk
+up w
+run /tp @a 200.5 -60 200.5 0 0
+down Shift_L
+wait 0.6
+shot goliath-sneak
+up Shift_L
+wait 1
+run /function scene:rootbound
+wait 1.2
+run /xp set @a 0 levels
+wait 0.4
+shot goliath-rootbound-front
+run /xp set @a 2 levels
+wait 0.4
+shot goliath-rootbound-side
+now /vectorregnum library cast featherfall
+wait .5
+shot goliath-rootbound-cast
+wait 1
+run /function scene:emberglass
+wait 1.2
+run /xp set @a 0 levels
+wait 0.4
+shot goliath-emberglass-front
+run /xp set @a 2 levels
+wait 0.4
+shot goliath-emberglass-side
+now /vectorregnum library cast featherfall
+wait .5
+shot goliath-emberglass-cast
+wait 1
+key F5
+key F1
+run /function scene:staffs
+wait 1
+shot goliath-hand
+run /attribute Dev minecraft:generic.scale base set 1
+wait 1
+key 1
+wait 0.7
+shot hand-1
+key 2
+wait 0.7
+shot hand-2
+key 3
+wait 0.7
+shot hand-3
+key 4
+wait 0.7
+shot hand-4
+key 5
+wait 0.7
+shot hand-5
+key 6
+wait 0.7
+shot hand-6
+key 7
+wait 0.7
+shot hand-7
+key 8
+wait 0.7
+shot hand-8
+key 9
+wait 0.7
+shot hand-9
+key 1
+now /vectorregnum library cast featherfall
+wait .5
+shot hand-cast
+wait 1
+key e
+wait 1.5
+shot inventory
+key Escape
+wait 0.5
+run /function scene:frames
+wait 1.5
+shot frames
+run /function scene:mobs
+wait 1.5
+shot stands

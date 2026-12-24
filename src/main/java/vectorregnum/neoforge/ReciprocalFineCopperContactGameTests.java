@@ -41,13 +41,20 @@ import vectorregnum.neoforge.ManaGogglesSight.ActionPayload;
 import vectorregnum.neoforge.ManaGogglesSight.Mode;
 import vectorregnum.neoforge.ManaGogglesSight.Snapshot;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 /** Exercises only optional surface visibility, without opening any reciprocal custody or supplying a certificate. */
 @GameTestHolder(VectorRegnumMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class ReciprocalFineCopperContactGameTests {
+    // Exact readings are compared while blocks move and chunks load, so the ground's part is held still.
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "reciprocal_fine_first_copper_isolated")
+    public static void holdGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).holdStill(); }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "reciprocal_fine_first_copper_isolated")
+    public static void releaseGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).release(); }
+
     @GameTest(template = "empty", timeoutTicks = 62, batch = "reciprocal_fine_first_copper_isolated")
     public static void actualFineAdmitsOnlyFirstAuthorizedPlainCopperSurface(GameTestHelper test) {
         var f = new Rig(test);
@@ -218,7 +225,7 @@ public final class ReciprocalFineCopperContactGameTests {
         void foreignClaim(Runnable work) {
             var key = MultiplayerLifecycleService.key(world, focus);
             var foreign = UUID.randomUUID();
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             var claim = data.ledger().claim(key, foreign, "", ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(claim.accepted() && data.replace(claim.ledger()), "genuine claim denies the exact target");
             try { work.run(); }

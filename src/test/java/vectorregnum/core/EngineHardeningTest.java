@@ -44,7 +44,10 @@ class EngineHardeningTest {
                 new Sigil("EXPAND", 2.0)));
         assertEquals(FaultCode.INSTRUCTION_AFTER_EXECUTE, failure.fault().code());
         assertEquals(3, failure.fault().sourceIndex());
-        assertOnlyWildMagic(failure);
+        // It was released before it broke, so the aura acts and only the rest runs loose.
+        assertEquals(2, failure.effects().size());
+        assertEquals(1, failure.effects().stream().filter(EffectCommand.Aura.class::isInstance).count());
+        assertEquals(1, failure.effects().stream().filter(EffectCommand.WildMagic.class::isInstance).count());
 
         CastResult.SpellFailure duplicate = castFailure(List.of(
                 new Sigil("ORIGIN_SELF"),

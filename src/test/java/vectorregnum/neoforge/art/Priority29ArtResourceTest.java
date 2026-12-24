@@ -58,7 +58,17 @@ class Priority29ArtResourceTest {
                     continue;
                 }
 
-                assertTrue(model.has("elements"), id + " needs an authored geometric model");
+                if (id.equals("mana_glow")) {
+                    assertTrue(!model.has("elements") && model.get("parent").getAsString().equals("minecraft:block/air"),
+                            "the light of loose mana has no body");
+                    continue;
+                }
+
+                // A colour or charge of a block may be one sculpted model with its textures swapped.
+                if (!model.has("elements") && model.get("parent").getAsString().startsWith("vector_regnum:block/")) {
+                    var shape = parse(models.resolve(model.get("parent").getAsString().substring("vector_regnum:block/".length()) + ".json"));
+                    assertTrue(shape.has("elements"), id + " needs an authored geometric parent");
+                } else assertTrue(model.has("elements"), id + " needs an authored geometric model");
                 List<String> textureRefs = textureReferences(model);
                 assertFalse(textureRefs.isEmpty(), id + " has no model texture references");
                 assertTrue(textureRefs.stream().allMatch(value -> value.startsWith("vector_regnum:")),
@@ -115,8 +125,10 @@ class Priority29ArtResourceTest {
                 assertTrue(png.length > 32, file + " is empty or truncated");
                 assertArrayEquals(PNG_SIGNATURE, java.util.Arrays.copyOf(png, PNG_SIGNATURE.length),
                         file + " is not a PNG");
-                assertEquals(16, readInt(png, 16), file + " must be 16 pixels wide");
-                assertEquals(16, readInt(png, 20), file + " must be 16 pixels tall");
+                // Icons have 16 pixels. The atlases of the priority 36 models have up to 256.
+                for (int side : new int[] {readInt(png, 16), readInt(png, 20)}) {
+                    assertTrue(side >= 16 && side <= 256 && Integer.bitCount(side) == 1, file + " has a side of " + side);
+                }
                 assertEquals(6, png[25] & 0xff, file + " must retain RGBA alpha");
             }
         }

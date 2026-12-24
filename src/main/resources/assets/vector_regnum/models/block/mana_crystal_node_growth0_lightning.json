@@ -1,0 +1,7 @@
+{
+ "parent": "vector_regnum:block/mana_crystal_node_growth0",
+ "textures": {
+  "gem": "vector_regnum:block/p36/mana_crystal_node_gem_lightning",
+  "particle": "vector_regnum:block/p36/mana_crystal_node_gem_lightning"
+ }
+}

@@ -68,14 +68,55 @@ final class ClientOpticalBeams {
                 break;
             }
         }
-        if (ACTIVE.size() >= WorldTraceRenderPolicy.MAX_BEAMS) ACTIVE.removeFirst();
+        if (!NearestFirst.room(ACTIVE, WorldTraceRenderPolicy.MAX_BEAMS, distance(legs), beam -> distance(beam.legs))) return;
         ACTIVE.addLast(new Beam(level,
                 WorldTraceRenderPolicy.opticalTiming(now, payload.durationTicks(), previousTiming),
                 width, payload.intensity(), total, List.copyOf(legs)));
     }
 
+    /** To the nearest end of a leg, since a beam from afar may pass close by. */
+    private static double distance(java.util.List<Leg> legs) {
+        return legs.stream().mapToDouble(leg -> Math.min(NearestFirst.distance(leg.from), NearestFirst.distance(leg.to)))
+                .min().orElse(Double.MAX_VALUE);
+    }
+
+    /** With Veil: light in the air, dust in it, and a star at every surface that turns it. */
+    static void collect(List<Shown> shown, Vec3 eye, double partial) {
+        if (ACTIVE.isEmpty()) return;
+        var client = Minecraft.getInstance();
+        long now = client.level.getGameTime();
+        ACTIVE.removeIf(b -> b.level != client.level || !b.timing.isActive(now));
+        var settings = ClientPresentationRuntime.accessibility();
+        int near = (int) ACTIVE.stream().filter(b -> b.legs.getLast().to.distanceTo(eye) < LinkForms.DAZZLES).count();
+        for (Beam beam : ACTIVE) {
+            double fade = beam.timing.fade(now, partial) * (settings.photosensitive() ? .65 : 1);
+            if (fade <= 0) continue;
+            boolean still = settings.reducedMotion();
+            double t = still ? 0 : (now - beam.timing.birth() + partial) / 20, power = Math.sqrt(beam.power), wide = .07 + .09 * power;
+            var ink = CastForms.ink(vectorregnum.core.presentation.PresentationElement.LIGHT, SettledImpactPayload.Medium.AIR);
+            Vec3 previous = null;
+            for (int i = 0; i < beam.legs.size(); i++) {
+                Leg leg = beam.legs.get(i);
+                // The player's own light leaves from the hand. From the eye it would only be a point.
+                Vec3 hand = i == 0 && client.player != null && leg.from.distanceToSqr(client.player.getEyePosition()) < .1
+                        ? ClientCasts.handOf(client.player.getId(), leg.to.subtract(leg.from)) : null;
+                Vec3 from = hand == null || hand.distanceTo(leg.to) > leg.length ? leg.from : hand, to = leg.to, before = previous;
+                Vec3 way = to.subtract(from).normalize();
+                double seed = (leg.offset * .37 + .11 * i) % 1;
+                boolean last = i == beam.legs.size() - 1;
+                shown.add(Shown.along(eye, from, to, .6, (out, detail) -> {
+                    out.at(to.subtract(eye), ink, fade, still ? 0 : detail);
+                    LinkForms.shaft(out, from.subtract(to), Vec3.ZERO, wide, beam.power, t, seed);
+                    if (leg.turn > .0001) LinkForms.turn(out, from.subtract(to), way.subtract(before).normalize(), leg.turn, wide, beam.power, t, seed);
+                    if (last) LinkForms.spot(out, Vec3.ZERO, way.scale(-1), wide, beam.power, LinkForms.glare(to.distanceTo(eye), near), t, seed);
+                }));
+                previous = way;
+            }
+        }
+    }
+
     static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty() || ClientDrawnEffects.available()) return;
         var client = Minecraft.getInstance();
         var level = client.level;
         if (level == null) { clear(); return; }

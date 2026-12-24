@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Bounded many-producer/single-consumer handoff for programmable automation.
@@ -71,6 +72,39 @@ public final class AutomationScheduler {
             consumer.accept(envelope.invocation());
         }
         return batch.size();
+    }
+
+    /**
+     * Drains in order like {@link #drain(Consumer)}, but asks before each request. One that is not ready
+     * keeps its place for the next tick, and those behind it may go first.
+     */
+    public int drain(Predicate<AutomationInvocation> ready, Consumer<AutomationInvocation> consumer) {
+        if (ready == null || consumer == null) throw new NullPointerException("ready and consumer");
+        assertConsumerThread();
+        long end = nextSequence.get(), next = 0;
+        int taken = 0;
+        while (taken < perTickLimit) {
+            Envelope envelope = takeReady(next, end, ready);
+            if (envelope == null) break;
+            next = envelope.sequence() + 1;
+            consumer.accept(envelope.invocation());
+            taken++;
+        }
+        return taken;
+    }
+
+    private synchronized Envelope takeReady(long from, long end, Predicate<AutomationInvocation> ready) {
+        for (var iterator = pending.iterator(); iterator.hasNext();) {
+            Envelope envelope = iterator.next();
+            if (envelope.sequence() >= end) return null;
+            if (envelope.sequence() < from || !ready.test(envelope.invocation())) continue;
+            iterator.remove();
+            pendingCount.decrementAndGet();
+            AtomicInteger ownerCount = ownerPending.get(envelope.invocation().owner());
+            if (ownerCount != null) release(envelope.invocation().owner(), ownerCount);
+            return envelope;
+        }
+        return null;
     }
 
     private synchronized List<Envelope> takeBatch() {

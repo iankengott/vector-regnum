@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "W W",
+    "WTW",
+    "WWW"
+  ],
+  "key": {
+    "W": {
+      "item": "minecraft:red_wool"
+    },
+    "T": {
+      "item": "minecraft:orange_stained_glass"
+    }
+  },
+  "result": {
+    "id": "vector_regnum:emberglass_robe",
+    "count": 1
+  }
+}

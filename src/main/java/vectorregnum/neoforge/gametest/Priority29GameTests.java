@@ -39,7 +39,7 @@ public final class Priority29GameTests {
         test.useBlock(SOURCE, player);
         test.assertTrue(done(player, "crystal_discovery") && done(player, "crystal_harvest"),
                 "successful source interaction and capacity growth must be credited");
-        test.assertValueEqual(100.0, ManaData.capacity(player), "capacity was really added");
+        test.assertValueEqual((double) vectorregnum.neoforge.progression.ManaDrawRules.CAPACITY_PER_SHARD, ManaData.capacity(player), "capacity was really added");
         test.assertTrue(!done(player, "mana_draw"), "a shard is not a mana draw");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         test.useBlock(SOURCE, player);
@@ -58,7 +58,7 @@ public final class Priority29GameTests {
         test.useBlock(SOURCE, player);
         test.assertTrue(!done(player, "mana_draw") && !done(player, "crystal_discovery"),
                 "an empty source must not award a successful draw or interaction");
-        ManaData.setForTesting(player, 5_000, 5_000);
+        ManaData.setForTesting(player, ManaData.MAX_CAPACITY, 5_000);
         player.setItemInHand(InteractionHand.MAIN_HAND,
                 new ItemStack(ProgressionContent.manaCrystalShard()));
         test.useBlock(SOURCE, player);
@@ -77,7 +77,7 @@ public final class Priority29GameTests {
         TutorialGuide.giveIfNeeded(player);
         test.assertValueEqual(before, bookCount(player), "existing players keep their books");
         TutorialGuide.give(player);
-        test.assertValueEqual(16, player.getData(PlayerAttachmentContent.TUTORIAL_GUIDE_VERSION),
+        test.assertValueEqual(vectorregnum.neoforge.TutorialGuide.CURRENT_GUIDE_VERSION, player.getData(PlayerAttachmentContent.TUTORIAL_GUIDE_VERSION),
                 "a requested manual records the current version");
         TutorialGuide.giveIfNeeded(player);
         test.assertValueEqual(before + 1, bookCount(player), "only the requested book is delivered");

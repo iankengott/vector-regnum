@@ -42,7 +42,7 @@ public final class PaidCastSettlementReceiptGameTests {
     private static final BlockPos NODE = VIAL.east(2);
     private static final InteractionHand HAND = InteractionHand.MAIN_HAND;
 
-    @GameTest(template = "empty", timeoutTicks = 60, batch = "paid_cast_settlement_receipt_isolated")
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "paid_cast_settlement_receipt_isolated")
     public static void realReservoirFundingOnlyProducesProofForExactSuccessfulSettlement(GameTestHelper test) {
         var world = test.getLevel();
         var payer = join(world, "paid");
@@ -51,7 +51,7 @@ public final class PaidCastSettlementReceiptGameTests {
             test.setBlock(VIAL, ProgressionContent.crystalVial());
             test.setBlock(VIAL.east(), ProgressionContent.rawCrystalConduit());
             test.setBlock(NODE, ProgressionContent.manaCrystalNode().defaultBlockState()
-                    .setValue(ManaCrystalNodeBlock.CHARGE, 2));
+                    .setValue(ManaCrystalNodeBlock.CHARGE, 8));
             test.setBlock(NODE.north(), Blocks.AIR);
             test.setBlock(NODE.north().above(), Blocks.AIR);
             test.setBlock(VIAL.west(), Blocks.AIR);
@@ -65,13 +65,15 @@ public final class PaidCastSettlementReceiptGameTests {
             test.assertTrue(click(test, payer.player, NODE).consumesAction() && shard.isEmpty(), "ordinary capacity only");
             payer.player.setItemInHand(HAND, ItemStack.EMPTY);
             test.assertValueEqual(ManaData.available(payer.player), 0.0, "the shard does not seed credit");
-            test.runAfterDelay(15, () -> {
+            test.runAfterDelay(50, () -> {
                 try {
                     var node = test.getBlockState(NODE);
                     var vial = (ManaReservoirBlockEntity) test.getBlockEntity(VIAL);
-                    test.assertValueEqual(node.getValue(ManaCrystalNodeBlock.CHARGE), 0,
+                    test.assertValueEqual(node.getValue(ManaCrystalNodeBlock.CHARGE), 6,
                             "two actually finite charges through ordinary raw conduit");
                     test.assertValueEqual(vial.stored(), 160, "raw conduit delivers ordinary receiver storage");
+                    // A drained vial would take a third charge.
+                    test.setBlock(VIAL.east(), Blocks.AIR);
                     var actor = payer.player;
                     pose(test, actor, VIAL.west(), VIAL);
                     test.assertTrue(actor.getMainHandItem().isEmpty() && actor.getOffhandItem().isEmpty(),

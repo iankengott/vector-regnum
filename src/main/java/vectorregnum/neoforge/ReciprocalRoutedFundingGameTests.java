@@ -112,7 +112,7 @@ public final class ReciprocalRoutedFundingGameTests {
             actor.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ProgressionContent.manaCrystalShard()));
             test.assertTrue(rig.use(rig.hit(NODE)).consumesAction() && actor.getMainHandItem().isEmpty(),
                     "normal held shard capacity progression, no spendable mana injected");
-            test.assertTrue(ManaData.available(actor) == 0 && ManaData.capacity(actor) == 100
+            test.assertTrue(ManaData.available(actor) == 0 && ManaData.capacity(actor) == vectorregnum.neoforge.progression.ManaDrawRules.CAPACITY_PER_SHARD
                             && ManaData.attunedSource(actor) == null && rig.charges() == 1,
                     "the shard neither grants mana nor consumes a node charge");
             var nodeHit = rig.hit(NODE);

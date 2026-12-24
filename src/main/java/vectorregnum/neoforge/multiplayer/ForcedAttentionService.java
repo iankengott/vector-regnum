@@ -14,6 +14,7 @@ import vectorregnum.core.security.ForcedAttentionPolicy;
 import vectorregnum.core.security.MechanicCapability;
 import vectorregnum.core.security.MechanicRequest;
 import vectorregnum.core.security.MechanicLimits;
+import vectorregnum.neoforge.SpellAuras;
 import vectorregnum.neoforge.presentation.ServerTraces;
 import vectorregnum.core.presentation.PresentationElement;
 
@@ -36,9 +37,11 @@ public final class ForcedAttentionService {
         long endTick = caster.serverLevel().getGameTime() + durationTicks;
         ACTIVE.removeIf(effect -> effect.caster().getUUID().equals(caster.getUUID())
                 && effect.target().getUUID().equals(target.getUUID()));
-        ACTIVE.add(new AttentionEffect(caster, target, range, angle, strength, endTick));
+        var effect = new AttentionEffect(caster, target, range, angle, strength, endTick);
+        ACTIVE.add(effect);
+        long shown = SpellAuras.gaze(target, caster, angle, strength, durationTicks, () -> ACTIVE.contains(effect));
         // This world-space cue is the accessible alternative to camera movement.
-        ServerTraces.ring(caster.serverLevel(), target.position().add(0, .05, 0),
+        ServerTraces.ring(caster.serverLevel(), shown, target.position().add(0, .05, 0),
                 0.8F, PresentationElement.ARCANE, 10, .9F);
         return true;
     }

@@ -61,22 +61,5 @@ class CircleEditorPhysicsPreviewTest {
         assertNull(CircleEditorPhysicsPreview.of("VM_HEAT", numbers("1")));
     }
 
-    @Test
-    void compactDiagramLeavesScrollableRowsAndTheOriginalFooterAtBothGuiSizes() {
-        assertFit(427, 240, 46, 5);
-        assertFit(320, 180, 36, 1);
-    }
-
-    private static void assertFit(int width, int height, int expectedPreview, int expectedRows) {
-        var panel = CircleEditorLayout.calculate(width, height).inspector();
-        int preview = CircleEditorPhysicsPreview.height(panel.height());
-        int rows = CircleEditorPhysicsPreview.inspectorRows(panel.height(), true);
-        assertEquals(expectedPreview, preview);
-        assertEquals(expectedRows, rows);
-        assertTrue(panel.width() - 8 >= 96, "the eight-step gauge and three columns fit the same existing scissor");
-        int lastTextBaseline = panel.y() + 5 + preview + (rows - 1) * 11;
-        assertTrue(lastTextBaseline + 9 <= panel.bottom() - 12, "body text and inspector footer do not overlap");
-    }
-
     private static List<CircleValue> numbers(String value) { return List.of(new CircleValue.NumberValue(value)); }
 }

@@ -38,7 +38,7 @@ import vectorregnum.neoforge.ReciprocalManaTrialState.Handle;
 import vectorregnum.neoforge.ReciprocalManaTrialState.Relaxation;
 import vectorregnum.neoforge.ReciprocalManaTrialState.Revision;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
 import vectorregnum.neoforge.progression.ProgressionContent;
@@ -233,7 +233,7 @@ public final class ReciprocalRoutedRelaxationGameTests {
             var shard=new ItemStack(ProgressionContent.manaCrystalShard());
             owner.setItemInHand(InteractionHand.MAIN_HAND,shard);
             test.assertTrue(click(aimNode()).consumesAction() && shard.isEmpty()
-                            && ManaData.capacity(owner)==100 && ManaData.available(owner)==0,
+                            && ManaData.capacity(owner)==vectorregnum.neoforge.progression.ManaDrawRules.CAPACITY_PER_SHARD && ManaData.available(owner)==0,
                     "actual shard use gives only initial capacity");
             owner.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
             edit("new paid_relaxation_witness");
@@ -329,7 +329,7 @@ public final class ReciprocalRoutedRelaxationGameTests {
         void setReceiverClaim() {
             var key=MultiplayerLifecycleService.key(world,receiver);
             test.assertTrue(!key.equals(MultiplayerLifecycleService.key(world,focus)),"only receiver column newly private");
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var change=data.ledger().claim(key,foreign,"",ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(change.accepted() && data.replace(change.ledger()),"real external claim");
             claim=key;
@@ -337,7 +337,7 @@ public final class ReciprocalRoutedRelaxationGameTests {
 
         void releaseClaim() {
             if (claim==null) return;
-            var data=ClaimSavedData.get(world);
+            var data=SpellGroundTrial.get(world);
             var released=data.ledger().release(claim,foreign,false);
             if (released.accepted()) data.replace(released.ledger());
             claim=null;

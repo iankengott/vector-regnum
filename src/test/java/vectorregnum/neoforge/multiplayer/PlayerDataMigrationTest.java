@@ -34,11 +34,32 @@ class PlayerDataMigrationTest {
                         "minecraft:overworld", 9_000L), true, 5_000,
                 UUID.fromString("123e4567-e89b-12d3-a456-426614174000"));
         assertEquals(80, migrated.mana());
-        assertEquals(100, migrated.capacity());
+        assertEquals(300, migrated.capacity());
         assertEquals("ICE", migrated.affinity());
         assertEquals("ICE", migrated.naturalElement());
         assertEquals(123L, migrated.sourcePosition());
         assertEquals(0L, migrated.channelLockUntil());
+    }
+
+    private static PlayerDataMigration.Snapshot login(int schema, double mana, double capacity) {
+        return PlayerDataMigration.migrate(new PlayerDataMigration.Snapshot(schema, mana, capacity, "ICE", "ICE", Long.MIN_VALUE, "", 0), false, 5_000, new UUID(1, 2));
+    }
+
+    @Test
+    void oldShardsAreRaisedOnceAndOnlyTheirCapacity() {
+        for (int schema = 0; schema < PlayerDataMigration.CURRENT_SCHEMA; schema++) {
+            var first = login(schema, 173.125, 700);
+            assertEquals(2_100, first.capacity());
+            assertEquals(173.125, first.mana(), "stored mana stays as it is");
+            assertEquals(first, PlayerDataMigration.migrate(first, false, 5_000, new UUID(1, 2)), "a second login changes nothing");
+            assertEquals(first.capacity(), PlayerDataMigration.migrate(first, true, 5_000, new UUID(1, 2)).capacity(), "nor does a death");
+        }
+        assertEquals(4_800, login(3, 0, 1_600).capacity());
+        assertEquals(5_000, login(3, 0, 1_700).capacity(), "near the maximum it stops there");
+        assertEquals(5_000, login(3, 5_000, 5_000).capacity());
+        assertEquals(0, login(0, 0, 0).capacity(), "a new player has nothing to raise");
+        assertEquals(300, login(4, 0, 300).capacity(), "a new shard is not raised again");
+        assertEquals(100, login(3, 900, 100).mana(), "mana that never fitted is not made real by the new room");
     }
 
     @Test

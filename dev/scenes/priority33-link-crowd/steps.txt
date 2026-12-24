@@ -1,0 +1,33 @@
+size 1920 1080
+# Husks that hold each other, shine lights and strike three others at once: sixteen, sixty-four, then twenty-four around the camera.
+# For what many links and beams cost to draw. Nothing is paid.
+server function scene:setup
+wait 4
+key F1
+server function scene:few
+wait 2
+server function scene:link
+wait 3.1
+shot few-links
+wait .4
+shot few-links-later
+server function scene:rest
+wait 2
+server function scene:many
+wait 2
+server function scene:link
+wait 3.1
+shot many-links
+wait .4
+shot many-links-later
+server function scene:rest
+wait 2
+server function scene:inside
+wait 2
+server function scene:link
+wait 3.1
+shot inside-links
+wait .4
+shot inside-links-later
+server function scene:rest
+wait 2

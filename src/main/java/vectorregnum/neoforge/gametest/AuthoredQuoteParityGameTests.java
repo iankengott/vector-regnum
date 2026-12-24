@@ -64,12 +64,12 @@ public final class AuthoredQuoteParityGameTests {
     }
 
     @GameTest(template = "empty")
-    public void paidEnergyRemainsQuotableButCannotOpenUnsupportedPooledRitual(GameTestHelper t) {
+    public void paidEnergyRemainsQuotableButCannotOpenAReplicatedRitual(GameTestHelper t) {
         var p = player(t);
         try {
             CircleAuthoringService.loadVmStarter(p);
             t.assertTrue(CircleAuthoringService.cooperativeBaseline(p,
-                    CircleAuthoringService.session(p).current()).isPresent(), "ordinary VM ritual still supported");
+                    CircleAuthoringService.session(p).current(), false).isPresent(), "ordinary VM ritual still supported");
             CircleAuthoringService.newCircle(p, "pooled-heater");
             t.assertTrue(CircleAuthoringService.place(p, 0, 0, "VM_HEAT"), "author a heat operation");
             t.assertTrue(CircleAuthoringService.parameterize(p, 0, 0, "24"), "set the paid operation amount");
@@ -77,8 +77,8 @@ public final class AuthoredQuoteParityGameTests {
             t.assertTrue(CircleAuthoringService.quote(p, CastingMethod.BARE).isPresent(),
                     "a paid individual heat quote remains available");
             t.assertTrue(CircleAuthoringService.cooperativeBaseline(p,
-                    CircleAuthoringService.session(p).current()).isEmpty(), "no misleading pooled heat quote");
-            t.assertTrue(CooperativeRitualService.create(p, CooperativeRitual.Mode.SPLIT,
+                    CircleAuthoringService.session(p).current(), false).isEmpty(), "no misleading quote for copies of heat");
+            t.assertTrue(CooperativeRitualService.create(p, CooperativeRitual.Mode.REPLICATE,
                     new CooperativeRitual.Terms(500, 0, 10)).isEmpty(), "no unsupported proposal or commitment");
             t.assertValueEqual(5000.0, ManaData.available(p), "no resources reserved by rejected proposal");
         } finally {

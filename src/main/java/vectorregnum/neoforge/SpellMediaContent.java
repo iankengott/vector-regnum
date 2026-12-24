@@ -7,6 +7,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
@@ -31,21 +32,25 @@ public final class SpellMediaContent {
 
     public static final DeferredBlock<SpellTabletBlock> CARVED_TABLET = BLOCKS.register(
             "carved_spell_tablet",
-            () -> new SpellTabletBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHISELED_DEEPSLATE)
-                    .strength(-1.0F, 1_200.0F)
-                    .lightLevel(state -> 4)
+            // Built from scratch rather than copied from deepslate, which would demand a pickaxe
+            // and destroy the carved spell when somebody breaks it by hand.
+            () -> new SpellTabletBlock(BlockBehaviour.Properties.of()
+                    .mapColor(Blocks.CHISELED_DEEPSLATE.defaultMapColor())
+                    .sound(SoundType.DEEPSLATE_BRICKS)
+                    .noOcclusion()
+                    .strength(3.5F, 1_200.0F)
                     .noLootTable()));
 
     public static final DeferredBlock<SpellTabletBlock> ENGRAVED_SPELL_CIRCLE = BLOCKS.register(
             "engraved_spell_circle",
             () -> new SpellTabletBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHISELED_DEEPSLATE)
+                    .noOcclusion()
                     .strength(2.5F, 12.0F)
-                    .lightLevel(state -> 3)
                     .noLootTable()));
 
     public static final DeferredItem<BlockItem> CARVED_TABLET_ITEM = ITEMS.register(
             "carved_spell_tablet",
-            () -> new BlockItem(CARVED_TABLET.get(),
+            () -> new CarvedTabletItem(CARVED_TABLET.get(),
                     new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
 
     public static final DeferredItem<BlockItem> ENGRAVED_SPELL_CIRCLE_ITEM = ITEMS.register(

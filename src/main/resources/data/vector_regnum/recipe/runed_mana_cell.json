@@ -5,7 +5,7 @@
     "G": {"item": "minecraft:gold_ingot"},
     "S": {"item": "vector_regnum:mana_crystal_shard"},
     "R": {"item": "vector_regnum:runed_conduit"},
-    "V": {"item": "vector_regnum:crystal_vial"},
+    "V": {"type": "neoforge:components", "items": "vector_regnum:crystal_vial", "components": {}, "strict": true},
     "C": {"item": "minecraft:comparator"}
   },
   "result": {"id": "vector_regnum:runed_mana_cell", "count": 1}

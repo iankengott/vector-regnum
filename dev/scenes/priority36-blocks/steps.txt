@@ -1,0 +1,58 @@
+# The priority 36 blocks and items, placed, framed, held and worn.
+run /function scene:setup
+wait 8
+run /function scene:setup
+wait 4
+shot 01-all
+run /function scene:near_a
+wait 1.5
+shot 02-near_a
+run /function scene:row_a
+wait 1.5
+shot 02-row_a
+run /function scene:row_b
+wait 1.5
+shot 02-row_b
+run /function scene:front_b
+wait 1.5
+shot 02-front_b
+run /function scene:items
+wait 2
+shot 03-frames
+key 1
+wait .8
+shot 04-hand-1
+key 2
+wait .8
+shot 04-hand-2
+key 3
+wait .8
+shot 04-hand-3
+key 4
+wait .8
+shot 04-hand-4
+key 5
+wait .8
+shot 04-hand-5
+key 6
+wait .8
+shot 04-hand-6
+key 7
+wait .8
+shot 04-hand-7
+key 8
+wait .8
+shot 04-hand-8
+key 9
+wait .8
+shot 04-hand-9
+key F5
+wait .4
+key F5
+wait 1
+shot 05-worn-front
+key F5
+key e
+wait 1.5
+shot 06-inventory
+key Escape

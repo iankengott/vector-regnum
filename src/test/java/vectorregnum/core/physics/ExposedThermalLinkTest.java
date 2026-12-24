@@ -29,9 +29,9 @@ class ExposedThermalLinkTest {
         var legacy = apply(320, 256, false, 3, Energy.Op.PUMP, 64);
         var exposed = apply(320, 256, true, 3, Energy.Op.PUMP, 64);
         var shortRun = apply(320, 256, true, 1, Energy.Op.PUMP, 64);
-        assertRoute(legacy, List.of(256,264,263,321), List.of(64,56,49), 0,16);
-        assertRoute(exposed, List.of(256,264,262,320), List.of(64,55,48), 2,16);
-        assertEquals(336, shortRun.cells().get(A).heat());
+        assertRoute(legacy, List.of(256,264,263,309), List.of(64,56,49), 0,4);
+        assertRoute(exposed, List.of(256,264,262,308), List.of(64,55,48), 2,4);
+        assertEquals(324, shortRun.cells().get(A).heat());
         assertEquals(0, shortRun.lost());
         assertEquals(64, shortRun.flows().get(new Edge(Offset.ZERO,A)));
     }

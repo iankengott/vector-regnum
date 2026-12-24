@@ -1,0 +1,129 @@
+{
+ "multipart": [
+  {
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_frame"
+   }
+  },
+  {
+   "when": {
+    "affinity": "water"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_water"
+   }
+  },
+  {
+   "when": {
+    "affinity": "fire"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_fire"
+   }
+  },
+  {
+   "when": {
+    "affinity": "air"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_air"
+   }
+  },
+  {
+   "when": {
+    "affinity": "earth"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_earth"
+   }
+  },
+  {
+   "when": {
+    "affinity": "lightning"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_lightning"
+   }
+  },
+  {
+   "when": {
+    "affinity": "time"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_time"
+   }
+  },
+  {
+   "when": {
+    "affinity": "space"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_space"
+   }
+  },
+  {
+   "when": {
+    "affinity": "light"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_light"
+   }
+  },
+  {
+   "when": {
+    "affinity": "dark"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_dark"
+   }
+  },
+  {
+   "when": {
+    "affinity": "nature"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_nature"
+   }
+  },
+  {
+   "when": {
+    "affinity": "ice"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_ice"
+   }
+  },
+  {
+   "when": {
+    "affinity": "sound"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_sound"
+   }
+  },
+  {
+   "when": {
+    "affinity": "void"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_void"
+   }
+  },
+  {
+   "when": {
+    "affinity": "arcane"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_arcane"
+   }
+  },
+  {
+   "when": {
+    "affinity": "frost"
+   },
+   "apply": {
+    "model": "vector_regnum:block/runed_mana_cell_core_frost"
+   }
+  }
+ ]
+}

@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import vectorregnum.neoforge.SpellCasters;
 import vectorregnum.neoforge.RecordingCrystalItem;
 import vectorregnum.neoforge.multiplayer.PlayerRequestRateLimiter;
 import vectorregnum.core.CastResult;
@@ -120,7 +121,7 @@ public final class PonderTraceNetworking {
     }
 
     private static void send(ServerPlayer player, PonderTimeline timeline) {
-        if (player.connection.hasChannel(PonderTracePayload.TYPE)) {
+        if (SpellCasters.receives(player, PonderTracePayload.TYPE)) {
             player.connection.send(PonderTracePayload.of(timeline));
         }
     }

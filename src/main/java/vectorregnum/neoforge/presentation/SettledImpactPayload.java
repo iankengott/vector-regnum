@@ -36,9 +36,9 @@ public record SettledImpactPayload(long instanceId, ResourceLocation dimension, 
             throw new IllegalArgumentException("invalid settled impact");
     }
 
-    /** Presentation may show a brief trip after settlement. These are not gameplay arrival ticks. */
+    /** By then it has arrived, so there is no trip left to show. One tick leads the eye there. */
     public int visualTicks() {
-        return kind == Kind.LOCAL ? 0 : Math.clamp(4 + (int) Math.floor(start.distanceTo(impact) / 4.0), 4, 7);
+        return kind == Kind.LOCAL ? 0 : 1;
     }
 
     public static boolean boundedGeometry(Kind kind, Vec3 start, Vec3 impact, Vec3 center, double radius) {

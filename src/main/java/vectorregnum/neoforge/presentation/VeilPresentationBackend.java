@@ -14,8 +14,6 @@ import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
-import org.joml.Matrix3f;
-import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import foundry.veil.api.quasar.data.EmitterShapeSettings;
 import foundry.veil.api.quasar.emitters.shape.Cylinder;
@@ -38,6 +36,8 @@ import vectorregnum.neoforge.VectorRegnumMod;
 final class VeilPresentationBackend implements ClientPresentationBackend {
     private static final int MAX_LIGHTS = 8;
     private static final int MAX_EMITTERS = 16;
+    /** Still marks hold a few small particles each, so a diagram may have more of them. */
+    private static final int MAX_MARKS = 64;
     private static final ResourceLocation BLOOM = ResourceLocation.fromNamespaceAndPath(
             "veil", "core/bloom");
     private static final String RING_MARKERS = "invocation_circle|selection_boundary|barrier|aura";
@@ -46,6 +46,9 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
     private final Map<Long, LightRenderHandle<PointLightData>> lights = new HashMap<>();
     private final Map<Long, ParticleEmitter> emitters = new HashMap<>();
     private final Set<Long> postCues = new HashSet<>();
+    private final Set<Long> marks = new HashSet<>();
+    private final Set<Long> moving = new HashSet<>();
+    private final Map<Long, Vec3> places = new HashMap<>();
     private final Set<ResourceLocation> missingEmitters = new HashSet<>();
     private final boolean irisCompatibilityMode;
 
@@ -67,10 +70,12 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
             PresentationAccessibility accessibility) {
         PresentationEnhancementPolicy policy = PresentationEnhancementPolicy.select(
                 cue.modulePlan(), cue.lod(), accessibility);
-        if (!irisCompatibilityMode && policy.deferredLights() && lights.size() < MAX_LIGHTS) {
+        if (!irisCompatibilityMode && policy.deferredLights()
+                && room(new java.util.ArrayList<>(lights.keySet()), MAX_LIGHTS, cue, this::freeLight)) {
             addLight(cue, accessibility);
         }
-        if (policy.particles() && emitters.size() < MAX_EMITTERS) {
+        if (policy.particles() && (still(cue) ? room(marks, MAX_MARKS, cue, this::freeEmitter)
+                : room(moving, MAX_EMITTERS, cue, this::freeEmitter))) {
             addEmitter(cue, accessibility);
         }
         if (!irisCompatibilityMode && policy.postProcessing()) {
@@ -97,12 +102,32 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
     }
 
     @Override
+    public boolean drawsMarks() { return missingEmitters.isEmpty(); }
+
+    @Override
     public void cueEnded(long cueId) {
-        LightRenderHandle<PointLightData> light = lights.remove(cueId);
-        if (light != null && light.isValid()) light.free();
-        ParticleEmitter emitter = emitters.remove(cueId);
-        if (emitter != null) emitter.remove();
+        freeLight(cueId);
+        freeEmitter(cueId);
+        marks.remove(cueId);
+        moving.remove(cueId);
+        places.remove(cueId);
         if (postCues.remove(cueId) && postCues.isEmpty()) postManager().remove(BLOOM);
+    }
+
+    /** Drops the farthest cue's part when there are too many, never a nearer one. */
+    private boolean room(java.util.Collection<Long> held, int limit, PresentationCueContext cue, java.util.function.Consumer<Long> dropped) {
+        return NearestFirst.room(held, limit, NearestFirst.distance(cue.point()),
+                id -> places.containsKey(id) ? NearestFirst.distance(places.get(id)) : Double.MAX_VALUE, dropped);
+    }
+
+    private void freeLight(long cueId) {
+        var light = lights.remove(cueId);
+        if (light != null && light.isValid()) light.free();
+    }
+
+    private void freeEmitter(long cueId) {
+        var emitter = emitters.remove(cueId);
+        if (emitter != null) emitter.remove();
     }
 
     @Override
@@ -119,6 +144,9 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
         lights.clear();
         for (ParticleEmitter emitter : emitters.values()) emitter.remove();
         emitters.clear();
+        marks.clear();
+        moving.clear();
+        places.clear();
         if (!postCues.isEmpty()) postManager().remove(BLOOM);
         postCues.clear();
     }
@@ -127,13 +155,14 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
             PresentationAccessibility accessibility) {
         PresentationElement element = PresentationElement.fromParameter(
                 parameter(cue, "element", 0.0));
-        float[] color = color(element, accessibility.chromaticIntensity());
+        float[] color = ElementInk.of(element, accessibility.chromaticIntensity());
         PointLightData data = new PointLightData()
                 .setPosition(cue.point().x, cue.point().y, cue.point().z)
                 .setRadius((float) Math.clamp(parameter(cue, "radius", 2.0) * 1.4, 1.25, 12.0))
                 .setColor(color[0], color[1], color[2])
                 .setBrightness(0.0F)
                 .setOcclusionEnabled(true);
+        places.put(cue.cueId(), cue.point());
         lights.put(cue.cueId(), VeilRenderSystem.renderer().getLightRenderer().addLight(data));
     }
 
@@ -154,7 +183,12 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
         PresentationElement element = PresentationElement.fromParameter(
                 parameter(cue, "element", 0.0));
         PresentationParticleStyle style = style(cue);
-        ResourceLocation id = emitterId(ringFamily, beamFamily, burstFamily, style, element);
+        boolean still = still(cue);
+        // In a diagram a fault smokes and everything else is a coloured mark.
+        ResourceLocation id = !still ? emitterId(ringFamily, beamFamily, burstFamily, style, element)
+                : ResourceLocation.fromNamespaceAndPath("vector_regnum",
+                        style == PresentationParticleStyle.LARGE_SMOKE ? "presentation/smoke"
+                                : "presentation/mark/" + element.name().toLowerCase(java.util.Locale.ROOT));
         ParticleSystemManager manager = VeilRenderSystem.renderer().getParticleManager();
         ParticleEmitter emitter = manager.createEmitter(id);
         if (emitter == null) {
@@ -166,21 +200,25 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
         double density = accessibility.effectiveParticleDensity() * cue.lod().density();
         emitter.setPosition(cue.point());
         applyShape(cue, emitter, ringFamily, beamFamily);
-        int count = Math.clamp((int) Math.ceil(baseCount(style, burstFamily) * density), 1, 8);
+        int base = still ? stillCount(cue, ringFamily, beamFamily, burstFamily)
+                : baseCount(style, burstFamily);
+        int count = Math.clamp((int) Math.ceil(base * density), 1, still ? 24 : 8);
         emitter.setCount(count);
         emitter.setMaxParticles(Math.clamp(
                 (int) Math.ceil(maxParticles(style, burstFamily, ringFamily) * density), 4, 64));
         manager.addParticleSystem(emitter);
         emitters.put(cue.cueId(), emitter);
+        (still ? marks : moving).add(cue.cueId());
+        places.put(cue.cueId(), cue.point());
     }
 
     /** Orients rings into their authored plane and beams along their segment. */
     private static void applyShape(PresentationCueContext cue, ParticleEmitter emitter,
             boolean ringFamily, boolean beamFamily) {
-        double radius = Math.clamp(parameter(cue, "radius", 2.0), 0.25, 32.0);
+        double radius = Math.clamp(parameter(cue, "radius", 2.0), still(cue) ? 0.01 : 0.25, 32.0);
         if (ringFamily) {
             Vector3fc rotation = cue.modulePlan().parameters().containsKey("axis_rx")
-                    ? eulerDegrees(axisVector(cue, "axis_r"), axisVector(cue, "axis_u"))
+                    ? QuasarShapes.ringDegrees(axisVector(cue, "axis_r"), axisVector(cue, "axis_u"))
                     : new org.joml.Vector3f(-90.0F, 0.0F, 0.0F);
             emitter.setEmitterShapeSettings(List.of(new EmitterShapeSettings(new Torus(),
                     new org.joml.Vector3f((float) radius, (float) radius, 0.06F),
@@ -189,10 +227,13 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
         }
         if (beamFamily) {
             float length = (float) Math.clamp(parameter(cue, "length",
-                    Math.max(2.0, radius * 2.0)), 0.5, 96.0);            Vec3 direction = cue.direction();
-            Vector3fc rotation = eulerDegrees(perpendicular(direction), direction);
+                    Math.max(2.0, radius * 2.0)), 0.5, 96.0);
+            Vec3 direction = cue.direction();
+            Vector3fc rotation = QuasarShapes.beamDegrees(direction);
+            // Quasar centres a cylinder on the emitter, and a beam starts at its origin.
+            emitter.setPosition(QuasarShapes.beamCentre(cue.origin(), direction, length));
             emitter.setEmitterShapeSettings(List.of(new EmitterShapeSettings(new Cylinder(),
-                    new org.joml.Vector3f(0.05F, length, 0.05F), rotation, false)));
+                    new org.joml.Vector3f(0.05F, length, 0.05F), rotation, true)));
             return;
         }
         emitter.setEmitterShapeSettings(List.of(new EmitterShapeSettings(new Sphere(),
@@ -201,37 +242,9 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
                 new org.joml.Vector3f(0.0F, 0.0F, 0.0F), true)));
     }
 
-    /**
-     * Euler XYZ degrees reproducing Quasar's rotateX→rotateY→rotateZ application
-     * order for a basis whose local Y maps to {@code up} and local X to
-     * {@code right}.
-     */
-    static org.joml.Vector3f eulerDegrees(Vec3 right, Vec3 up) {
-        Vector3f r = toVector(right);
-        Vector3f u = toVector(up);
-        Vector3f n = r.cross(u, new Vector3f()).normalize();
-        Matrix3f basis = new Matrix3f()
-                .setColumn(0, r)
-                .setColumn(1, u)
-                .setColumn(2, n);
-        Vector3f radians = basis.getEulerAnglesXYZ(new Vector3f());
-        return new org.joml.Vector3f((float) Math.toDegrees(radians.x),
-                (float) Math.toDegrees(radians.y), (float) Math.toDegrees(radians.z));
-    }
-
-    private static Vector3f toVector(Vec3 value) {
-        Vec3 normalized = value.lengthSqr() < 1.0e-8 ? new Vec3(0, 1, 0) : value.normalize();
-        return new Vector3f((float) normalized.x, (float) normalized.y, (float) normalized.z);
-    }
-
     private static Vec3 axisVector(PresentationCueContext cue, String prefix) {
         return new Vec3(parameter(cue, prefix + "x", 0.0),
                 parameter(cue, prefix + "y", 1.0), parameter(cue, prefix + "z", 0.0));
-    }
-
-    private static Vec3 perpendicular(Vec3 direction) {
-        Vec3 reference = Math.abs(direction.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-        return direction.cross(reference);
     }
 
     private static ResourceLocation emitterId(boolean ringFamily, boolean beamFamily,
@@ -247,9 +260,10 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
             name = "presentation/burst/" + element.name().toLowerCase(java.util.Locale.ROOT);
         } else if (style == PresentationParticleStyle.SMOKE
                 || style == PresentationParticleStyle.LARGE_SMOKE
-                || style == PresentationParticleStyle.WITCH
-                || style == PresentationParticleStyle.CLOUD) {
+                || style == PresentationParticleStyle.WITCH) {
             name = "presentation/smoke";
+        } else if (style == PresentationParticleStyle.CLOUD) {
+            name = "presentation/steam";
         } else if (style == PresentationParticleStyle.SPARK) {
             name = "presentation/spark";
         } else if (style == PresentationParticleStyle.END_ROD) {
@@ -267,6 +281,18 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
                 (double) PresentationParticleStyle.MOTES.ordinal()));
         return PresentationParticleStyle.isValidOrdinal(ordinal)
                 ? PresentationParticleStyle.values()[ordinal] : PresentationParticleStyle.MOTES;
+    }
+
+    private static boolean still(PresentationCueContext cue) {
+        return parameter(cue, TraceCueFactory.STILL, 0.0) >= 0.5;
+    }
+
+    /** Enough marks for the length of a line, and few enough on one point to keep its colour. */
+    private static int stillCount(PresentationCueContext cue, boolean ringFamily,
+            boolean beamFamily, boolean burstFamily) {
+        if (ringFamily) return Math.clamp((int) Math.ceil(parameter(cue, "radius", 2.0) * 9.0), 6, 24);
+        if (beamFamily) return Math.clamp((int) Math.ceil(parameter(cue, "length", 2.0) * 3.0), 2, 12);
+        return burstFamily ? 5 : 2;
     }
 
     private static int baseCount(PresentationParticleStyle style, boolean burstFamily) {
@@ -290,30 +316,5 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
 
     private static double parameter(PresentationCueContext cue, String name, double fallback) {
         return cue.modulePlan().parameters().getOrDefault(name, fallback);
-    }
-
-    private static float[] color(PresentationElement element, double chromaticIntensity) {
-        if (chromaticIntensity <= 0.0) return new float[]{0.72F, 0.72F, 0.72F};
-        float mix = (float) Math.clamp(chromaticIntensity, 0.0, 1.0);
-        float[] color = switch (element) {
-            case FIRE -> new float[]{1.0F, 0.24F, 0.04F};
-            case ICE -> new float[]{0.38F, 0.82F, 1.0F};
-            case VOID -> new float[]{0.52F, 0.08F, 0.72F};
-            case ARCANE -> new float[]{0.68F, 0.30F, 1.0F};
-            case WATER -> new float[]{0.10F, 0.72F, 1.0F};
-            case AIR -> new float[]{0.72F, 0.92F, 1.0F};
-            case EARTH -> new float[]{0.70F, 0.43F, 0.20F};
-            case LIGHTNING -> new float[]{0.95F, 0.90F, 0.20F};
-            case TIME -> new float[]{0.95F, 0.56F, 0.88F};
-            case SPACE -> new float[]{0.34F, 0.18F, 0.72F};
-            case LIGHT -> new float[]{1.0F, 0.92F, 0.42F};
-            case DARK -> new float[]{0.20F, 0.15F, 0.32F};
-            case NATURE -> new float[]{0.28F, 0.80F, 0.22F};
-            case SOUND -> new float[]{0.86F, 0.38F, 0.92F};
-        };
-        for (int index = 0; index < color.length; index++) {
-            color[index] = 0.72F + (color[index] - 0.72F) * mix;
-        }
-        return color;
     }
 }

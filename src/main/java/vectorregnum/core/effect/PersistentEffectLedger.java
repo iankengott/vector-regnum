@@ -15,6 +15,7 @@ public final class PersistentEffectLedger {
     public enum Decision {
         MISSING,
         WAITING_UNLOADED,
+        EXPIRED_UNLOADED,
         ACTIVE,
         UPKEEP_PAID,
         NATURAL_CONCLUSION,
@@ -109,7 +110,12 @@ public final class PersistentEffectLedger {
         PersistentEffectContract contract = entries.get(Objects.requireNonNull(id, "id"));
         if (contract == null) return new Reconciliation(this, Decision.MISSING, 0.0, null);
         if (!loaded) {
-            return new Reconciliation(this, Decision.WAITING_UNLOADED, 0.0, contract);
+            // Nobody may ever load that place again, so waiting past the end would hold one of
+            // the bounded world slots for good. A collapse nobody has seen yet waits to the hard cap.
+            long end = contract.state() == PersistentEffectContract.State.COLLAPSED
+                    ? contract.hardDeadlineTick() : contract.effectiveDeadlineTick();
+            return new Reconciliation(this, now >= end ? Decision.EXPIRED_UNLOADED
+                    : Decision.WAITING_UNLOADED, 0.0, contract);
         }
         if (contract.state() == PersistentEffectContract.State.COLLAPSED) {
             return new Reconciliation(this, Decision.COLLAPSE_PENDING_EMISSION, 0.0, contract);

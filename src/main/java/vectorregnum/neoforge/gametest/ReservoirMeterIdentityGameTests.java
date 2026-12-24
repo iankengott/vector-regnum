@@ -29,7 +29,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.VectorRegnumContent;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaReservoirBlockEntity;
 import vectorregnum.neoforge.progression.ProgressionContent;
@@ -173,7 +173,7 @@ public final class ReservoirMeterIdentityGameTests {
         final Observer author, reader;
         final ItemStack meter = new ItemStack(VectorRegnumContent.MANA_METER.get());
         final ItemStack originalMeter = meter.copy();
-        final ClaimSavedData claims;
+        final SpellGroundTrial claims;
         final ClaimLedger.ClaimKey key;
         boolean claimed, closed;
 
@@ -181,7 +181,7 @@ public final class ReservoirMeterIdentityGameTests {
             this.test = test;
             author = connect(test, Direction.WEST);
             reader = connect(test, Direction.NORTH);
-            claims = ClaimSavedData.get(test.getLevel());
+            claims = SpellGroundTrial.get(test.getLevel());
             key = MultiplayerLifecycleService.key(test.getLevel(), test.absolutePos(RESERVOIR));
             author.player.setItemInHand(HAND, meter);
             ManaData.setForTesting(author.player, 200, 25);

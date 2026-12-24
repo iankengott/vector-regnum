@@ -34,7 +34,7 @@ class LibrarySpellIntegrationContractTest {
                 instruction.opcode() == Opcode.DELAY && instruction.argument() == 20));
         assertTrue(program.instructions().stream().anyMatch(instruction ->
                 instruction.opcode() == Opcode.IMPULSE));
-        assertTrue(program.manaCost().physicalWork() > 0.0);
+        assertEquals(16 * 1.0625, vectorregnum.core.semantic.SemanticCostModel.forceEnergy(program), 1e-9);
         assertTrue(program.manaCost().duration() > 0.0);
     }
 

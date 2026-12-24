@@ -1,0 +1,79 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "gem": "vector_regnum:block/p36/mana_crystal_node_gem",
+  "particle": "vector_regnum:block/p36/mana_crystal_node_gem"
+ },
+ "elements": [
+  {
+   "from": [3, 2.4, 13.6],
+   "to": [4.4, 6, 15],
+   "rotation": {
+    "origin": [3.7, 4.2, 14.3],
+    "axis": "y",
+    "angle": 45
+   },
+   "faces": {
+    "down": {
+     "uv": [0.875, 5.75, 1.25, 6.125],
+     "texture": "#gem"
+    },
+    "up": {
+     "uv": [1.5, 5.75, 1.875, 6.125],
+     "texture": "#gem"
+    },
+    "north": {
+     "uv": [14.5, 3.375, 14.875, 4.25],
+     "texture": "#gem"
+    },
+    "south": {
+     "uv": [14.5, 3.375, 14.875, 4.25],
+     "texture": "#gem"
+    },
+    "west": {
+     "uv": [14.5, 3.375, 14.875, 4.25],
+     "texture": "#gem"
+    },
+    "east": {
+     "uv": [14.5, 3.375, 14.875, 4.25],
+     "texture": "#gem"
+    }
+   }
+  },
+  {
+   "from": [3.35, 5.9, 13.95],
+   "to": [4.05, 7.2, 14.65],
+   "rotation": {
+    "origin": [3.7, 6.55, 14.3],
+    "axis": "y",
+    "angle": 45
+   },
+   "faces": {
+    "down": {
+     "uv": [8.875, 5.75, 9, 5.875],
+     "texture": "#gem"
+    },
+    "up": {
+     "uv": [9.25, 5.75, 9.375, 5.875],
+     "texture": "#gem"
+    },
+    "north": {
+     "uv": [5.625, 5.75, 5.75, 6.125],
+     "texture": "#gem"
+    },
+    "south": {
+     "uv": [5.625, 5.75, 5.75, 6.125],
+     "texture": "#gem"
+    },
+    "west": {
+     "uv": [5.625, 5.75, 5.75, 6.125],
+     "texture": "#gem"
+    },
+    "east": {
+     "uv": [5.625, 5.75, 5.75, 6.125],
+     "texture": "#gem"
+    }
+   }
+  }
+ ]
+}

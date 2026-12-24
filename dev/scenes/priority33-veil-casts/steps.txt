@@ -1,0 +1,254 @@
+size 1920 1080
+# The cast of every element a damage circle can name, against one husk, for players with Veil.
+# While ticks are frozen a cast still goes off, but its picture stands still, so 'tick step' shows an exact moment.
+server execute as Dev at @s run function scene:setup
+wait 6
+key F1
+server execute as Dev at @s run function scene:make_arcane
+wait 0.4
+# The first cast of a client is late, as its shaders load.
+server execute as Dev at @s run function scene:go
+wait 4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot arcane-night-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot arcane-night-fly
+server tick step 5
+wait 0.6
+shot arcane-night-hit
+server tick step 8
+wait 0.6
+shot arcane-night-after
+server tick unfreeze
+wait 0.6
+server execute as Dev at @s run function scene:make_fire
+wait 0.4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot fire-night-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot fire-night-fly
+server tick step 5
+wait 0.6
+shot fire-night-hit
+server tick step 8
+wait 0.6
+shot fire-night-after
+server tick unfreeze
+wait 0.6
+server execute as Dev at @s run function scene:make_ice
+wait 0.4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot ice-night-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot ice-night-fly
+server tick step 5
+wait 0.6
+shot ice-night-hit
+server tick step 8
+wait 0.6
+shot ice-night-after
+server tick unfreeze
+wait 0.6
+server execute as Dev at @s run function scene:make_water
+wait 0.4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot water-night-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot water-night-fly
+server tick step 5
+wait 0.6
+shot water-night-hit
+server tick step 8
+wait 0.6
+shot water-night-after
+server tick unfreeze
+wait 0.6
+server execute as Dev at @s run function scene:make_earth
+wait 0.4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot earth-night-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot earth-night-fly
+server tick step 5
+wait 0.6
+shot earth-night-hit
+server tick step 8
+wait 0.6
+shot earth-night-after
+server tick unfreeze
+wait 0.6
+server execute as Dev at @s run function scene:make_lightning
+wait 0.4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot lightning-night-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot lightning-night-fly
+server tick step 5
+wait 0.6
+shot lightning-night-hit
+server tick step 8
+wait 0.6
+shot lightning-night-after
+server tick unfreeze
+wait 0.6
+server execute as Dev at @s run function scene:make_space
+wait 0.4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot space-night-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot space-night-fly
+server tick step 5
+wait 0.6
+shot space-night-hit
+server tick step 8
+wait 0.6
+shot space-night-after
+server tick unfreeze
+wait 0.6
+server execute as Dev at @s run function scene:day
+wait 0.5
+server execute as Dev at @s run function scene:make_fire
+wait 0.4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot fire-day-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot fire-day-fly
+server tick step 5
+wait 0.6
+shot fire-day-hit
+server tick step 8
+wait 0.6
+shot fire-day-after
+server tick unfreeze
+wait 0.6
+server execute as Dev at @s run function scene:make_water
+wait 0.4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot water-day-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot water-day-fly
+server tick step 5
+wait 0.6
+shot water-day-hit
+server tick step 8
+wait 0.6
+shot water-day-after
+server tick unfreeze
+wait 0.6
+server execute as Dev at @s run function scene:make_lightning
+wait 0.4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot lightning-day-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot lightning-day-fly
+server tick step 5
+wait 0.6
+shot lightning-day-hit
+server tick step 8
+wait 0.6
+shot lightning-day-after
+server tick unfreeze
+wait 0.6
+server execute as Dev at @s run function scene:night
+key F5
+wait 0.5
+server execute as Dev at @s run function scene:make_fire
+wait 0.4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot fire-third-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot fire-third-fly
+server tick step 5
+wait 0.6
+shot fire-third-hit
+server tick step 8
+wait 0.6
+shot fire-third-after
+server tick unfreeze
+wait 0.6
+server execute as Dev at @s run function scene:make_space
+wait 0.4
+server execute as Dev at @s run function scene:go
+wait 0.7
+shot space-third-gather
+wait 1.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 1.9
+server tick step 2
+wait 0.6
+shot space-third-fly
+server tick step 5
+wait 0.6
+shot space-third-hit
+server tick step 8
+wait 0.6
+shot space-third-after
+server tick unfreeze
+wait 0.6

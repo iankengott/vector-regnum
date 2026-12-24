@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " G ",
+    "GCG",
+    " G "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "C": {
+      "item": "vector_regnum:mana_crystal_shard"
+    }
+  },
+  "result": {
+    "id": "vector_regnum:casting_orb",
+    "count": 1
+  }
+}

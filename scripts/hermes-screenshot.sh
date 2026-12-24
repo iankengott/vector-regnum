@@ -9,11 +9,11 @@ usage() {
     cat <<'USAGE'
 Usage: scripts/hermes-screenshot.sh [window|desktop]
 
-Capture a dated screenshot through the live Hermes GNOME session and copy it
+Capture a dated screenshot through the live Hermes desktop session and copy it
 to the repository's ignored visual-evidence/ directory.
 
-  window   Capture the currently focused window, including its frame (default).
-  desktop  Capture the whole GNOME desktop.
+  window   Capture the focused window (GNOME) or development client (labwc).
+  desktop  Capture the whole desktop.
 
 For a Minecraft-only image, focus the Minecraft window before using `window`.
 USAGE
@@ -42,7 +42,7 @@ local_file="$local_evidence_dir/$filename"
 
 mkdir -p -- "$local_evidence_dir"
 
-vr_note "Capturing Hermes GNOME $mode screenshot..."
+vr_note "Capturing Hermes $mode screenshot..."
 vr_ssh bash -s -- "$mode" "$remote_evidence_dir" "$remote_file" <<'REMOTE'
 set -euo pipefail
 
@@ -57,6 +57,47 @@ output_file="$3"
 
 export XDG_RUNTIME_DIR=/run/user/1000
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+
+# A wlroots kiosk session (labwc) has no GNOME portal. Capture with grim and,
+# for `window`, crop to the one development Minecraft window on rootless
+# Xwayland, whose X coordinates equal the compositor's layout coordinates.
+current_desktop="$(systemctl --user show-environment | sed -n 's/^XDG_CURRENT_DESKTOP=//p' | head -n 1)"
+if [[ "$current_desktop" == *wlroots* || "$current_desktop" == *labwc* ]]; then
+    command -v grim >/dev/null || { printf 'wlroots capture dependency is missing: grim\n' >&2; exit 1; }
+    export WAYLAND_DISPLAY="$(systemctl --user show-environment | sed -n 's/^WAYLAND_DISPLAY=//p' | head -n 1)"
+    [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]] || { printf 'wlroots display is unavailable\n' >&2; exit 1; }
+    [[ ! -L "$evidence_dir" ]] || { printf 'refusing symlinked visual-evidence directory\n' >&2; exit 1; }
+    mkdir -p -- "$evidence_dir"
+    [[ ! -e "$output_file" && ! -L "$output_file" ]] || { printf 'refusing to replace existing screenshot: %s\n' "$output_file" >&2; exit 1; }
+    set -C
+    if [[ "$mode" == "window" ]]; then
+        command -v xwininfo >/dev/null || { printf 'window capture dependency is missing: xwininfo\n' >&2; exit 1; }
+        export DISPLAY="$(systemctl --user show-environment | sed -n 's/^DISPLAY=//p' | head -n 1)"
+        mapfile -t ids < <(xwininfo -root -tree | sed -n 's/^[[:space:]]*\(0x[0-9a-f]*\) "Minecraft NeoForge[^"]*".*/\1/p')
+        (( ${#ids[@]} == 1 )) || { printf 'expected one Minecraft window, found %d\n' "${#ids[@]}" >&2; exit 1; }
+        pid="$(xprop -id "${ids[0]}" _NET_WM_PID | sed -n 's/^_NET_WM_PID(CARDINAL) = //p')"
+        unit=vector-regnum-dev-client.service
+        group="$(systemctl --user show "$unit" -p ControlGroup --value)"
+        [[ "$pid" =~ ^[1-9][0-9]*$ && "$group" == /*/"$unit" && -O "/proc/$pid" ]] &&
+            grep -Fxq "0::$group" "/proc/$pid/cgroup" || {
+                printf 'refusing window outside the development client unit\n' >&2
+                exit 1
+            }
+        info="$(xwininfo -frame -id "${ids[0]}")"
+        gx="$(sed -n 's/^[[:space:]]*Absolute upper-left X:[[:space:]]*//p' <<< "$info")"
+        gy="$(sed -n 's/^[[:space:]]*Absolute upper-left Y:[[:space:]]*//p' <<< "$info")"
+        gw="$(sed -n 's/^[[:space:]]*Width:[[:space:]]*//p' <<< "$info")"
+        gh="$(sed -n 's/^[[:space:]]*Height:[[:space:]]*//p' <<< "$info")"
+        [[ "$gx" =~ ^-?[0-9]+$ && "$gy" =~ ^-?[0-9]+$ && "$gw" =~ ^[1-9][0-9]*$ && "$gh" =~ ^[1-9][0-9]*$ ]] || exit 1
+        grim -g "${gx},${gy} ${gw}x${gh}" - > "$output_file"
+    else
+        grim - > "$output_file"
+    fi
+    chmod 0644 "$output_file"
+    [[ -s "$output_file" ]] || { printf 'grim did not produce a screenshot: %s\n' "$output_file" >&2; exit 1; }
+    exit 0
+fi
+
 [[ -S "$XDG_RUNTIME_DIR/bus" ]] || {
     printf 'GNOME session bus is unavailable\n' >&2
     exit 1

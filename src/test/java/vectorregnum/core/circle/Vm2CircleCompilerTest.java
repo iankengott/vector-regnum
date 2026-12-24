@@ -36,7 +36,7 @@ class Vm2CircleCompilerTest {
         assertFalse(compiled.hasErrors());
         assertEquals(Opcode.DELAY, compiled.compiledProgram().orElseThrow().instructions().get(1).opcode());
         assertEquals(Opcode.IMPULSE, compiled.compiledProgram().orElseThrow().instructions().get(6).opcode());
-        assertTrue(compiled.compiledProgram().orElseThrow().manaCost().physicalWork() > 0);
+        assertEquals(20, vectorregnum.core.semantic.SemanticCostModel.forceEnergy(compiled.compiledProgram().orElseThrow()));
     }
 
     @Test
@@ -107,12 +107,12 @@ class Vm2CircleCompilerTest {
                 d.code().equals("PERMANENT_CREATION_DISABLED") && d.coordinate().equals(slot)),
                 () -> rejected.diagnostics().toString());
 
-        // Legacy loader-neutral payloads remain valid, typed and conservatively priced.
+        // Legacy loader-neutral payloads remain valid and typed, and pay for the matter like any other.
         var old = new CreationSpec(CreationMaterial.STONE, CreationForm.BARRIER, 4, 120, true);
         var temporary = new CreationSpec(CreationMaterial.STONE, CreationForm.BARRIER, 4, 120, false);
         var oldSemantic = SemanticInstruction.creation(old, SourceLocation.at(0, "OLD_CREATE_FORM"));
         assertEquals(old, oldSemantic.creationSpec());
-        assertTrue(old.declaredCost().physicalWork() > temporary.declaredCost().physicalWork());
+        assertEquals(temporary.declaredCost(), old.declaredCost());
 
         var bounded = new MagicCircle(1, "temporary", "Temporary stone form", 1, 4, List.of(
                 sigil(0, 1, "VM_CREATE_FORM", new CircleValue.TextValue("stone"),

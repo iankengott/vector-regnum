@@ -28,7 +28,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
@@ -66,10 +66,10 @@ public final class ReservoirDirectAuthorityGameTests {
             t.setBlock(CELL.east(), ProgressionContent.rawCrystalConduit());
             t.setBlock(NODE, ProgressionContent.manaCrystalNode().defaultBlockState()
                     .setValue(ManaCrystalNodeBlock.AFFINITY, ManaAffinity.ARCANE)
-                    .setValue(ManaCrystalNodeBlock.CHARGE, 1)
+                    .setValue(ManaCrystalNodeBlock.GROWTH_STAGE, 0).setValue(ManaCrystalNodeBlock.CHARGE, 1)
                     .setValue(ManaCrystalNodeBlock.NATURAL, false));
 
-            t.runAfterDelay(20, () -> rig.guard(() -> {
+            t.runAfterDelay(35, () -> rig.guard(() -> {
                 t.assertValueEqual(rig.cell().stored(), 80, "claimed network still made the normal finite source-to-cell pull");
                 t.assertValueEqual(t.getBlockState(NODE).getValue(ManaCrystalNodeBlock.CHARGE), 0,
                         "the conduit spent its real source charge, not fixture metadata");
@@ -98,10 +98,10 @@ public final class ReservoirDirectAuthorityGameTests {
                 t.assertTrue(chunk != null && chunk.getBlockEntity(at) == replacement
                                 && replacement.getLevel() == world && !replacement.isRemoved(),
                         "same-state replacement is truly registered as the current loaded device");
-                t.assertValueEqual(previous.stored(), 80, "detached object still contains the old paid resource");
+                t.assertValueEqual(previous.stored(), 0, "a removed cell keeps nothing; its mana spilled");
                 t.assertValueEqual(replacement.stored(), 80, "saved contents loaded on the current live object");
                 t.assertTrue(!previous.drawTo(rig.owner.player()), "old detached block entity is never an authority to credit mana");
-                t.assertValueEqual(previous.stored(), 80, "detached object did not debit itself");
+                t.assertValueEqual(previous.stored(), 0, "detached object is still empty");
                 t.assertValueEqual(replacement.stored(), 80, "detached object did not debit the replacement");
                 t.assertValueEqual(ManaData.available(rig.owner.player()), 30.0, "detached object gave no mana");
 
@@ -153,7 +153,7 @@ public final class ReservoirDirectAuthorityGameTests {
         ManaReservoirBlockEntity cell() { return t.getBlockEntity(CELL); }
 
         void claim() {
-            var data = ClaimSavedData.get(t.getLevel());
+            var data = SpellGroundTrial.get(t.getLevel());
             claimKey = MultiplayerLifecycleService.key(t.getLevel(), t.absolutePos(CELL));
             var changed = data.ledger().claim(claimKey, owner.player().getUUID(), "", ClaimLedger.Access.OWNER_ONLY);
             t.assertTrue(changed.accepted() && data.replace(changed.ledger()), "an actual player owns the private chunk");
@@ -200,7 +200,7 @@ public final class ReservoirDirectAuthorityGameTests {
             closed = true;
             var level = t.getLevel();
             if (claimKey != null) {
-                var data = ClaimSavedData.get(level);
+                var data = SpellGroundTrial.get(level);
                 var ledger = data.ledger();
                 var uuid = owner.player().getUUID();
                 ledger.at(claimKey).filter(claim -> claim.owner().equals(uuid))

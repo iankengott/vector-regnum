@@ -1,0 +1,383 @@
+size 1920 1080
+players 2
+# What goes off, for players with Veil: explosions, failed casts, mana that gets loose, broken and changed blocks.
+# Frozen ticks still let a cast go off, so "tick step" shows an exact moment. The number in a name is ticks after it.
+server execute as Dev at @s run function scene:setup
+wait 4
+key F1
+mate key F1
+# Shards for a channel wide enough for the ice nova
+key 1
+wait .5
+server execute as Dev at @s run function scene:source
+wait 2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+use
+wait 0.2
+wait 1
+# Warm-up: the first cast may come late.
+server execute as Dev at @s run function scene:make_fire
+wait 1
+server execute as Dev at @s run function scene:go
+wait 6
+# night
+# How a cast looks to somebody else
+server execute as Dev at @s run function scene:make_arcane
+wait 1
+server execute as Dev at @s run function scene:go
+wait .5
+mate shot cast-mate-night
+wait 4
+server execute as Dev at @s run function scene:make_fire
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 6
+wait 0.7
+shot blast-fire-night-6
+server tick step 3
+wait 0.7
+shot blast-fire-night-9
+mate shot blast-fire-night-mate-9
+server tick step 6
+wait 0.7
+shot blast-fire-night-15
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_ice
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 6
+wait 0.7
+shot blast-ice-night-6
+server tick step 3
+wait 0.7
+shot blast-ice-night-9
+server tick step 6
+wait 0.7
+shot blast-ice-night-15
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_lightning
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 3
+wait 0.7
+shot blast-lightning-night-3
+server tick step 3
+wait 0.7
+shot blast-lightning-night-6
+server tick step 6
+wait 0.7
+shot blast-lightning-night-12
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_water
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 6
+wait 0.7
+shot blast-water-night-6
+server tick step 3
+wait 0.7
+shot blast-water-night-9
+server tick step 6
+wait 0.7
+shot blast-water-night-15
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_earth
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 6
+wait 0.7
+shot blast-earth-night-6
+server tick step 3
+wait 0.7
+shot blast-earth-night-9
+mate shot blast-earth-night-mate-9
+server tick step 6
+wait 0.7
+shot blast-earth-night-15
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_space
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 6
+wait 0.7
+shot blast-space-night-6
+server tick step 3
+wait 0.7
+shot blast-space-night-9
+server tick step 6
+wait 0.7
+shot blast-space-night-15
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_arcane
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 6
+wait 0.7
+shot blast-arcane-night-6
+server tick step 3
+wait 0.7
+shot blast-arcane-night-9
+server tick step 6
+wait 0.7
+shot blast-arcane-night-15
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_dig
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 1
+wait 0.7
+shot dig-night-1
+server tick step 3
+wait 0.7
+shot dig-night-4
+server tick step 4
+wait 0.7
+shot dig-night-8
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_weave
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 4
+wait 0.7
+shot weave-night-4
+server tick step 5
+wait 0.7
+shot weave-night-9
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_fault
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 2
+wait 0.7
+shot fault-night-2
+mate shot fault-night-mate-2
+server tick step 4
+wait 0.7
+shot fault-night-6
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:reset
+wait 6
+server tick freeze
+server execute as Dev at @s run function scene:miss_internal
+wait 2.2
+server tick step 2
+wait 0.7
+shot internal-night-2
+mate shot internal-night-mate-2
+server tick step 4
+wait 0.7
+shot internal-night-6
+mate shot internal-night-mate-6
+server tick step 6
+wait 0.7
+shot internal-night-12
+mate shot internal-night-mate-12
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:reset
+wait 6
+server tick freeze
+server execute as Dev at @s run function scene:miss_unstructured
+wait 2.2
+server tick step 6
+wait 0.7
+shot unstructured-night-6
+mate shot unstructured-night-mate-6
+server tick step 8
+wait 0.7
+shot unstructured-night-14
+mate shot unstructured-night-mate-14
+server tick step 10
+wait 0.7
+shot unstructured-night-24
+mate shot unstructured-night-mate-24
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:reset
+wait 6
+server tick freeze
+server execute as Dev at @s run function scene:miss_violent
+wait 2.2
+server tick step 5
+wait 0.7
+shot violent-night-5
+mate shot violent-night-mate-5
+server tick step 6
+wait 0.7
+shot violent-night-11
+mate shot violent-night-mate-11
+server tick step 9
+wait 0.7
+shot violent-night-20
+mate shot violent-night-mate-20
+server tick unfreeze
+wait 1.6
+# day
+server execute as Dev at @s run function scene:day
+wait 0.5
+server execute as Dev at @s run function scene:make_fire
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 9
+wait 0.7
+shot blast-fire-day-9
+server tick step 6
+wait 0.7
+shot blast-fire-day-15
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_water
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 9
+wait 0.7
+shot blast-water-day-9
+server tick step 6
+wait 0.7
+shot blast-water-day-15
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_space
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 9
+wait 0.7
+shot blast-space-day-9
+server tick step 6
+wait 0.7
+shot blast-space-day-15
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_dig
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 4
+wait 0.7
+shot dig-day-4
+server tick unfreeze
+wait 1.6
+server execute as Dev at @s run function scene:make_weave
+wait 0.8
+server tick freeze
+server execute as Dev at @s run function scene:go
+wait 2.2
+server tick step 4
+wait 0.7
+shot weave-day-4
+server tick unfreeze
+wait 1.6

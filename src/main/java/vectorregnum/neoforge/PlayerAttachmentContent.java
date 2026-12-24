@@ -42,6 +42,23 @@ public final class PlayerAttachmentContent {
                     .copyOnDeath()
                     .build());
 
+    /** How the player casts and what they wear for it. Synced, because others see it. */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<vectorregnum.neoforge.channel.Channel>> CHANNEL =
+            ATTACHMENTS.register("channel", () -> AttachmentType.<vectorregnum.neoforge.channel.Channel>builder(() -> vectorregnum.neoforge.channel.Channel.NONE)
+                    .serialize(vectorregnum.neoforge.channel.Channel.CODEC)
+                    .sync((holder, to) -> to.connection.hasChannel(net.neoforged.neoforge.network.payload.SyncAttachmentsPayload.TYPE),
+                            vectorregnum.neoforge.channel.Channel.STREAM_CODEC)
+                    .copyOnDeath().build());
+
+    /** What is left of the mana that paid for the barrier around a player. */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Double>> BARRIER =
+            ATTACHMENTS.register("barrier", () -> AttachmentType.<Double>builder(() -> 0.0).serialize(Codec.DOUBLE).build());
+
+    /** How hot plain ingots on the ground are, or those that a player picked up. */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<HotMetal.Warmth>> INGOT_WARMTH =
+            ATTACHMENTS.register("ingot_warmth", () -> AttachmentType.<HotMetal.Warmth>builder(() -> HotMetal.Warmth.NONE)
+                    .serialize(HotMetal.Warmth.CODEC).build());
+
     /** The character's permanent natural element; an empty value is migrated once. */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<String>> NATURAL_ELEMENT =
             ATTACHMENTS.register("natural_element", () -> AttachmentType.<String>builder(() -> "")
@@ -80,6 +97,12 @@ public final class PlayerAttachmentContent {
             ATTACHMENTS.register("staged_reagents", () -> AttachmentType.<String>builder(() -> "")
                     .serialize(Codec.STRING)
                     .copyOnDeath()
+                    .build());
+
+    /** Mana and items held by unfinished casts. Death settles every cast, so this is never copied. */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<HeldCasts>> HELD_CASTS =
+            ATTACHMENTS.register("held_casts", () -> AttachmentType.<HeldCasts>builder(() -> HeldCasts.NONE)
+                    .serialize(HeldCasts.CODEC, held -> !held.isEmpty())
                     .build());
 
     /** Checksummed, bounded cooperative-ritual reservations saved atomically with player mana. */

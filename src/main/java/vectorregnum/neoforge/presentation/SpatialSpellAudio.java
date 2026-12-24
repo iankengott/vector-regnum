@@ -66,7 +66,7 @@ final class SpatialSpellAudio {
             case ARRIVAL -> 22;
         } * (.72 + .28 * strength);
         double gain = phase != Phase.ARRIVAL && impact.kind() == Kind.LOCAL ? 0
-                : volume * unit(preference) * (gentle ? .62 : 1) * (.30 + .70 * strength);
+                : volume * unit(preference) * (gentle ? .62 : 1) * strength;
         return new Cue((float) gain, pitch, radius, style);
     }
 

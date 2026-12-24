@@ -51,6 +51,10 @@ public final class PresentationCompiler {
             addSemanticCues(cues, semantics, style, measured);
         }
         addEnding(cues, style, measured);
+        // Mood and sound are as strong as the mana that goes through the spell. What tells players something stays readable.
+        double loud = Math.min(1, vectorregnum.core.physics.Strike.loudness(program.manaCost().atOnce()));
+        cues.replaceAll(cue -> cue.truthLayer() ? cue : new PresentationInstruction(cue.trigger(), cue.phase(), cue.cueKind(), cue.rendererId(), cue.binding(),
+                cue.startOffsetTicks(), cue.durationTicks(), cue.intensity() * loud, false, cue.parameters(), cue.cost()));
         return new PresentationProgram("vector_regnum:" + id, seed, bounded(cues),
                 PresentationBudget.DEFAULT);
     }

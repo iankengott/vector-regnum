@@ -41,14 +41,8 @@ public final class SpellEngine {
                     "INVALID_FINAL_STATE", "Executed spell lacks required final state");
         }
 
-        SpellSnapshot snapshot = new SpellSnapshot(
-                state.origin,
-                Optional.ofNullable(state.direction),
-                Optional.ofNullable(state.element),
-                state.shape,
-                state.radius,
-                state.magnitude);
-        EffectCommand command = structuredEffect(context, snapshot);
+        SpellSnapshot snapshot = state.snapshot();
+        EffectCommand command = structuredEffect(context, snapshot, program.strikeEnergy());
         return new CastResult.Success(program, snapshot, List.of(command));
     }
 
@@ -158,14 +152,14 @@ public final class SpellEngine {
         };
     }
 
-    private static EffectCommand structuredEffect(CastContext context, SpellSnapshot snapshot) {
+    private static EffectCommand structuredEffect(CastContext context, SpellSnapshot snapshot, double energy) {
         return switch (snapshot.shape()) {
             case PROJECTILE -> new EffectCommand.Projectile(
                     context.casterId(), snapshot.origin(), snapshot.direction().orElseThrow(),
-                    snapshot.element(), snapshot.radius(), snapshot.magnitude());
+                    snapshot.element(), snapshot.radius(), snapshot.magnitude(), energy);
             case AURA -> new EffectCommand.Aura(
                     context.casterId(), snapshot.origin(), snapshot.element(),
-                    snapshot.radius(), snapshot.magnitude());
+                    snapshot.radius(), snapshot.magnitude(), energy);
         };
     }
 
@@ -191,7 +185,9 @@ public final class SpellEngine {
                 sourceIndex,
                 message,
                 mixSeed(context.randomSeed(), sourceIndex, category));
-        return new CastResult.SpellFailure(program, fault, List.of(effect));
+        // What was let go before the fault is on its way.
+        return new CastResult.SpellFailure(program, fault, state.executed && state.origin != null && state.shape != null
+                ? List.of(effect, structuredEffect(context, state.snapshot(), program.strikeEnergy(sourceIndex))) : List.of(effect));
     }
 
     private static long mixSeed(long seed, int sourceIndex, WildMagicCategory category) {
@@ -212,5 +208,9 @@ public final class SpellEngine {
         private double radius;
         private double magnitude = 1.0;
         private boolean executed;
+
+        private SpellSnapshot snapshot() {
+            return new SpellSnapshot(origin, Optional.ofNullable(direction), Optional.ofNullable(element), shape, radius, magnitude);
+        }
     }
 }

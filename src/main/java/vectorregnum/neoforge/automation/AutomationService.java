@@ -6,7 +6,6 @@ import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -14,8 +13,8 @@ import vectorregnum.core.automation.AutomationDataFrame;
 import vectorregnum.core.automation.AutomationEndpoint;
 import vectorregnum.core.automation.AutomationInvocation;
 import vectorregnum.core.automation.AutomationScheduler;
+import vectorregnum.neoforge.NeoForgeVmService;
 import vectorregnum.neoforge.VectorRegnumMod;
-import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
 
 /** NeoForge adapter that owns dequeue and performs every world/VM mutation on the server tick. */
 public final class AutomationService {
@@ -44,6 +43,7 @@ public final class AutomationService {
     public static void onServerStopping(ServerStoppingEvent event) {
         SCHEDULER.clear();
         LOCAL.clear();
+        RelayOperator.clear();
         initialized = false;
     }
 
@@ -62,7 +62,7 @@ public final class AutomationService {
         if (result == AutomationScheduler.SubmitResult.ACCEPTED) {
             LOCAL.put(invocation, source);
         } else {
-            VectorRegnumMod.LOGGER.warn("Rejected automation request for {} at {}: {}",
+            VectorRegnumMod.LOGGER.debug("Rejected automation request for {} at {}: {}",
                     owner, endpoint.stableKey(), result);
         }
         return result == AutomationScheduler.SubmitResult.ACCEPTED;
@@ -76,12 +76,19 @@ public final class AutomationService {
         return result == AutomationScheduler.SubmitResult.ACCEPTED;
     }
 
+    /** Whether this relay's last signal is still waiting for a free place. */
+    static boolean waiting(AutomationRelayBlockEntity relay) {
+        return LOCAL.values().stream().anyMatch(lease -> lease.source() == relay);
+    }
+
     public static int pendingCount() {
         return SCHEDULER.pendingCount();
     }
 
     private static void tick(MinecraftServer server) {
-        SCHEDULER.drain(invocation -> {
+        long now = server.overworld().getGameTime();
+        // A relay cast that finds the server full waits here instead of losing its turn.
+        SCHEDULER.drain(invocation -> NeoForgeVmService.deviceHasRoom(invocation.owner(), now), invocation -> {
             try {
                 dispatch(server, invocation);
             } catch (RuntimeException exception) {
@@ -113,20 +120,6 @@ public final class AutomationService {
             // the current endpoint before looking up (or reporting) the supplied owner.
             if (relay.captureLiveProgram(invocation.owner()) == null) return;
         } else if (source == null || !source.matches(relay, invocation.owner())) return;
-        ServerPlayer owner = server.getPlayerList().getPlayer(invocation.owner());
-        if (owner == null) {
-            relay.recordUnavailable(invocation, "owner offline; request dropped");
-            return;
-        }
-        if (owner.serverLevel() != world || !owner.isAlive() || owner.isSpectator()) {
-            relay.recordUnavailable(invocation, "owner unavailable in this dimension");
-            return;
-        }
-        if (!SpellSecurityPolicy.canModifyBlock(owner, position, world.getBlockState(position))) {
-            relay.recordUnavailable(invocation, "claim or world permission denied dispatch");
-            return;
-        }
-        if (!relay.acceptDataDispatch(invocation, world.getGameTime())) return;
-        relay.execute(owner, invocation);
+        relay.dispatch(invocation, world, server.getPlayerList().getPlayer(invocation.owner()));
     }
 }

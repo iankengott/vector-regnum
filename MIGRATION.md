@@ -11,15 +11,28 @@ copy Fabric attachments, mod JARs or generated development worlds into it.
 
 Stop clients and the server. Make a restorable copy of the complete world,
 its `serverconfig/`, and the old mod JAR before replacing Vector-Regnum with
-`vector-regnum-0.1.0-alpha.1.jar`. Keep only one Vector-Regnum JAR installed.
+`vector-regnum-0.1.0-alpha.8.jar`. Keep only one Vector-Regnum JAR installed.
 Test a copy of the world first, using matching client and server versions.
 
-This release retains registry IDs and the existing versioned player,
-circle/media, cooperative escrow and persistent-effect codecs. Player schema
-3 keeps the permanent natural element separate from mutable channel
-attunement. Legacy Frost becomes Ice. Field Manual v15 is delivered to
-players whose recorded guide version is older; `/vectorregnum guide` provides
-another copy. The manual update does not reset research or elemental identity.
+Use a fresh world for this alpha if possible. Request the current manual with
+`/vectorregnum guide`.
+
+- From alpha.1: research purchases no longer gate casting, and redstone signals
+  close conduits. Check automated supply lines before leaving relays unattended.
+- From alpha.2: saved circles open in the grimoire, and push spells now move
+  players.
+- From alpha.3 or alpha.4: nothing to do.
+- From alpha.5: obsidian no longer holds unlimited mana. Add layers, or line the wall
+  with diamond or netherite, where a wall has to hold a dense ball. Alloys load
+  unchanged.
+- From alpha.6: back up the world before anyone joins. A shard now adds
+  300 capacity instead of 100, so each player's stored capacity is multiplied by three,
+  at their next login. The mana they hold does not change. Player schema 4
+  marks it as done. The 500 that `/vectorregnum mana refill` gives at least is raised too,
+  because old saves do not record where it came from. Do not go back to an older JAR on
+  the same world. It would clear the mark, and the capacity would be raised again.
+- From alpha.7: nothing to do. Alloys, rings and capacity load unchanged. Do not go back to
+  alpha.7 on the same world.
 
 Stop active casting before maintenance. Continuing effects reconcile their
 saved deadlines and prepaid upkeep after loading; an expired or unpaid effect
@@ -28,10 +41,7 @@ reservations reconcile or refund according to their saved state. Backup and
 restore the entire world together so player escrow and world ledgers stay
 consistent. Do not copy only `playerdata/` from one save into another.
 
-The release workflow verifies an actual process restart, player schema and
-no duplicate research unlocks, plus production GameTests for persistence and
-refund rules. This is not verification of every historical development save
-or an uninterrupted human full-progression campaign.
+Migration from real multiplayer saves still needs human testing.
 
 ## Rollback
 

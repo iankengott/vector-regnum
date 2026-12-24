@@ -1,0 +1,53 @@
+package vectorregnum.core.physics;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.Test;
+
+class HeldManaTest {
+    /** A shard adds this much room. */
+    private static final double HOUR = 3_600;
+
+    @Test void aLittleLeavesAsFromAnyStoreAndMuchLeavesFaster() {
+        assertEquals(ManaLight.held(100), HeldMana.leaving(100), ManaLight.held(100) * .003);
+        assertEquals(2 * ManaLight.held(HeldMana.QUIET), HeldMana.leaving(HeldMana.QUIET), 1e-12);
+        assertEquals(.906, HeldMana.leaving(5_000), .001);
+        assertEquals(50.5, HeldMana.leaving(20_000), .01);
+    }
+
+    @Test void whatIsLeftFollowsTheRateExactly() {
+        for (double mana : new double[] {10, 2_000, 5_000, 20_000, 200_000}) {
+            double small = 1e-4;
+            assertEquals(HeldMana.leaving(mana), (mana - HeldMana.left(mana, small)) / small, HeldMana.leaving(mana) * .01, "at " + mana);
+            assertEquals(HeldMana.left(mana, 90), HeldMana.left(HeldMana.left(mana, 40), 50), mana * 1e-9, "in two steps or in one");
+        }
+        assertEquals(0, HeldMana.left(0, HOUR));
+        assertEquals(700, HeldMana.left(700, 0));
+    }
+
+    @Test void nobodyKeepsMoreThanAFewThousandForAnHour() {
+        double most = HeldMana.left(1e9, HOUR);
+        assertEquals(4_500, most, 60);
+        assertTrue(HeldMana.left(10_000, HOUR) < most && HeldMana.left(1e6, 1) < 1e6 / 2);
+        double before = 0;
+        for (double mana = 100; mana < 1e6; mana *= 2) {
+            double left = HeldMana.left(mana, HOUR);
+            assertTrue(left > before, "more is still more");
+            before = left;
+        }
+    }
+
+    @Test void aBodyShedsWhatAFewThousandGiveAndWaterMuchMore() {
+        assertTrue(HeldMana.leaving(6_500) / 2 < HeldMana.IN_AIR && HeldMana.leaving(6_800) / 2 > HeldMana.IN_AIR);
+        assertEquals(50, HeldMana.cooled(60, 10, false));
+        assertEquals(0, HeldMana.cooled(60, 10, true));
+        assertEquals(0, HeldMana.burns(HeldMana.ROOM));
+        assertEquals(1, HeldMana.burns(HeldMana.ROOM + Strike.HEALTH), 1e-12);
+    }
+
+    @Test void refusesNonsense() {
+        assertThrows(IllegalArgumentException.class, () -> HeldMana.leaving(-1));
+        assertThrows(IllegalArgumentException.class, () -> HeldMana.left(Double.NaN, 1));
+        assertThrows(IllegalArgumentException.class, () -> HeldMana.left(1, -1));
+    }
+}

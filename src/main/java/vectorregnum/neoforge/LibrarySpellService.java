@@ -96,14 +96,15 @@ public final class LibrarySpellService {
             var program = SemanticVmLowerer.lowerChecked(semantic,
                     new LoweringContext(spell.id(), 0L, java.util.Map.of()));
             Element element = spellElement(semantic);
+            double strike = vectorregnum.core.semantic.SemanticCostModel.deliveredEnergy(program);
             var baseline = CastingResourceService.integratedBaseline(player, spell.title(),
                     element, CastingMethod.BARE,
-                    ManaData.adjustedCost(player, program.manaCost().total(), element),
+                    ManaData.adjustedCost(player, program.manaCost().atOnce(), element) - strike,
                     program.instructions().size(),
                     ManaData.adjustedUpkeep(player, program.manaCost().duration(), element),
                     ManaData.instability(player, element));
             double quoted = CastingResourceService.quote(player, CastingMethod.BARE, baseline, true)
-                    .finalCost().mana();
+                    .finalCost().mana() + strike;
             String suffix = "";
             if (vectorregnum.core.casting.SpatialCost.jumps(program) > 0) {
                 double spatial = SemanticSpellExecutor.teleportSurcharge(player);

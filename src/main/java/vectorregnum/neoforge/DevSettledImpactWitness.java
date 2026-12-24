@@ -485,7 +485,8 @@ public final class DevSettledImpactWitness {
                     && proof.element() == trial.element() && proof.medium() == Medium.AIR
                     && Math.abs(proof.radius() - trial.radius()) < 1e-5,
                     "packet did not describe the actual settled effect: " + proof);
-            double expectedStrength = SettledCastPresentation.measuredStrength(terminal.damage(), terminal.momentum());
+            double expectedStrength = trial.kind() == Kind.DIRECTED && trial.radius() > 0 ? proof.strength()
+                    : SettledCastPresentation.measuredStrength(terminal.damage(), terminal.momentum(), SpellStrikes.mass(body));
             require(Math.abs(proof.strength() - expectedStrength) < 1e-4,
                     "receipt strength was not based on committed body changes: " + proof.strength() + " vs " + expectedStrength);
             require(proof.areaCenter().distanceToSqr(expectedArea) < 1e-6, "actual area center does not match: " + proof);

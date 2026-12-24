@@ -298,7 +298,7 @@ final class ReciprocalCopperPublication {
         int conduct = Energy.Step.read(instructions.get(3).semantic()).amount();
         var element = CircleAuthoringService.spellElement(compilation.executionOrder());
         var baseline = CastingResourceService.integratedBaseline(owner, draft.name(), element, CastingMethod.BARE,
-                ManaData.adjustedCost(owner, program.manaCost().total(), element), instructions.size(),
+                ManaData.adjustedCost(owner, program.manaCost().atOnce(), element), instructions.size(),
                 ManaData.adjustedUpkeep(owner, program.manaCost().duration(), element),
                 ManaData.instability(owner, element));
         var quote = CastingResourceService.quote(owner, CastingMethod.BARE, baseline, false);

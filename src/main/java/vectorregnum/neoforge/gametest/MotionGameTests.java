@@ -92,12 +92,14 @@ public final class MotionGameTests {
         p.fallDistance = 24;
         cast(t, p, "CAPTURE 100", "INSULATE 200");
         t.runAfterDelay(34, () -> {
-            t.assertTrue(heat(t) >= 303 && heat(t) <= 304, "stored energy " + heat(t));
+            t.assertTrue(heat(t) >= 319 && heat(t) <= 320, "stored energy " + heat(t));
             t.assertTrue(p.fallDistance == 0 && p.getKnownMovement().length() < .001, "fall arrested");
-            cast(t, p, "AXIS 2", "DRIVE 48");
+            cast(t, p, "AXIS 2", "DRIVE 64");
         });
         t.runAfterDelay(70, () -> {
-            t.assertTrue(p.getKnownMovement().y > 1.4 && heat(t) == 256, "launch paid from crystal");
+            // 64 units of lukewarm heat hold about seven of work. The rest only warms the surroundings.
+            double rise = p.getKnownMovement().y;
+            t.assertTrue(rise > .5 && rise < .7 && heat(t) == 256, "launch paid from crystal: " + rise + ", " + heat(t));
             t.assertTrue(ManaData.available(p) < 5000, "control costs paid");
             done(t, p);
         });

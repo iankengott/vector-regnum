@@ -161,7 +161,7 @@ public final class FieldManualScreen extends Screen {
             y += boxHeight + scaled(5, scale);
         }
         context.disableScissor();
-        renderScrollbar(context, left + available - 3, top + 2, viewportHeight - 4);
+        renderScrollbar(context, left + available + 4, top + 2, viewportHeight - 4);
         if (!search.getValue().isBlank()) renderSearch(context, model, left, available);
     }
 

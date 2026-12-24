@@ -2,13 +2,13 @@
 set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
-[[ "$(hostname)" == ian-kengott-GF63-Thin-11SC && "$(whoami)" == ian-kengott ]] || {
-    printf 'Priority 29 verification must run on Hermes.\n' >&2
+cd -- "$REPO_ROOT"
+# shellcheck source=scripts/lib/test-host.sh
+source scripts/lib/test-host.sh
+vr_require_test_host || {
+    printf 'Priority 29 verification needs the guarded Hermes mirror or a scripts/local-test.sh job.\n' >&2
     exit 1
 }
-cd -- "$REPO_ROOT"
-export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-export PATH="$JAVA_HOME/bin:/usr/bin:/bin"
 python3 - <<'PY'
 import json
 from pathlib import Path
@@ -24,7 +24,7 @@ for key in english:
 manual = json.loads((resources / 'guide/field_manual.json').read_text())
 translated = json.loads((resources / 'guide/field_manual_es_es.json').read_text())
 assert manual['version'] == translated['version'] == 16
-assert 'CURRENT_GUIDE_VERSION = 16' in (root / 'src/main/java/vectorregnum/neoforge/TutorialGuide.java').read_text()
+assert 'CURRENT_GUIDE_VERSION = 25' in (root / 'src/main/java/vectorregnum/neoforge/TutorialGuide.java').read_text()
 def pages(book):
     return {p['id']: p for c in book['chapters'] for p in c['pages']}
 assert pages(manual).keys() == pages(translated).keys()

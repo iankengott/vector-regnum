@@ -1,5 +1,9 @@
 # Vector-Regnum
 
+See [AGENTS.md](AGENTS.md) for contributor guidance and [development checks](docs/DEVELOPMENT_CHECKS.md) for verification and regression rules.
+
+> **0.1.0-alpha.8** is the current package for Minecraft 1.21.1 on NeoForge. See [installation](INSTALLING.md), [changes](CHANGELOG.md) and [save precautions](MIGRATION.md). It is [uploaded](https://modrinth.com/mod/vector-regnum/version/0.1.0-alpha.8) to the unlisted Modrinth project with review pending. See [release verification](ROADMAP.md#alpha-8-package). References to the September package describe alpha.1.
+
 > **Platform status (2026-09-27):** this is the active Vector-Regnum NeoForge
 > 1.21.1 repository. The Fabric implementation is deprecated and frozen in its
 > own archived repository. Priorities 20a–28 have coherent end-to-end alpha
@@ -17,7 +21,7 @@ the outer ring and then inward. Valid circles become server-authoritative world
 effects; invalid programs fault at an exact physical sigil and may collapse into
 Wild Magic.
 
-The packaged 0.1.0-alpha.1 playable alpha predates this development tree.
+The packaged 0.1.0-alpha.1 playable alpha predates this tree.
 See the [development checkpoint](ROADMAP.md#development-checkpoint-for-priorities-3135-2026-12-16)
 for changes and verification limits. The packaged alpha
 implements the first coherent working pass of priorities 1–28: typed/ticked
@@ -42,6 +46,11 @@ The [local 3D art pass](docs/ITEM_BLOCK_ART.md) covers each registered item and
 each corresponding player-placeable block. It is separate from procedural spell
 effects and from the published alpha. The linked ledger lists the coverage and
 the actual in-game views checked on Hermes.
+
+Since alpha 7 all of them have newer models, three sets of wizard clothes with
+staffs, and hammers, a maul and a staff that
+[act as the alloy they are made from](ROADMAP.md#what-the-gear-does).
+See [enchanted shapes](ROADMAP.md#priority-36-enchanted-shapes-2026-12-23).
 
 ## NeoForge baseline
 
@@ -69,7 +78,7 @@ the parity GameTest before the source was restored.
 
 The priority-20a implementation pins Veil 4.4.1 as an optional client-only
 dependency. One reflectively loaded adapter maps the bounded presentation
-program and compact authoritative world traces into 59 Quasar emitter
+program and compact authoritative world traces into 74 Quasar emitter
 motifs (element motes, torus rings, cylinder beams, bursts, sparks, smoke, and
 light), at most 8 deferred lights, at most 16 emitters, and optional bloom.
 Every mapped visual geometry family receives a capped Quasar motif. The
@@ -111,25 +120,119 @@ closed normally, the owned unit unloaded, and port 25575 was free.
 
 [Emergent magic](docs/EMERGENT_MAGIC.md) records the approved 16 December 2026
 design. Players discover shared physical laws and invent circles they can teach
-to others. The packaged alpha still uses research unlocks. In the working tree a
+to others. Alpha.1 used research unlocks. Now a
 new player receives a short note and starter tome. Use `/vectorregnum guide`
-to request Field Manual v16. No research purchase or flag is required. All 20
+to request Field Manual v22. No research purchase or flag is required. All 20
 library designs can be authored and edited; knowing a name alone does not
 supply a survival cast. Older save flags are inert.
 
 ### Current development build
 
+[Resume development here](ROADMAP.md#ians-decisions-2026-12-22). Modrinth is
+on hold for Ian.
+
+- A claim keeps hostile mobs from changing blocks in its chunk. It does not
+  limit players or their spells.
+- A relay can be linked to a crystal or reservoir and to a spell kept in a
+  book, chest, tablet or engraving. It then works while its owner is offline.
+- Anyone can break a relay or a carved tablet. The tablet drops damaged and
+  keeps its spell. Mend it by holding a mana thread in your other hand and using
+  the tablet. Use string on a charged crystal or reservoir to wind a thread.
+- Mana from a short or blocked jump, or lost in a remote draw, stays in the
+  world. Crouch to gather loose mana.
+- A mana store mined with a pickaxe keeps its mana. Vials and Runed Cells leak
+  slowly into their surroundings, placed or carried. Vaults are sealed.
+- Obsidian walls seep under extreme pressure and shut again afterwards. More
+  layers, or a diamond or netherite lining, hold more.
+- Strong natural currents warm the ground. Sneak-use an amethyst shard on it to find a
+  ley without Goggles.
+- Loose mana drifts with the ley current. Obsidian walls hold it back, and
+  Goggles show the current going around them. Other solids slow it, less when
+  hot and more when cold, so a chilled block shuts a gap and a hot one opens it.
+  Gold and copper let more through than stone, iron and netherite less. The
+  Resonance Lens shows how a block treats mana.
+- A shaped Thrust field moves loose mana as well as bodies. Pull gathers it at
+  the anchor and repel clears it away.
+- Dense loose mana shines and warms the blocks around it, and is used up as
+  it does.
+- Dense loose mana also stops light. A ball held in a beam's way takes the light
+  and turns it into heat.
+- A strong pull takes heat along with the mana. It warms the ball and leaves a
+  cold ring around it, where water freezes and crops stop growing.
+- Moving mana carries items, experience, projectiles and mobs with it. A dense
+  ball catches arrows.
+- Water and rain cool a hot block, copper quickly and wool hardly at all. A hot
+  plate in a pond steams.
+- Copper, gold, iron and netherite melt into alloys on a heated block. Their mix
+  and cooling decide how well they conduct and hold mana, and how hard they are.
+  Warmed in dense mana they improve in every way. Warmed while full of your own
+  mana they set for you alone.
+- Players choose once how they cast: a finger snap, an open hand, a staff or an orb.
+  Each has its own movement and its own strengths, which follow from what mana passes
+  through. A Casting Ring, Linked Rings, Threaded Gloves, a better staff or a full Casting Orb carry more.
+- Mana around a field has momentum. It can be flung, swirls on after a push and
+  sloshes in a small sealed room.
+- The Resonance Lens on a planted tablet or engraving shows how many tiny gates
+  its spell is made of.
+- Crops in loose mana can use it to grow.
+- A redstone signal closes a conduit. Mana flows from fuller to emptier, faster
+  the greater the difference. Mana lost on the way warms the conduits, one heat per mana.
+- Light, signals, digging and heat work all cost [the energy they are worth](docs/ENERGY_AUDIT.md).
+  Crystals and glowstone need mana to shine. A spell that breaks off keeps what it had
+  finished and spills the rest.
+- A server crash during a cast returns what it had reserved at the next login. A paid effect now [crosses a graceful restart](ROADMAP.md#priority-31-active-effect-restart-2026-12-20)
+with each upkeep installment charged once and normal cleanup. A replacement
+Mage Light now survives the previous spell's deadline after a graceful restart.
+Older saves cannot identify replacements that happened before this update.
+The new Mage Light has a suspended lens. Oracle Signal has a solid case
+with a red iris on each face. See the [art checks](docs/ITEM_BLOCK_ART.md).
+
+A programmed relay [kept its state](ROADMAP.md#priority-31-relay-restart-2026-12-20)
+and, with no linked source, ran nothing while its owner was offline. An installed
+[tablet](ROADMAP.md#priority-31-tablet-restart-2026-12-20) did the
+same, and each later use charged only its user. Tablets replaced before or after restart executed the new carving and
+charged its activator. Replacement relays also charged the new owner and
+ran the new program.
+
+In a [two-player migration](ROADMAP.md#priority-31-multiplayer-migration-2026-12-20),
+same-named spells stayed separate and private claims held while the
+owner was offline. A [separate restart trial](ROADMAP.md#multiplayer-restart-trial)
+recovered both player files and the private claim in a second server process.
+Discarded starter items stay gone
+and a requested manual survives reconnection. A [schema-2 player record](ROADMAP.md#schema-2-player-migration)
+kept its mana and source link as Frost became Ice. Operators can search
+the [Master Book](ROADMAP.md#master-book-migration-page) for `migration frost`
+to check an upgrade. A [September pack world](ROADMAP.md#september-world-upgrade)
+kept its player data and claims through upgrade and restart. Survival
+tests exercised one-block jumps for every natural element and measured
+[one- to three-block teleport costs](ROADMAP.md#finite-survival-supply-for-short-jumps).
+A separate [carrier experiment](docs/UNIFIED_MANA_SIMULATION.md#suspended-stock-across-a-graceful-restart-december-19)
+recovered all 4,608 quanta after a server restart with transfers disabled.
+In a private two-chunk test, withdrawing access to the receiving chunk stopped
+passive flow. Returning access allowed one normal step without catch-up.
+After a real unload, returning to the same site left the old session
+unable to move any of the 4,608 quanta. The same connected owner could
+[enroll again](docs/UNIFIED_MANA_SIMULATION.md#explicit-return-within-the-same-server-session)
+at the contact. The first scheduled transfer moved 320 quanta. Signing
+in again with the same UUID left transfers suspended.
+Human onboarding, broader save coverage and safe resumption of real
+carried stores remain open.
+
 Start with [the light experiment](docs/EMERGENT_MAGIC.md#light-and-materials):
 aim at a clear corridor and cast `VM_BEAM 40 → EXECUTE`. Compare glass,
 colored glass, water and a mirror. A paid circle creates a temporary light
 only if the endpoint is permitted, free and still has energy.
+The block that stops the beam warms by how dark it is, so a lamp on snow lasts
+longer than one on stone, and a dark receiver can feed another page.
 
 For [field experiments](docs/EMERGENT_MAGIC.md#field-trials), add one
 `VM_FIELD_RADIUS` after `VM_ANCHOR` and before a final `VM_THRUST` or
 `VM_GRAVITY`. The sphere changes how far the influence reaches; it never
 selects extra bodies. To compare the same radius at different strengths,
 add `VM_FIELD_PROFILE 2` after the radius for quadratic falloff, or 3 for
-a uniform field. Opposing paid forces on the same body can cancel.
+a uniform field. Opposing paid forces on the same body can cancel. To stop
+someone else's shaped push, drive the mana around it the other way:
+`VM_BODY 4` makes a field that selects nobody and moves only mana.
 Use a Thaumometer before learning innate sight. After eight successful paid
 personal casts, toggle it with **J** (remappable).
 
@@ -156,7 +259,7 @@ place a design in a Book and Quill with `/vectorregnum journal record`.
 Use `journal inspect` to preview the held design or `journal compare` to
 find differences from the current draft. Neither imports it.
 A reader can copy it with `/vectorregnum journal study` and revise it without
-changing your book or circle. The editor's **Copy held** does the same for
+changing your book or circle. The grimoire's copy ribbon does the same for
 bound spellbooks and unused scrolls. Lessons, NPC clues and field trials are
 optional; none is an unlock. For an unaided run, give players just the
 [survival trial](docs/SURVIVAL_TRIAL_PLAYER.md), not the worked examples.
@@ -171,7 +274,7 @@ rotation or remove the drag and watch where you land. Ordinary gravity and
 collisions still apply.
 
 Try the [thermal engine](docs/EMERGENT_MAGIC.md#thermal-engine-in-development)
-with two copper blocks stacked vertically. In the circle editor, put
+with two copper blocks stacked vertically. In the grimoire, write
 `VM_HEAT 120`, `VM_CONDUCT 80` and `EXECUTE` in order. Aim at the top
 block and cast. Each block should gain 60 units from a cold start at ambient.
 Repeat on fresh blocks with obsidian underneath. All 120 units stay on top.
@@ -186,6 +289,7 @@ among them. Add `VM_SPAN 3` to reach three blocks away. Each intermediate
 block keeps one eighth of the passing heat, or one thirty-second for gold,
 rounded down and capped by free space. Use `VM_TURN` to add a bend.
 The entire route can travel up to eight blocks.
+Heat that arrives on a block waits one tick before another cast can move it on.
 
 Crouch and use an amethyst shard on a block or in open air to see a temperature
 dial. Heat spreads through solids and air. Warm air rises, cold air sinks,
@@ -205,31 +309,36 @@ It spends the radiation budget instead of duplicating it as a nearby lamp.
 For a cosmetic cue, insert one `VM_CONTOUR telegraph` just before Execute.
 Other immediate effects cannot piggyback on a pending energy transaction.
 
-In the editor, **Ctrl+F** searches locally, **Down** enters the palette,
-and **Enter** picks a sigil or places it in the highlighted slot. Use
-**Alt+Left/Right** inside a compound value to select an argument. Check
-the proposed value, then choose Apply. In particular, a suggested radius
-does not change a draft until applied.
+In the grimoire you can write a whole spell from the keyboard: type a sigil's
+name and press **Enter**, then its values with **Enter** after each. The arrow
+keys move over the page and **Delete** erases. A grey suggestion in a field
+does not change the spell until you accept it with **Enter**.
 
 Use matching development clients and servers. The current force sight prototype
 uses per-channel snapshot protocol 3; previously archived development builds
 may use older formats.
 Operators with permission level
 2 or higher can open `/vectorregnum master`. Search with Enter, turn pages
-with Back and Next and use the mouse wheel for long entries. The server checks
+with Back and Next and scroll long entries with the wheel or Page Up and
+Page Down. Outside the search field, Home and End jump to the first and
+last lines. The server checks
 both the command source and the actual reader for each request. There is no
 inventory item. The second edition includes exact editable library programs
-and generated reference entries for every energy operation. The player
+and generated reference entries for every energy operation. The live policy
+page includes the reserve for activating an installed circle. The player
 guide remains separate.
 
 Teleport adds 2,500 mana plus 75 per block of 3D displacement, rounded up,
 after all ordinary discounts. An eight-block jump adds 3,100 mana. The
 24-block targeting ray starts at the eyes. Pricing measures from the feet
 to the bottom center of the destination. A longer jump than the reserved
-band cancels and refunds the cast. A shorter jump retains the original price.
-Free, pooled and multiple-jump programs are refused. Vector Step remains
-ordinary movement. These values are initial balance choices for a personal
-capacity ceiling of 5,000 mana.
+band, or a landing that becomes obstructed after mana is reserved, cancels the
+cast and spills that mana where the caster stands. A shorter jump keeps the
+original price and spills the unused part where the caster lands. A spent crystal
+charge stays spent. Free, replicated and
+multiple-jump programs are refused. A split ritual can fund its leader's jump. Vector Step is
+ordinary movement and pays for the motion it gives. These values are initial balance choices. There is no
+ceiling on personal capacity, but [packed mana leaves a body fast](docs/EMERGENT_MAGIC.md#mana-in-a-body).
 
 Routine casts omit the automatic quote and success chatter. Request
 `/vectorregnum circle quote bare` for an authored circle or
@@ -287,7 +396,8 @@ Routine casts omit the automatic quote and success chatter. Request
   scrolls enter escrow and are consumed on success or genuine spell fault.
   Four optional vanilla reagents reduce mana, casting time, upkeep, or
   instability within server-configured floors and caps. Quartz is a separate
-  ritual offering and never grants a discount. Escrow refunds exact mana,
+  ritual offering and never grants a discount. No discount reaches the energy a
+  spell puts out. Escrow refunds exact mana (less what a push already spent),
   items, offerings, and scrolls on policy, unloaded-target, owner-lifecycle,
   shutdown, and internal failure, including absent-owner fallback settlement.
 - Cooperative ritual leaders freeze one compiled circle and choose split or
@@ -296,11 +406,12 @@ Routine casts omit the automatic quote and success chatter. Request
   exact typed loadout and explicitly approves that individual ritual. A
   versioned SavedData ledger and checksummed player escrow make reservations
   auditable, retry-safe, and restart-reconcilable. Split combines the approved
-  pool into one execution; replicate starts one bounded copy per contributor
+  pool into one execution, which may heat, light, move or jump; replicate starts one bounded copy per contributor
   in stable server-tick order. Successful copies consume only upkeep actually
   transferred to durable continuing effects; unused upkeep is refunded. If a
   later copy makes the batch refundable, any earlier persistent copies enter
-  durable idempotent cleanup before contributor escrows refund. Their effect
+  durable idempotent cleanup before contributor escrows refund. What the copies already did stays paid
+  by everyone in proportion to their share. Their effect
   IDs derive from ritual and contributor identity, so restart reconciliation
   can find them even if a crash precedes the completion callback; failed
   finalization remains registered and retries on the authoritative tick.
@@ -326,11 +437,11 @@ Routine casts omit the automatic quote and success chatter. Request
   vanilla tuning items. Player channel affinity remains mutable through
   `/vectorregnum mana attune ...` and controls source-conversion efficiency.
 - Every character has one deterministic permanent natural element persisted in
-  schema 3. Natural identity governs spell affinity cost/stability; the separate
+  the player record (schema 4). Natural identity governs spell affinity cost/stability; the separate
   channel does not rewrite identity. The JSON-backed symmetric matrix admits
   only 100/75/50/25% bands, with Arcane neutral, rare Void, and a 25% floor.
 - Crystal/media recipes, optional field lessons, and sparse first-join notes.
-  The requested v16 book opens a searchable, scrollable visual manual with three original
+  The requested v22 book opens a searchable, scrollable visual manual with three original
   illustrated plates, contextual links, tooltips, live shaped/shapeless recipe
   grids, bounded recipe-alternative cycling, and item icons. Its Ponder cards
   and the `K` key request the latest
@@ -338,37 +449,51 @@ Routine casts omit the automatic quote and success chatter. Request
   runtime faults, compatibility failures, and Wild Magic categories.
 - Natural crystal generation has deterministic buried veins, grade/depth/host
   rules, scheduled maturation/recharge, persistent progress, and competition
-  balance. Crystal Vials, Runed Cells, and Resonant Vaults connect through
+  balance. A crystal fills through its six sides from the ley and from loose mana
+  beside it, so sealing it stops it. Crystal Vials, Runed Cells, and Resonant Vaults connect through
   matching Raw, Runed, and Resonant conduits with bounded loaded-chunk search,
   tiered range/throughput/loss, restart-safe in-flight mana, upgrades,
   interactions, and comparator output.
-- Press `V` in a connected world for the server-backed graphical circle editor;
-  its responsive layout exposes a typed/searchable sigil palette, drag
-  placement and movement with preserved parameters, right-click/Delete removal,
-  quoted parameter editing, diagnostics, undo, compile, explicit
-  Scroll/Book/Tablet binding, and a server-validated fixed block-face anchor.
+- Press `V` in a connected world to open the grimoire. The circle fills the right
+  page and the sigils are listed on the left, each with its own mark. Pick one and
+  click a place to draw it, drag to move it, right-click to erase it. Every value
+  has its own field, the cost stands below the circle, and a red mark says what is
+  wrong with it. The page zooms up to eight times. You can start on a blank page,
+  copy the spell in your hand, rename it, undo, write it on a scroll, in a book or
+  on a tablet, and fix it to a block face. The server checks every edit.
   Static stack analysis rejects invalid vm2 programs before execution. All 20
   curated spells lower through one complete opcode-driven semantic backend;
   authored `VM_CREATE_FORM` programs create bounded permission-checked material
   forms, and the presentation IR receives authoritative VM events.
+- To use a finished circle inside another, hold its spellbook or scroll, choose
+  Nested circle in the grimoire and draw it. It appears there in miniature. It runs exactly as if its sigils were
+  written there. Shift+click it to open it. An ordinary page has room for two
+  levels inside it.
+- The − and + buttons below the circle resize the page: up to 16 rings
+  and 64 slots per ring. A wider outer ring carries more mana each tick, so very
+  expensive spells such as jumps wind up faster on a wide page.
+- Mana escapes where a ring has an empty slot between two sigils, and the caster
+  pays for it. Sigils on opposite sides of the page steady it, which shortens the
+  channel lock after a fault.
 - Twenty playable spells across combat, defense, movement, utility,
   detection, and automation. Their semantic programs are quoted through the
   same vm2 cost dimensions; Vector Step and Kinetic Ward use live vm2 physics.
   Fireball adds a bounded non-block-breaking explosion, Storm Arc and Tidal
   Prison cap their hostile selections at six, Stone Aegis provides a timed
-  barrier, and Teleport validates its loaded collision-free destination.
+  barrier that holds the energy paid into it, and Teleport validates its loaded collision-free destination.
 - Temporary Mage Light and Redstone Oracle blocks remove themselves through
   persisted scheduled block ticks, including across a normal server restart.
 - Formal multiplayer lifecycle and security: running spells cancel on owner
   disconnect/death/dimension change or an unloaded owner chunk; PvP and team
-  friendly-fire policy is enforced; private/team chunk spell claims compose
-  with vanilla/NeoForge protection callbacks; per-player casting is rate- and
+  friendly-fire policy is enforced; chunk claims stop hostile mobs from
+  changing blocks; per-player casting is rate- and
   concurrency-bounded; and versioned player/claim state migrates safely.
 - A persistent programmable Automation Relay can bind the current circle to
   rising, falling, changing, or sustained redstone, accept owner-only remote
   requests, expose bounded read-only data bridges/comparator output, and feed
   immutable requests through a bounded many-producer/single-server-thread
-  scheduler. Offline owners and unloaded relay chunks never execute.
+  scheduler. Unloaded relay chunks never execute. An offline owner's relay runs only
+  from a linked crystal or reservoir. Relays always leave room for casting by hand.
 - Every semantic or authored VM spell compiles into a bounded, versioned client
   presentation program driven only by actually executed server events. The
   runtime composes deterministic rings, beams, ribbons, particles, atmosphere,
@@ -511,6 +636,8 @@ Circle authoring:
 /vectorregnum circle parameter <ring> <slot> <number>
 /vectorregnum circle params <ring> <slot> <comma-or-space-separated-values>
 /vectorregnum circle remove <ring> <slot>
+/vectorregnum circle open <ring> <slot>
+/vectorregnum circle size <rings> <slots>
 /vectorregnum circle undo
 /vectorregnum circle show
 /vectorregnum circle compile
@@ -567,6 +694,8 @@ Multiplayer security and automation:
 /vectorregnum automation rule rising|falling|change|while_high <x> <y> <z> <threshold> <cooldown>
 /vectorregnum automation trigger <x> <y> <z>
 /vectorregnum automation inspect <x> <y> <z>
+/vectorregnum automation link <x> <y> <z> held|<x> <y> <z>
+/vectorregnum automation unlink <x> <y> <z>
 ```
 
 The library IDs are `ember_lance`, `chain_ice`, `gravity_slam`,
@@ -674,6 +803,9 @@ The current field model combines sustained forces on one body. Richer
 geometry, cross-domain conversions beyond the implemented circuits, scripted
 story content in companion mods, and real multiplayer balance remain open.
 The visual showcase is not a blind invention or teaching trial.
+A malformed persistent-effect record is now set aside on its own
+instead of resetting every saved effect; see the
+[restart findings](ROADMAP.md#priority-31-active-effect-restart-2026-12-20).
 See [priorities 31–35](ROADMAP.md#next-priorities-canonical-order).
 
 Priority 30 is complete: eight labeled in-game images and a 65-second staged
@@ -711,9 +843,7 @@ checkpoint readable over the staged world. Both guarded units stopped and
 port 25575 was free. Priority 29 subsequently passed 353 JUnit tests and 62
 GameTests, matching-JAR pack and visual checks, reproducible source packaging,
 and inspected Hub media. Priority 30a is the first unfinished item.
-`AGENTS.md` also records Ian's current subagent rule: use OpenAI Codex subagents using gpt-6-luna at
-max reasoning only. If GPT-6 Luna max is unavailable, keep the work in the parent
-unless Ian explicitly approves another profile. The parent owns integration,
+See AGENTS.md for model preferences and the approval requirement for Astra and 3D delegation. The parent owns integration,
 documentation, and the complete verification ladder.
 
 ---

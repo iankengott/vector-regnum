@@ -23,7 +23,12 @@ import vectorregnum.core.automation.AutomationInvocation;
 import vectorregnum.core.automation.AutomationRule;
 import vectorregnum.core.circle.CirclePersistence;
 import vectorregnum.core.circle.MagicCircle;
+import vectorregnum.core.circle.Vm2CircleCompiler;
 import vectorregnum.neoforge.CircleAuthoringService;
+import vectorregnum.neoforge.ManaData;
+import vectorregnum.neoforge.SpellCasters;
+import vectorregnum.neoforge.progression.ManaAffinity;
+import vectorregnum.neoforge.progression.RemoteManaDraw;
 import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.casting.ResourceEscrow;
 import vectorregnum.neoforge.VectorRegnumMod;
@@ -41,6 +46,13 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
     private long successfulActivations;
     private String lastOutcome = "never activated";
     private Map<String, Long> lastData = Map.of();
+    // The owner's identity as last seen, so the relay can keep casting under their permissions.
+    private String ownerName = "";
+    private String ownerElement = "";
+    private String ownerChannel = "";
+    private BlockPos supply;
+    private RelaySpellLink spellLink;
+    private RelayOperator operator;
     // Session identity: neither a copied payload nor a reload may restore an old live grant.
     private Object generation = new Object();
 
@@ -57,6 +69,8 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
             this.configured = configured;
         }
 
+        AutomationRelayBlockEntity source() { return source; }
+
         /** Checks the exact original controller and program, without querying for the actor. */
         public boolean matches(AutomationRelayBlockEntity loaded, UUID expectedOwner) {
             return configured && source == loaded && payer.equals(expectedOwner) && stillCurrent();
@@ -65,13 +79,14 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
         private boolean stillCurrent() {
             if (generation != source.generation || !source.isCurrentBlockEntity()) return false;
             return configured ? payer.equals(source.owner) && source.configured()
-                    : source.owner == null && source.program.isBlank();
+                    : source.owner == null && !source.hasSpell();
         }
 
         public boolean mayContinue(ServerPlayer player) {
-            return player != null && payer.equals(player.getUUID()) && source.level == player.serverLevel()
+            return player != null && payer.equals(RelayOperator.principal(player)) && source.level == player.serverLevel()
+                    && (!(player instanceof RelayOperator operator) || operator.serves(source))
                     && player.isAlive() && !player.isRemoved() && !player.isSpectator()
-                    && player.serverLevel().getServer().getPlayerList().getPlayer(payer) == player
+                    && SpellCasters.isCurrent(player)
                     && stillCurrent() && SpellSecurityPolicy.canModifyBlock(player,
                             source.worldPosition, source.getBlockState());
         }
@@ -89,10 +104,10 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
         if (!world.getServer().isSameThread()) return null;
         var chunk = world.getChunkSource().getChunkNow(anchor.getX() >> 4, anchor.getZ() >> 4);
         if (chunk == null || !(chunk.getBlockEntity(anchor) instanceof AutomationRelayBlockEntity relay)) return null;
-        var lease = relay.captureLiveProgram(player.getUUID());
+        var lease = relay.captureLiveProgram(RelayOperator.principal(player));
         // Existing internal creative fixtures use a physical, blank relay as an anchor.
         // That path cannot borrow a configured controller or survive its later programming.
-        if (lease == null && relay.owner == null && relay.program.isBlank() && player.isCreative()) {
+        if (lease == null && relay.owner == null && !relay.hasSpell() && player.isCreative()) {
             lease = new LiveProgram(relay, player.getUUID(), false);
         }
         return lease != null && lease.mayContinue(player) ? lease : null;
@@ -113,11 +128,14 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
     public static void tick(Level level, BlockPos pos, BlockState state,
             AutomationRelayBlockEntity relay) {
         if (!(level instanceof ServerLevel serverLevel)) return;
+        relay.staff(serverLevel);
         int current = serverLevel.getBestNeighborSignal(pos);
         int previous = relay.observedPower;
         relay.observedPower = current;
         if (relay.configured() && relay.rule.shouldTrigger(previous, current,
-                serverLevel.getGameTime(), relay.lastAcceptedTick)) {
+                serverLevel.getGameTime(), relay.lastAcceptedTick)
+                // A steady signal asks again anyway, so it never queues twice. A change in signal always counts.
+                && (relay.rule.mode() != AutomationRule.TriggerMode.WHILE_HIGH || !AutomationService.waiting(relay))) {
             AutomationDataFrame frame = AutomationDataBridges.snapshot(serverLevel, pos, current);
             if (AutomationService.submit(relay.owner, serverLevel, pos,
                     AutomationInvocation.TriggerCause.REDSTONE, frame)) {
@@ -137,18 +155,94 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
     }
 
     public boolean configure(ServerPlayer player, MagicCircle circle, AutomationRule newRule) {
-        if (!mayControlHere(player) || owner != null && !owner.equals(player.getUUID()) && !player.hasPermissions(2)) {
-            return false;
-        }
+        if (!mayLink(player)) return false;
         String encoded = CirclePersistence.encode(circle);
         Objects.requireNonNull(newRule, "automation rule");
-        owner = player.getUUID();
+        takeOver(player);
         program = encoded;
+        spellLink = null;
         rule = newRule;
-        generation = new Object();
         lastOutcome = "programmed; awaiting signal";
         setChanged();
         return true;
+    }
+
+    /** The owner, an operator, or anyone at a relay that nobody owns yet. */
+    boolean mayLink(ServerPlayer player) {
+        return mayControlHere(player)
+                && (owner == null || owner.equals(player.getUUID()) || player.hasPermissions(2));
+    }
+
+    /** Pays for this relay from one crystal or reservoir instead of from its owner. */
+    void adoptSupply(ServerPlayer player, BlockPos source) {
+        takeOver(player);
+        supply = source;
+        setChanged();
+    }
+
+    void adoptSpell(ServerPlayer player, RelaySpellLink link) {
+        takeOver(player);
+        spellLink = link;
+        program = "";
+        lastOutcome = "linked; awaiting signal";
+        setChanged();
+    }
+
+    void dropLinks() {
+        supply = null;
+        spellLink = null;
+        dismissOperator();
+        generation = new Object();
+        setChanged();
+    }
+
+    private void takeOver(ServerPlayer player) {
+        // A new owner supplies their own mana source.
+        if (owner != null && !owner.equals(player.getUUID())) supply = null;
+        owner = player.getUUID();
+        rememberOwner(player);
+        dismissOperator();
+        generation = new Object();
+    }
+
+    private void rememberOwner(ServerPlayer player) {
+        ownerName = player.getGameProfile().getName();
+        ownerElement = ManaData.naturalElement(player).id().toUpperCase(Locale.ROOT);
+        ownerChannel = ManaData.channelAffinity(player).name();
+    }
+
+    // ------------------------------------------------------------- operator
+
+    /** A relay with its own source has an operator from its first loaded tick, so running effects resume. */
+    private void staff(ServerLevel world) {
+        if (operator == null && supply != null && configured()) {
+            operator = new RelayOperator(world, this, owner, ownerName, ownerElement,
+                    ManaAffinity.fromId(ownerChannel).orElse(ManaAffinity.ARCANE));
+        }
+    }
+
+    boolean employs(RelayOperator candidate) {
+        return candidate == operator && candidate.ownerId().equals(owner) && isCurrentBlockEntity();
+    }
+
+    private void dismissOperator() {
+        if (operator != null) operator.retire();
+        operator = null;
+    }
+
+    /** Fills the purse from the linked source. Returns why it could not, or an empty string. */
+    String drawSupply(RelayOperator drawer, double needed) {
+        if (supply == null) return "no linked mana source";
+        var drawn = RemoteManaDraw.draw(drawer, supply, Vec3.atCenterOf(worldPosition),
+                ManaData.channelAffinity(drawer), needed);
+        if (drawn.problem().isEmpty()) RelayPurses.get(drawer.serverLevel()).add(worldPosition, drawn.received());
+        return drawn.problem();
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        dismissOperator();
     }
 
     public boolean reconfigureRule(ServerPlayer player, AutomationRule newRule) {
@@ -182,30 +276,85 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
         return accepted;
     }
 
-    void execute(ServerPlayer player, AutomationInvocation invocation) {
+    /**
+     * Runs one queued activation. With a linked mana source the relay casts for itself, whether or
+     * not its owner is online. Otherwise the owner must be here and pays. A spell that moves or
+     * wards its own caster always needs the owner.
+     */
+    void dispatch(AutomationInvocation invocation, ServerLevel world, ServerPlayer online) {
+        boolean present = online != null && online.serverLevel() == world && online.isAlive() && !online.isSpectator();
+        if (supply == null && !present) {
+            recordUnavailable(invocation, online == null ? "owner offline; request dropped"
+                    : "owner unavailable in this dimension");
+            return;
+        }
+        if (online != null) rememberOwner(online);
+        MagicCircle circle;
+        ServerPlayer caster = online;
+        try {
+            var spell = spellLink == null ? new RelaySpellLink.Found(CirclePersistence.decode(program), "")
+                    : spellLink.resolve(world, online);
+            circle = spell.circle();
+            if (circle == null) {
+                recordUnavailable(invocation, spell.problem());
+                return;
+            }
+            staff(world);
+            if (operator != null && !needsCaster(circle)) caster = operator;
+        } catch (RuntimeException exception) {
+            rejectCorrupt(invocation, exception);
+            return;
+        }
+        if (caster == online && !present) {
+            recordUnavailable(invocation, "this spell acts on its caster; owner is not here");
+            return;
+        }
+        if (!SpellSecurityPolicy.canModifyBlock(caster, worldPosition, getBlockState())) {
+            recordUnavailable(invocation, "world permission denied dispatch");
+            return;
+        }
+        if (acceptDataDispatch(invocation, world.getGameTime())) execute(caster, circle, invocation);
+    }
+
+    private boolean needsCaster(MagicCircle circle) {
+        if (!Vm2CircleCompiler.isVm2Circle(circle)) return true;
+        return Vm2CircleCompiler.compile(circle, CircleAuthoringService.vmContext(operator, operator.castOrigin()))
+                .compiledProgram().filter(compiled -> RelaySpellLink.needsCaster(compiled, operator.getStringUUID())).isPresent();
+    }
+
+    private void execute(ServerPlayer player, MagicCircle circle, AutomationInvocation invocation) {
         LiveProgram live = captureLiveProgram(invocation.owner());
         if (live == null || !live.mayContinue(player)) return;
+        var paying = player instanceof RelayOperator own ? own : null;
         try {
-            MagicCircle circle = CirclePersistence.decode(program);
             boolean accepted = CircleAuthoringService.activateCircleAt(player, circle, true,
                     Vec3.atCenterOf(worldPosition).add(0.0, 0.55, 0.0),
                     CastingMethod.INSTALLED_CIRCLE, false, ItemStack.EMPTY,
                     outcome -> {
+                        if (paying != null) paying.putAway();
                         if (live.matches(this, invocation.owner())) {
                             recordOutcome(outcome == ResourceEscrow.Outcome.SUCCESS,
                                     "cast settled " + outcome.name().toLowerCase(java.util.Locale.ROOT),
                                     invocation.data());
                         }
                     });
-            if (!accepted && live.matches(this, invocation.owner())) {
-                recordOutcome(false, "cast rejected before escrow", invocation.data());
+            if (!accepted) {
+                String problem = paying == null ? "" : paying.fundingProblem();
+                if (paying != null) paying.putAway();
+                if (live.matches(this, invocation.owner())) {
+                    recordOutcome(false, problem.isEmpty() ? "cast rejected before escrow" : problem, invocation.data());
+                }
             }
         } catch (RuntimeException exception) {
-            VectorRegnumMod.LOGGER.warn("Rejected corrupt automation relay at {}", worldPosition, exception);
-            if (live.matches(this, invocation.owner())) {
-                recordOutcome(false, "stored program is corrupt", invocation.data());
-            }
+            if (paying != null) paying.putAway();
+            rejectCorrupt(invocation, exception);
         }
+    }
+
+    private void rejectCorrupt(AutomationInvocation invocation, RuntimeException exception) {
+        VectorRegnumMod.LOGGER.warn("Rejected corrupt automation relay at {}", worldPosition, exception);
+        LiveProgram live = captureLiveProgram(invocation.owner());
+        if (live != null) recordOutcome(false, "stored program is corrupt", invocation.data());
     }
 
     /** Applies the same persisted cooldown when a foreign data adapter is the producer. */
@@ -268,6 +417,18 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
                 : "unprogrammed — use /vectorregnum automation program <x> <y> <z>";
         player.sendSystemMessage(Component.literal("Automation relay: " + status)
                 .withStyle(ChatFormatting.AQUA), false);
+        if (supply != null) {
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.relay_status_supply",
+                    supply.toShortString(), String.format(Locale.ROOT, "%.1f", heldMana()))
+                    .withStyle(ChatFormatting.GRAY), false);
+        }
+        if (spellLink != null) {
+            player.sendSystemMessage(spellLink.kind() == RelaySpellLink.Kind.CARRIED
+                    ? Component.translatable("message.vector_regnum.relay_status_carried", spellLink.name())
+                            .withStyle(ChatFormatting.GRAY)
+                    : Component.translatable("message.vector_regnum.relay_status_spell", spellLink.name(),
+                            spellLink.pos().toShortString()).withStyle(ChatFormatting.GRAY), false);
+        }
         if (!lastData.isEmpty()) {
             player.sendSystemMessage(Component.literal("Last bridge frame: " + lastData)
                     .withStyle(ChatFormatting.GRAY), false);
@@ -280,7 +441,24 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
     }
 
     public boolean configured() {
-        return owner != null && !program.isBlank();
+        return owner != null && hasSpell();
+    }
+
+    private boolean hasSpell() {
+        return spellLink != null || !program.isBlank();
+    }
+
+    public Optional<BlockPos> supply() {
+        return Optional.ofNullable(supply);
+    }
+
+    /** Mana drawn from the linked source and not yet spent. */
+    public double heldMana() {
+        return level instanceof ServerLevel world ? RelayPurses.get(world).balance(worldPosition) : 0;
+    }
+
+    public String lastOutcome() {
+        return lastOutcome;
     }
 
     public int comparatorOutput() {
@@ -309,6 +487,12 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
         generation = new Object();
         program = nbt.getString("program");
         owner = parseUuid(nbt.getString("owner"));
+        ownerName = nbt.getString("owner_name");
+        ownerElement = nbt.getString("owner_element");
+        ownerChannel = nbt.getString("owner_channel");
+        supply = nbt.contains("supply") ? BlockPos.of(nbt.getLong("supply")) : null;
+        spellLink = nbt.contains("spell_link") ? RelaySpellLink.load(nbt.getCompound("spell_link")) : null;
+        dismissOperator();
         observedPower = Math.clamp(nbt.getInt("observed_power"), 0, 15);
         lastBridgePower = Math.clamp(nbt.getInt("bridge_power"), 0, 15);
         lastAcceptedTick = nbt.contains("last_accepted_tick") ? nbt.getLong("last_accepted_tick") : -1;
@@ -342,6 +526,11 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
         super.saveAdditional(nbt, registries);
         if (!program.isBlank()) nbt.putString("program", program);
         if (owner != null) nbt.putString("owner", owner.toString());
+        if (!ownerName.isEmpty()) nbt.putString("owner_name", ownerName);
+        if (!ownerElement.isEmpty()) nbt.putString("owner_element", ownerElement);
+        if (!ownerChannel.isEmpty()) nbt.putString("owner_channel", ownerChannel);
+        if (supply != null) nbt.putLong("supply", supply.asLong());
+        if (spellLink != null) nbt.put("spell_link", spellLink.save());
         nbt.putString("mode", rule.mode().name());
         nbt.putInt("threshold", rule.threshold());
         nbt.putInt("cooldown", rule.cooldownTicks());

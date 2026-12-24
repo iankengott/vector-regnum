@@ -18,7 +18,7 @@ public final class CommittedManaTransportGameTests {
     private static final BlockPos BEND = INLET.south();
     private static final BlockPos SOURCE = BEND.east();
 
-    @GameTest(template = "empty", timeoutTicks = 40, batch = "committed_mana_transport")
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "committed_mana_transport")
     public void onlyTheFreshDebitedChunkPublishesTheExactTurnedRoute(GameTestHelper t) {
         install(t, true);
         var level = t.getLevel();
@@ -27,19 +27,19 @@ public final class CommittedManaTransportGameTests {
         // Call the registered production tick synchronously on the real loaded
         // receiver so we can inspect the intentionally tick-local receipt immediately.
         ManaReservoirBlockEntity.tick(level, receiverPos, t.getBlockState(RECEIVER), original);
-        t.assertValueEqual(original.stored(), 20, "one raw throughput chunk delivered");
+        t.assertValueEqual(original.stored(), 10, "one step at half the raw rate delivered");
         t.assertValueEqual(t.getBlockState(SOURCE).getValue(ManaCrystalNodeBlock.CHARGE), 0,
                 "actual node debited one whole finite charge");
         long firstTick = level.getGameTime();
         var first = original.committedTransport().orElseThrow();
         t.assertValueEqual(first, new CommittedManaTransport(firstTick,
                 List.of(t.absolutePos(SOURCE), t.absolutePos(BEND), t.absolutePos(INLET), receiverPos),
-                Direction.WEST, 100, 25, 20, 5),
-                "current committed receipt matches real selected path and establishes its exact first 25-unit chunk");
+                Direction.WEST, 100, 13, 10, 3),
+                "current committed receipt matches real selected path and establishes its exact first 13-unit step");
         t.assertValueEqual(first.extracted(), first.delivered() + first.dissipated(), "first chunk conserves input");
 
         var saved = original.saveWithFullMetadata(level.registryAccess());
-        t.assertValueEqual(saved.getInt("pending_input"), 75, "existing save owns remaining pending input");
+        t.assertValueEqual(saved.getInt("pending_input"), 87, "existing save owns remaining pending input");
         t.setBlock(BEND, Blocks.AIR);
         t.assertTrue(original.committedTransport().isEmpty(), "breaking the exact path invalidates even this tick's witness");
 
@@ -53,14 +53,14 @@ public final class CommittedManaTransportGameTests {
         restored.loadWithComponents(saved, level.registryAccess());
         t.assertTrue(restored.committedTransport().isEmpty() && original.committedTransport().isEmpty(),
                 "nothing derives a public transport receipt from saved pending data or a detached receiver");
-        t.assertValueEqual(restored.stored(), 20, "same first credited chunk restored");
+        t.assertValueEqual(restored.stored(), 10, "same first credited chunk restored");
 
         t.runAfterDelay(1, () -> t.assertTrue(restored.committedTransport().isEmpty(),
                 "normal following tick cannot promote the buffered remainder into a live path"));
-        t.runAfterDelay(8, () -> {
-            t.assertValueEqual(restored.stored(), 80, "three ordinary later chunks complete unchanged legacy delivery");
+        t.runAfterDelay(30, () -> {
+            t.assertValueEqual(restored.stored(), 80, "the later steps complete the same total delivery");
             t.assertValueEqual(t.getBlockState(SOURCE).getValue(ManaCrystalNodeBlock.CHARGE), 0,
-                    "exact one debit across the saved 80 delivery and 20 loss");
+                    "one debit covers the 80 delivered and the 20 lost");
             t.assertValueEqual(restored.saveWithFullMetadata(level.registryAccess()).getInt("pending_input"), 0,
                     "no stranded or duplicated remaining input");
             t.assertBlockPresent(Blocks.AIR, BEND);
@@ -87,7 +87,7 @@ public final class CommittedManaTransportGameTests {
         test.setBlock(INLET, ProgressionContent.rawCrystalConduit());
         test.setBlock(BEND, complete ? ProgressionContent.rawCrystalConduit() : Blocks.AIR);
         test.setBlock(SOURCE, ProgressionContent.manaCrystalNode().defaultBlockState()
-                .setValue(ManaCrystalNodeBlock.CHARGE, 1)
+                .setValue(ManaCrystalNodeBlock.GROWTH_STAGE, 0).setValue(ManaCrystalNodeBlock.CHARGE, 1)
                 .setValue(ManaCrystalNodeBlock.AFFINITY, ManaAffinity.ARCANE)
                 .setValue(ManaCrystalNodeBlock.NATURAL, false));
     }

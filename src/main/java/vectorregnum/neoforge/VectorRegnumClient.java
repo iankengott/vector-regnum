@@ -24,6 +24,10 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import org.lwjgl.glfw.GLFW;
+import vectorregnum.neoforge.progression.SmithContent;
+import vectorregnum.neoforge.wardrobe.StaffPose;
+import vectorregnum.neoforge.wardrobe.WardrobeContent;
+import vectorregnum.neoforge.wardrobe.WizardRobeClient;
 import vectorregnum.neoforge.editor.CircleEditorClientNetworking;
 import vectorregnum.neoforge.guide.FieldManualClientApi;
 import vectorregnum.neoforge.ponder.PonderTraceClientNetworking;
@@ -45,6 +49,7 @@ public final class VectorRegnumClient {
     private static KeyMapping presentationQualityKey;
     private static KeyMapping fieldSightKey;
     private static KeyMapping manaGogglesKey;
+    private static KeyMapping castingKey;
 
     private VectorRegnumClient() {
     }
@@ -66,13 +71,52 @@ public final class VectorRegnumClient {
         }
 
         @SubscribeEvent
+        public static void itemColors(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item event) {
+            event.register((stack, layer) -> layer == 1 ? vectorregnum.neoforge.progression.AlloyItem.glow(stack)
+                            : vectorregnum.neoforge.progression.AlloyItem.color(stack),
+                    vectorregnum.neoforge.progression.ProgressionContent.ALLOY_INGOT.get());
+            event.register((stack, layer) -> layer == 0 ? vectorregnum.neoforge.progression.AlloyItem.color(stack) : -1,
+                    SmithContent.alloyTools().toArray(net.minecraft.world.item.Item[]::new));
+            event.register((stack, layer) -> layer == 0 ? vectorregnum.neoforge.progression.AlloyItem.color(stack) : -1,
+                    SmithContent.CASTING_RING.get(), SmithContent.LINKED_RINGS.get());
+        }
+
+        @SubscribeEvent
+        public static void robeShapes(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) {
+            WizardRobeClient.registerLayers(event);
+        }
+
+        @SubscribeEvent
+        public static void robesReloaded(net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers event) {
+            WizardRobeClient.forgetModels(event);
+            vectorregnum.neoforge.channel.WornConduitLayer.add(event);
+        }
+
+        @SubscribeEvent
+        public static void wardrobe(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+            for (var set : WardrobeContent.SETS) WizardRobeClient.registerItems(event, set, WardrobeContent.get(set + "_robe"),
+                    WardrobeContent.get(set + "_skirts"), WardrobeContent.get(set + "_boots"));
+            event.registerItem(new StaffPose(), WardrobeContent.all().stream().filter(WardrobeContent.Staff.class::isInstance).toArray(net.minecraft.world.item.Item[]::new));
+            event.registerItem(new StaffPose(), SmithContent.ALLOY_STAFF.get());
+        }
+
+        @SubscribeEvent
         public static void clientSetup(FMLClientSetupEvent ignored) {
+            vectorregnum.neoforge.progression.AlloyItem.reader = () -> {
+                var player = net.minecraft.client.Minecraft.getInstance().player;
+                return player == null ? null : player.getUUID();
+            };
             CircleEditorClientNetworking.initialize();
             PonderTraceClientNetworking.initialize();
             ClientPresentationRuntime.initialize();
             ClientFieldSight.initialize();
             ClientAmbientManaSight.initialize();
             ClientNaturalManaHearing.setGogglesActive(ClientAmbientManaSight::hasActiveSample);
+        }
+
+        @SubscribeEvent
+        public static void shaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) {
+            ClientPresentationRuntime.registerShaders(event);
         }
 
         @SubscribeEvent
@@ -92,6 +136,9 @@ public final class VectorRegnumClient {
             event.register(presentationQualityKey);
             event.register(fieldSightKey);
             event.register(manaGogglesKey);
+            castingKey = new KeyMapping("key.vector_regnum.casting",
+                    InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "category.vector_regnum");
+            event.register(castingKey);
         }
 
         @SubscribeEvent
@@ -124,6 +171,7 @@ public final class VectorRegnumClient {
                     FieldSight.toggle();
                 }
             }
+            if (castingKey != null && castingKey.consumeClick()) vectorregnum.neoforge.channel.ChannelNetworking.show();
             if (manaGogglesKey != null && manaGogglesKey.consumeClick()) {
                 while (manaGogglesKey.consumeClick()) { /* Coalesce into one server request. */ }
                 var connection = client.getConnection();

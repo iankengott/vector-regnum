@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A physical limit on personal mana</title>
+<style>
+:root{color-scheme:light;--bg:#f7f7f7;--card:#fff;--ink:#191919;--soft:#666;--line:#ddd;--s1:#257de0;--s2:#f47230}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--card:#191919;--ink:#efefef;--soft:#9c9c9c;--line:#333;--s1:#338ced;--s2:#e76624}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:820px;margin:auto;padding:24px 16px}h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px}
+p{margin:8px 0}.soft{color:var(--soft)}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0}
+label{display:block;margin:0 0 4px}input[type=range]{width:100%;accent-color:var(--s1)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 6px}
+.tiles div span{display:block;color:var(--soft);font-size:13px}.tiles b{font-size:21px;font-weight:600}
+svg{width:100%;height:auto;display:block;touch-action:pan-y}svg text{fill:var(--soft);font-size:13px}svg .name{fill:var(--ink)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--soft);font-size:13px}.scroll{overflow-x:auto}
+.eq{font-size:19px;text-align:center;margin:12px 0}.eq i{font-family:Georgia,serif}
+</style></head><body><main>
+<h1>A physical limit on personal mana</h1>
+<p class="soft">Ian chose the first way on 24 December 2026, and it is built.</p>
+<p><b>The idea.</b> You can always take in more mana. But packed mana shines and heats, and the tighter it is packed the faster it goes. Far above what a body can hold, it pours out as fast as you pour it in. So the limit is a slope that gets steeper, not a wall.</p>
+<div class="card">
+<label for="m">Mana you take in: <b id="mv"></b></label>
+<input id="m" type="range" min="2.7" max="5" step="0.01" value="4">
+<label style="margin-top:10px"><input id="w" type="checkbox"> Standing in water</label>
+<div class="tiles"><div><span>Lost in the first second</span><b id="l"></b></div><div><span>Half is gone after</span><b id="h"></b></div>
+<div><span>Hearts lost a second at first</span><b id="d"></b></div><div><span>Left after an hour</span><b id="k"></b></div></div>
+<svg id="c" viewBox="0 0 760 330" role="img" aria-label="Mana held over an hour"></svg>
+<p class="soft" id="tip" aria-live="polite">Point at the chart to read a moment.</p></div>
+<h2>The law</h2>
+<p class="eq">loss a second = <i>m</i> / 40,000 &times; (1 + (<i>m</i> / 2,000)<sup>2</sup>)</p>
+<p>The first part is the law crystals and vessels already shine by. The second is the law by which dense loose mana already burns away, with the cube of its amount. Your shards hold mana quieter than open air does, and 2,000 says how much quieter. Half of what goes is light, half is heat in your body.</p>
+<p>A body sheds about 1 heat a second in air and 10 in water. What it can't shed burns at the usual price, 2.56 a health point. In air that starts near 6,650 mana.</p>
+<div class="scroll"><table><thead><tr><th>Mana held</th><th>Lost a minute</th><th>Half gone after</th><th>Hearts a second, in air</th></tr></thead><tbody id="t"></tbody></table></div>
+<h2>What players would notice</h2>
+<p>Below 2,000 almost nothing. At 5,000 you glow and lose about 54 a minute, so you fill up before a fight and don't stay full all day. At 20,000 you have seconds to cast something huge, and it burns you while you wait. However much you take in, about 4,500 is the most anyone still has an hour later.</p>
+<h2>What it would change</h2>
+<p>Shards keep adding 300 each, and the stop after 17 of them goes away. Nobody loses capacity, and nothing leaks while you are offline. The light a player gives off keeps the current comfort limits. A very large number stays in the code only to reject broken save files.</p>
+<h2>The other way</h2>
+<p>Let each shard add less than the one before, so capacity closes in on 5,000 like speed closes in on light: 2,685 after 10 shards, 3,848 after 17, 4,734 after 30. It is simpler and nothing leaks. But the limit is still a number we picked, and players who are at 5,000 now could never have reached it.</p>
+<p><b>I recommend the first.</b> It adds one new number, 2,000, and one for how fast a body cools. Both are easy to tune while you play.</p>
+</main><script type="module">
+const T=40000,A=2000,$=i=>document.getElementById(i),loss=m=>m/T*(1+(m/A)**2)
+const at=(m,s)=>{const q=(1/(m*m)+1/(A*A))*Math.exp(2*s/T)-1/(A*A);return 1/Math.sqrt(q)}
+const half=m=>{const f=x=>x*x/(1+x*x/A/A);return T/2*Math.log(f(m)/f(m/2))}
+const n=x=>!x?'0':x>=100?Math.round(x).toLocaleString('en'):x>=10?x.toFixed(0):x.toFixed(x<1?2:1)
+const time=s=>s<90?n(s)+' s':s<5400?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h'
+const hearts=(m,shed)=>Math.max(0,loss(m)/2-shed)/2.56/2
+$('t').innerHTML=[500,1000,2000,5000,7500,10000,20000].map(m=>`<tr><td>${n(m)}</td><td>${n(loss(m)*60)}</td><td>${time(half(m))}</td><td>${hearts(m,1)?n(hearts(m,1)):'none'}</td></tr>`).join('')
+const X=s=>60+s/3600*560,W=760;let top,Y,m0
+function draw(){m0=Math.round(10**+$('m').value/100)*100;const shed=$('w').checked?10:1
+$('mv').textContent=n(m0);$('l').textContent=n(loss(m0));$('h').textContent=time(half(m0));$('d').textContent=hearts(m0,shed)?n(hearts(m0,shed)):'none';$('k').textContent=n(at(m0,3600))
+top=Math.max(6000,Math.min(m0*1.1,20000));Y=v=>290-Math.min(v,top)/top*265
+const path=(f,from)=>{let p='';for(let i=0;i<=240;i++){const s=3600*(i/240)**2;if(s<from)continue;const v=f(s);if(v>top)continue;p+=(p?'L':'M')+X(s).toFixed(1)+' '+Y(v).toFixed(1)}return p}
+const step=top>12000?5000:top>7000?2500:1500;let g='';for(let v=0;v<=top;v+=step)g+=`<line x1="60" x2="620" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="52" y="${Y(v)+4}" text-anchor="end">${n(v)}</text>`
+for(let i=0;i<=60;i+=15)g+=`<text x="${X(i*60)}" y="312" text-anchor="middle">${i} min</text>`
+let a=Y(at(m0,3600)),b=Y(at(1e9,3600));if(a-b<18){const c=(a+b)/2;a=c+10;b=c-9}
+$('c').innerHTML=g+`<path d="${path(s=>at(1e9,s),1)}" fill="none" stroke="var(--s2)" stroke-width="2" stroke-dasharray="6 5"/><path d="${path(s=>at(m0,s),0)}" fill="none" stroke="var(--s1)" stroke-width="2"/>
+<text class="name" x="628" y="${b+4}">Most possible</text><text class="name" x="628" y="${a+4}">You</text><line id="x" y1="25" y2="290" stroke="var(--soft)" visibility="hidden"/>`}
+$('m').oninput=$('w').onchange=draw;draw()
+$('c').onpointermove=e=>{const r=$('c').getBoundingClientRect(),s=Math.max(0,Math.min(3600,((e.clientX-r.left)/r.width*W-60)/560*3600)),x=$('x');x.setAttribute('x1',X(s));x.setAttribute('x2',X(s));x.setAttribute('visibility','visible')
+$('tip').textContent=`After ${time(s)}: you hold ${n(at(m0,s))}.`+(s>1?` The most possible is ${n(at(1e9,s))}.`:'')}
+</script></body></html>

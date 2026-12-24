@@ -24,6 +24,7 @@ import vectorregnum.core.circle.CircleValue;
 import vectorregnum.core.circle.MagicCircle;
 import vectorregnum.core.circle.PlacedSigil;
 import vectorregnum.core.physics.Energy;
+import vectorregnum.core.physics.HeatEngine;
 import vectorregnum.neoforge.CircleAuthoringService;
 import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.PlayerAttachmentContent;
@@ -56,7 +57,7 @@ public final class ThermalChannelWidthGameTests {
                 try {
                     narrow.assertSettled(test, 32);
                     wide.assertSettled(test, 96);
-                    test.assertValueEqual(108 - 36, heat(test, wide.source().east(2))
+                    test.assertValueEqual(88 - 28, heat(test, wide.source().east(2))
                             - heat(test, narrow.source().east(2)), "physical width changes exact sink gain");
                 } finally {
                     close.run();
@@ -107,7 +108,8 @@ public final class ThermalChannelWidthGameTests {
             test.assertTrue(Math.abs(actual - quote.finalCost().mana()) < 1e-6,
                     "actual mana " + actual + " equals the no-upkeep installed quote " + quote.finalCost().mana());
             int retained = through / 8;
-            int pumpWork = through / 4;
+            // Half the gap runs down by itself. Only what goes beyond that takes work.
+            int pumpWork = HeatEngine.pump(Energy.AMBIENT + 128, Energy.AMBIENT, through, 32).work();
             int initial = Energy.AMBIENT;
             int hot = heat(test, source), middle = heat(test, source.east()), sink = heat(test, source.east(2));
             test.assertValueEqual(initial + 128 - through, hot, "exact source debit");

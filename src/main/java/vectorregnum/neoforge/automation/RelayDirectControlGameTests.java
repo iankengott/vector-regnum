@@ -27,7 +27,7 @@ import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.PlayerAttachmentContent;
 import vectorregnum.neoforge.ThermalStorage;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 @GameTestHolder("vector_regnum")
@@ -43,7 +43,7 @@ public final class RelayDirectControlGameTests {
         var world = t.getLevel();
         var owner = join(t, false);
         var op = join(t, true);
-        var claims = ClaimSavedData.get(world);
+        var claims = SpellGroundTrial.get(world);
         var priorClaims = claims.ledger();
         Runnable close = () -> {
             claims.replace(priorClaims);

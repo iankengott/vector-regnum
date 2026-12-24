@@ -1,0 +1,7 @@
+{
+ "parent": "vector_regnum:block/mana_crystal_node_charge6",
+ "textures": {
+  "gem": "vector_regnum:block/p36/mana_crystal_node_gem_earth",
+  "particle": "vector_regnum:block/p36/mana_crystal_node_gem_earth"
+ }
+}

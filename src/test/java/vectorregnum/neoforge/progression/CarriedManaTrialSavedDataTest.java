@@ -30,6 +30,24 @@ final class CarriedManaTrialSavedDataTest {
     private static final HolderLookup.Provider REGISTRIES = HolderLookup.Provider.create(Stream.empty());
 
     @Test
+    void retirementPreservesStockButRejectsTheExactNextWrite() {
+        var p = provision();
+        var data = CarriedManaTrialSavedData.initialFixture(p).orElseThrow();
+        var row = data.current().orElseThrow();
+        var saved = data.save(new CompoundTag(), REGISTRIES);
+        assertTrue(data.authorizes(row));
+        data.retire();
+        data.retire();
+        assertFalse(data.authorizes(row));
+        assertFalse(data.replaceExact(row, new Row(p, 1, 160, 480, 0)));
+        assertSame(row, data.current().orElseThrow());
+        assertEquals(saved, data.save(new CompoundTag(), REGISTRIES));
+        assertFalse(data.isDirty());
+        var restored = CarriedManaTrialSavedData.restore(p, saved).orElseThrow();
+        assertFalse(restored.authorizes(restored.current().orElseThrow()));
+    }
+
+    @Test
     void replacementNeedsExactCurrentRowAndInstallsAllThreeBalancesTogether() {
         var p = provision();
         var data = CarriedManaTrialSavedData.initialFixture(p).orElseThrow();

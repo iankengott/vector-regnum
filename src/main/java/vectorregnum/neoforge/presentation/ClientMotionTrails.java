@@ -25,13 +25,29 @@ final class ClientMotionTrails {
         if (axis.lengthSqr() < .01 || axis.lengthSqr() > 6.25) return;
         var dir = axis.normalize();
         var u = dir.cross(Math.abs(dir.y) < .95 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0)).normalize();
-        if (ACTIVE.size() >= 48) ACTIVE.removeFirst();
+        if (!NearestFirst.room(ACTIVE, 48, NearestFirst.distance(start), trail -> NearestFirst.distance(trail.start))) return;
         ACTIVE.addLast(new Trail(level, level.getGameTime(), start, axis, u, dir.cross(u),
                 .095 + .125 * p.intensity(), p.element() == PresentationElement.FIRE));
     }
 
+    static void collect(java.util.List<Shown> shown, Vec3 eye, double partial) {
+        if (ACTIVE.isEmpty()) return;
+        var level = Minecraft.getInstance().level;
+        long now = level.getGameTime();
+        ACTIVE.removeIf(t -> t.level != level || now < t.birth || now - t.birth >= 16);
+        var settings = ClientPresentationRuntime.accessibility();
+        boolean still = settings.reducedMotion();
+        double bright = settings.photosensitive() ? .7 : 1;
+        for (var trail : ACTIVE) {
+            double t = (now - trail.birth + partial) / 20;
+            var ink = CastForms.ink(trail.hot ? PresentationElement.FIRE : PresentationElement.ARCANE, SettledImpactPayload.Medium.AIR);
+            shown.add(Shown.near(eye, trail.start, 2.5, (out, detail) -> LinkForms.push(out.at(trail.start.subtract(eye), ink, bright * (still ? 1 - t / LinkForms.PUSH : 1), still ? 0 : detail),
+                    trail.axis, trail.radius * 1.7, Math.clamp((trail.radius - .095) / .125, 0, 1), trail.hot, still ? .25 : t, (trail.birth * .37 + trail.start.x * .13) % 1)));
+        }
+    }
+
     static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty() || ClientDrawnEffects.available()) return;
         var client = Minecraft.getInstance();
         if (client.level == null) { clear(); return; }
         long now = client.level.getGameTime();

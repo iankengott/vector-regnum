@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "vector_regnum:item/casting_ring_band_foundry",
+    "layer1": "vector_regnum:item/casting_ring_stone_foundry"
+  }
+}

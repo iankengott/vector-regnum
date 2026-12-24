@@ -1,0 +1,30 @@
+{
+  "parent": "vector_regnum:progression/first_paid_circle",
+  "display": {
+    "icon": {
+      "id": "vector_regnum:alloy_ingot"
+    },
+    "title": {
+      "translate": "advancements.vector_regnum.progression.alloy.title"
+    },
+    "description": {
+      "translate": "advancements.vector_regnum.progression.alloy.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "held": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "vector_regnum:alloy_ingot"
+          }
+        ]
+      }
+    }
+  }
+}

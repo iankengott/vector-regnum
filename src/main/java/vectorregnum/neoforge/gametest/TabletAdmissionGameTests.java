@@ -26,7 +26,7 @@ import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.SpellMediaContent;
 import vectorregnum.neoforge.SpellTabletBlockEntity;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 @GameTestHolder("vector_regnum")
@@ -54,7 +54,7 @@ public final class TabletAdmissionGameTests {
             var tag = tablet.saveWithFullMetadata(world.registryAccess());
             tag.putString(PAYLOAD, before);
             tablet.loadWithComponents(tag, world.registryAccess());
-            var claimData = ClaimSavedData.get(world);
+            var claimData = SpellGroundTrial.get(world);
             var key = MultiplayerLifecycleService.key(world, pos);
             var owned = claimData.ledger().claim(key, owner.getUUID(), "", ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(owned.accepted() && claimData.replace(owned.ledger()), "owner-only claim created");
@@ -117,7 +117,7 @@ public final class TabletAdmissionGameTests {
         }
     }
 
-    private static void clearClaim(ClaimSavedData data, ClaimLedger.ClaimKey key,
+    private static void clearClaim(SpellGroundTrial data, ClaimLedger.ClaimKey key,
             ServerPlayer owner, ServerPlayer guest) {
         var ledger = data.ledger();
         ledger.at(key).filter(claim -> claim.owner().equals(owner.getUUID()) || claim.owner().equals(guest.getUUID()))

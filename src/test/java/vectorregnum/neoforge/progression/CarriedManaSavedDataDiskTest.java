@@ -147,6 +147,12 @@ class CarriedManaSavedDataDiskTest {
         assertNotNull(data);
         Row actual = data.current().orElseThrow();
         assertEquals(expected, actual);
+        assertFalse(data.authorizes(actual), "disk reload restores balances without live custody");
+        Row successor = new Row(PROVISION, actual.revision() + 1, actual.carrierQ() + 1,
+                actual.firstQ() - 1, actual.secondQ());
+        assertTrue(CarriedManaStockCodec.encode(PROVISION, successor).isPresent());
+        assertFalse(data.replaceExact(actual, successor), "even an exact reloaded prior cannot advance");
+        assertSame(actual, data.current().orElseThrow());
         assertEquals(ISSUED, actual.carrierQ() + actual.firstQ() + actual.secondQ());
         assertFalse(data.isDirty());
     }

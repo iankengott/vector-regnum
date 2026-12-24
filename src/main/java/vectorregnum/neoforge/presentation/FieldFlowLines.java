@@ -31,7 +31,8 @@ public final class FieldFlowLines {
     private static final Comparator<FieldSight.FieldView> ORDER = Comparator
             .comparing(FieldSight.FieldView::center, XYZ)
             .thenComparing(FieldSight.FieldView::direction, XYZ).thenComparingDouble(FieldSight.FieldView::radius)
-            .thenComparing(FieldSight.FieldView::falloff).thenComparingDouble(FieldSight.FieldView::spatialStrength);
+            .thenComparing(FieldSight.FieldView::falloff).thenComparingDouble(FieldSight.FieldView::spatialStrength)
+            .thenComparingInt(FieldSight.FieldView::toward);
 
     private FieldFlowLines() {}
 
@@ -90,7 +91,7 @@ public final class FieldFlowLines {
         return sampleVolumes(volumes(fields), point);
     }
 
-    private record Volume(Vec3 center, double radius, Vec3 force, FieldGeometry.Sphere sphere) {}
+    private record Volume(Vec3 center, double radius, Vec3 force, FieldGeometry.Sphere sphere, int toward) {}
 
     private static List<Volume> volumes(List<FieldSight.FieldView> fields) {
         // Sort the small input so changing packet order cannot rotate a near-neutral field from rounding.
@@ -107,7 +108,7 @@ public final class FieldFlowLines {
             // The sphere delegates the renderer's padding-free weight to the actual physics rule.
             var sphere = new FieldGeometry.Sphere(new java.util.UUID(0, result.size()), math(field.center()),
                     field.radius(), math(velocity), field.falloff());
-            result.add(new Volume(field.center(), field.radius(), velocity, sphere));
+            result.add(new Volume(field.center(), field.radius(), velocity, sphere, field.toward()));
         }
         return result;
     }
@@ -118,9 +119,15 @@ public final class FieldFlowLines {
         double x = 0, y = 0, z = 0;
         for (Volume volume : volumes) {
             double w = volume.sphere.weightAt(p);
-            x += volume.force.x * w;
-            y += volume.force.y * w;
-            z += volume.force.z * w;
+            Vec3 force = volume.force;
+            if (volume.toward != 0) {
+                Vec3 inward = volume.center.subtract(point);
+                if (inward.lengthSqr() < 1e-12) continue;
+                force = inward.normalize().scale(volume.toward * force.length());
+            }
+            x += force.x * w;
+            y += force.y * w;
+            z += force.z * w;
         }
         return new Vec3(x, y, z);
     }
@@ -140,8 +147,31 @@ public final class FieldFlowLines {
                 }
             }
         }
-        return result.stream().sorted(Comparator.comparingDouble((Vec3 p) -> p.distanceToSqr(eye))
+        var nearest = result.stream().sorted(Comparator.comparingDouble((Vec3 p) -> p.distanceToSqr(eye))
                 .thenComparing(XYZ)).toList();
+        if (volumes.size() == 1) return nearest;
+        // Take turns between the fields. Nearest first alone let one field use up every line.
+        List<List<Vec3>> byField = new ArrayList<>();
+        for (int i = 0; i < volumes.size(); i++) byField.add(new ArrayList<>());
+        for (Vec3 seed : nearest) byField.get(strongest(volumes, seed)).add(seed);
+        List<Vec3> turns = new ArrayList<>(nearest.size());
+        for (int i = 0; turns.size() < nearest.size(); i++) {
+            for (var own : byField) if (i < own.size()) turns.add(own.get(i));
+        }
+        return turns;
+    }
+
+    private static int strongest(List<Volume> volumes, Vec3 point) {
+        int best = 0;
+        double most = -1;
+        for (int i = 0; i < volumes.size(); i++) {
+            double here = volumes.get(i).force.length() * volumes.get(i).sphere.weightAt(math(point));
+            if (here > most) {
+                best = i;
+                most = here;
+            }
+        }
+        return best;
     }
 
     private static boolean nearExisting(Vec3 seed, List<Streamline> lines) {

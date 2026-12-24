@@ -77,7 +77,7 @@ public final class GuideRecipeCatalog {
         String type = text(root, "type");
         GuideRecipe.Kind kind;
         List<GuideIngredient> slots = emptySlots();
-        if (type.equals("minecraft:crafting_shaped")) {
+        if (type.equals("minecraft:crafting_shaped") || type.equals("vector_regnum:alloy_on_handle")) {
             kind = GuideRecipe.Kind.SHAPED;
             JsonArray pattern = array(root, "pattern");
             if (pattern.isEmpty() || pattern.size() > 3) {
@@ -137,6 +137,9 @@ public final class GuideRecipeCatalog {
 
     private static String ingredientChoice(JsonElement value) {
         JsonObject object = value.getAsJsonObject();
+        // An empty mana store: the exact item with no contents.
+        if (object.has("type") && text(object, "type").equals("neoforge:components"))
+            return GuideRecipe.requireIdentifier(text(object, "items"), "ingredient");
         if (object.has("item") == object.has("tag")) {
             throw new IllegalArgumentException("ingredient needs exactly one item or tag");
         }

@@ -8,6 +8,31 @@ registered enchanting table: the Engraved Spell Circle is the carved
 worktable-like object in this set. Vanilla enchanting tables, written journals
 and lecterns are intentionally untouched.
 
+## Fantasy model rework
+
+[Priority 36](../ROADMAP.md#next-priorities-canonical-order) changes the
+silhouettes as well as the textures. A reservoir could cradle a glowing
+crystal in a carved stand. A relay could signal its state with a turning
+rune. Carry the same marks into the new spell editor in priority 37.
+The new models have been in the game since alpha 7. Their sources and rules are in
+[art/priority36](../art/priority36/README.md), and the
+[roadmap](../ROADMAP.md#priority-36-enchanted-shapes-2026-12-23) lists what was checked.
+The foundry notes below describe the art up to alpha 6.
+
+A block that leaves part of its cube open needs `noOcclusion()`, or the faces behind it
+vanish. That also makes `isSolidRender` false, so its class implements `CarvedShape`
+and gameplay code asks `CarvedShape.solid` instead. Atlases may have sides of 16 to 256
+pixels, always a power of two.
+
+## Regnum wizard collection
+
+Use [Iron’s armor](https://iron.wiki/armor/) and the
+[3D armor overhaul gallery](https://www.curseforge.com/minecraft/texture-packs/irons-spells-n-spellbooks-armors-overhaul/gallery)
+as references for detail and depth. Create original Regnum silhouettes,
+textures and motifs without requiring either pack. Repeat a signature
+shape across a hat brim, sleeve trim and staff head so each set reads
+as a whole. Check that the sleeves clear the staff during casting.
+
 ## Visual language: the arcane foundry
 
 Use dark quarried inkstone (#292733, #403d4a), burnished copper (#985638,
@@ -41,12 +66,17 @@ texture files are retained separately from the new ones.
 
 Registry source: `src/main/resources/data/vector_regnum/registration_parity.json`,
 which is independently checked against the live registries and creative tabs.
-There are **19 item IDs**: nine handheld/media/tool IDs and ten BlockItems.
-Those ten are the player-placeable members of the **18 block IDs**. All eight
-remaining IDs are visible scheduled spell effects without a corresponding
-BlockItem; they are listed separately rather than disappearing from the pass.
+There are **21 item IDs**: eleven handheld/media/tool IDs and ten BlockItems.
+Alloys are flat like vanilla ingots, drawn in grey by `scripts/art/alloy-ingot.js`
+and tinted in the game. Mana Thread is flat on purpose, like vanilla string, and `scripts/art/mana-thread.js` draws it.
+The Casting Ring, Linked Rings, Threaded Gloves and Casting Orb are flat items from `scripts/art/casting-tools.js`.
+Worn gloves are paint on the arm. Worn rings are shapes on the fingers, drawn by `WornRings.java`, because the chains have
+to follow the hand. Ian asked for them on December 24. Shapes for the gloves and the orb wait for Ian.
+Those ten are the player-placeable members of the **19 block IDs**. One more,
+`mana_glow`, is invisible light. The remaining eight are visible scheduled
+spell effects without a corresponding BlockItem; they are listed separately rather than disappearing from the pass.
 
-The dedicated **Vector Regnum** Creative tab collects all 19 item icons in
+The dedicated **Vector Regnum** Creative tab collects all 21 item icons in
 one place. Existing entries retain their vanilla Creative categories and order.
 The eight itemless spell props do not appear on the new tab.
 
@@ -55,9 +85,10 @@ The eight itemless spell props do not appear on the new tab.
 | Stationary carvings | `engraved_spell_circle`, `carved_spell_tablet` | Inkstone worktable with pale compass inlay; distinct low-relief relief tablet within its current occupied block. |
 | Books and media | `spell_book`, `sigil_tome`, `spell_scroll` | Bound spell codex; thicker teaching tome with a separate spine and design; single-use rolled paper silhouette. |
 | Geology and crystal tools | `mana_crystal_node`, `mana_crystal_shard`, `recording_crystal`, `elemental_prism` | Dark split geode, raw shard, precise marked recording mount, geometric prism. |
-| Other instruments | `mana_meter`, `resonance_lens`, `thaumometer` | Graduated meter, deliberately wide portable lens, directional detector. Different silhouettes and mass. |
+| Other instruments | `mana_goggles`, `mana_meter`, `resonance_lens`, `thaumometer` | Graduated meter, deliberately wide portable lens, directional detector. Different silhouettes and mass. |
 | Conduits | `raw_crystal_conduit`, `runed_conduit`, `resonant_conduit` | Recognizable family and visible tier progression. Preserve true full footprints; ornament may suggest multiple access faces but not imply connections that are not actually shown by block state. |
 | Reservoirs and automation | `crystal_vial`, `runed_mana_cell`, `resonant_vault`, `automation_relay` | Clear small vial, reinforced intermediate cell, broad large vault, and an obvious relay control panel. Do not invent visually dynamic fill or indicators absent real state. |
+| Invisible light carrier | `mana_glow` | No art. It renders nothing and lights its surroundings at levels 1 to 15. |
 | Scheduled spell props | `mage_light`, `oracle_signal`, `created_stone`, `created_ice`, `created_water`, `created_fire`, `created_light`, `created_arcane_force` | Maintain clear semantics and visible occupied volumes for formed matter. The lamp's collision-free center and the signal's solid footprint remain distinct. Don't hide danger/material cues or change render layers simply for a style effect. |
 
 The **pilot** is the Engraved Spell Circle, Spell Book, and Mana Crystal Node.
@@ -72,11 +103,25 @@ items, not screenshots of a modeling program.
 Run `python3 scripts/check-item-block-art.py` to enumerate and resolve the
 registered graph. `--require-sculpted ID` checks the art-candidate subset for
 multi-part geometry and deliberate item display contexts. The catalog gate
-`--all-player-content` requires both across all 19 item IDs, including every
+`--all-player-content` requires both across all 21 item IDs, including every
 paired world model of a player-placeable block. The script cannot
 establish visual readability, correct occlusion, gameplay parity, or resource
 reload in the real client. Those require Hermes. Do not call the overhaul
 complete from the pilot.
+
+## Scheduled Mage Light and Oracle Signal
+
+Generate the lamp with `node scripts/art/mage-light.js` in a disposable
+Hermes output tree using `VECTOR_REGNUM_ART_OUTPUT`. Compare the generated
+block model and the three `light_*` textures with the checkout. The brackets
+float apart around the central lens. The model retains the existing block
+state, light level, passable space and scheduled expiry. For the inspected
+frames see [December 21 verification](../ROADMAP.md#december-21-verification).
+
+Generate Oracle Signal with `node scripts/art/oracle-signal.js` using
+the same output workflow. Its red iris repeats on all six faces since
+the block supplies power in all directions. Keep the full base and lid
+when working on its corner guards and inset copper bezels.
 
 ## Pilot evidence
 

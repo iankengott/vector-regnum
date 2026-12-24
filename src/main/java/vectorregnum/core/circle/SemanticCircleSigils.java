@@ -158,7 +158,9 @@ public final class SemanticCircleSigils {
 
     /** Authored programs can combine legacy primitives; bound the combined work as well as each operand. */
     static final class Bounds {
+        /** The last effect on anything but the caster's own body. Only these can spoil what follows. */
         private SemanticInstruction previousAction;
+        private boolean selfLast;
         private double radius = 8;
         private int actions;
         private int blockReads;
@@ -170,6 +172,9 @@ public final class SemanticCircleSigils {
         private boolean barrier;
         private boolean projectile;
         private boolean filtered;
+        private boolean energy;
+        private boolean settledOnly;
+        private boolean formed;
 
         void accept(SemanticInstruction step) {
             var opcode = step.opcode();
@@ -179,6 +184,14 @@ public final class SemanticCircleSigils {
             if (rendered && opcode != EXECUTE) {
                 fail("A cosmetic contour must be the final operation");
             }
+            // Heat, light and motion can only be published last. Whatever goes with them must be reversible until then.
+            boolean lasting = !joinsEnergy(opcode);
+            boolean clash = lasting && energy || opcode == ENERGY && settledOnly;
+            energy |= opcode == ENERGY;
+            settledOnly |= lasting;
+            if (clash) {
+                fail("Heat, light and motion can share a circle with slow falling, a barrier or a slow, and nothing else");
+            }
             if (opcode == TELEPORT_CASTER) {
                 requireBlock();
                 if (!spatialPrefix) fail("Teleport must be a standalone spatial plan");
@@ -187,7 +200,7 @@ public final class SemanticCircleSigils {
             }
             if (!isSpatialAcquisitionOrModifier(opcode)) spatialPrefix = false;
             if (opcode == RAYCAST_BLOCK) {
-                if (blockAcquired || previousAction != null) {
+                if (blockAcquired || actions > 0) {
                     fail("Acquire the block target once, before any effects");
                 }
                 blockAcquired = true;
@@ -207,7 +220,9 @@ public final class SemanticCircleSigils {
                 waits += SemanticSchema.integer(step.operands(), "ticks");
                 if (waits > MAX_WAIT_TICKS) fail("Combined waits exceed 1,200 ticks");
             }
-            if (opcode == REPEAT_BOUNDED && previousAction != null) {
+            if (opcode == REPEAT_BOUNDED && selfLast) {
+                fail("Only mature crop harvest can repeat after applying an effect");
+            } else if (opcode == REPEAT_BOUNDED && previousAction != null) {
                 // Harvest repeats scan a fresh bounded patch and succeed when no crops remain.
                 // Repeating damage/impulse can invalidate its own targets after the first pass.
                 if (!isCropHarvest(previousAction)) fail("Only mature crop harvest can repeat after applying an effect");
@@ -217,15 +232,30 @@ public final class SemanticCircleSigils {
                 count(step, 1);
                 rendered = true;
             } else if (vectorregnum.core.semantic.SemanticCostModel.isRepeatableAction(opcode)) {
-                // Slow falling and the barrier buff both apply to the caster without acquiring targets.
-                if (barrier && opcode != APPLY_FEATHERFALL)
-                    fail("Only caster slow falling can share an authored barrier");
-                if (previousAction != null && !isSafeEntityPair(previousAction, opcode)) {
-                    fail("These effects cannot share a circle: the first could invalidate the second");
+                // A form is placed whole or not at all, so nothing else joins it.
+                if (opcode == CREATE_FORM && (barrier || actions > 0) || formed)
+                    fail("A created form needs a circle of its own");
+                formed = opcode == CREATE_FORM;
+                selfLast = opcode == APPLY_FEATHERFALL;
+                // An effect on the caster picks no target and can be undone, so it goes with any other.
+                if (!selfLast) {
+                    if (previousAction != null && !isSafeEntityPair(previousAction, opcode)) {
+                        fail("These effects cannot share a circle: the first could invalidate the second");
+                    }
+                    previousAction = step;
                 }
-                previousAction = step;
                 count(step, 1);
             }
+        }
+
+        /** Effects that a refused energy route can still undo, and the steps that aim or time them. */
+        static boolean joinsEnergy(SemanticOpcode opcode) {
+            return switch (opcode) {
+                case ENERGY, ORIGIN_SELF, ORIGIN_TARGET, LOOK_VECTOR, RAYCAST_BLOCK, WAIT_TICKS, SET_DURATION,
+                        SELECT_NEARBY_ENTITIES, FILTER_HOSTILE, FILTER_LIVING, SET_RADIUS, SET_MAGNITUDE, SET_TARGET_LIMIT,
+                        SHAPE_AURA, SHAPE_BARRIER, APPLY_SLOW, APPLY_FEATHERFALL, EXECUTE -> true;
+                default -> false;
+            };
         }
 
         private boolean isSafeEntityPair(SemanticInstruction first, SemanticOpcode second) {
@@ -294,6 +324,9 @@ public final class SemanticCircleSigils {
             blockReads = (int) next;
         }
     }
+
+    /** Whether a step may stand beside an energy operation in one circle. */
+    public static boolean joinsEnergy(SemanticOpcode opcode) { return Bounds.joinsEnergy(opcode); }
 
     private static void validateStep(SemanticInstruction step) {
         var operands = step.operands();

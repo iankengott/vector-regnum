@@ -8,8 +8,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -20,10 +23,12 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.Nullable;
 
 /** One of three persistent storage tiers which owns all server-side network transfer. */
-public final class ManaReservoirBlock extends BaseEntityBlock {
+public final class ManaReservoirBlock extends BaseEntityBlock implements vectorregnum.neoforge.CarvedShape {
     public static final MapCodec<ManaReservoirBlock> CODEC = simpleCodec(ManaReservoirBlock::new);
     public static final EnumProperty<ManaAffinity> AFFINITY =
             EnumProperty.create("affinity", ManaAffinity.class);
@@ -42,6 +47,9 @@ public final class ManaReservoirBlock extends BaseEntityBlock {
         this.conduitTier = conduitTier;
         registerDefaultState(stateDefinition.any().setValue(AFFINITY, ManaAffinity.ARCANE));
     }
+
+    /** A vial is glass. It has never carried a spell or taken heat from the mana beside it. */
+    @Override public boolean massive() { return tier != ManaReservoir.Tier.CRYSTAL_VIAL; }
 
     public ManaReservoir.Tier tier() {
         return tier;
@@ -78,9 +86,30 @@ public final class ManaReservoirBlock extends BaseEntityBlock {
                 ProgressionContent.MANA_RESERVOIR_ENTITY.get(), ManaReservoirBlockEntity::tick);
     }
 
+    @Override public boolean hasDynamicLightEmission(BlockState state) { return true; }
+
+    @Override
+    public int getLightEmission(BlockState state, net.minecraft.world.level.BlockGetter world, BlockPos pos) {
+        return vectorregnum.neoforge.GlowingBlocks.emission(state, world, pos);
+    }
+
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
             BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        // CONSUME on refusal, or the string would be placed against the reservoir instead.
+        if (stack.is(Items.STRING)) {
+            if (level.isClientSide()) return ItemInteractionResult.SUCCESS;
+            var store = loadedReservoir(level, pos);
+            if (!(player instanceof ServerPlayer winder) || !ManaDeviceAccess.direct(winder, level, pos, state, store))
+                return ItemInteractionResult.CONSUME;
+            if (store.stored() < ManaThreadItem.DRAWN) {
+                winder.sendSystemMessage(Component.translatable("message.vector_regnum.thread_needs", ManaThreadItem.DRAWN), true);
+                return ItemInteractionResult.CONSUME;
+            }
+            store.withdraw(ManaThreadItem.DRAWN);
+            ManaThreadItem.wind(winder, stack, pos);
+            return ItemInteractionResult.SUCCESS;
+        }
         ManaAffinity affinity = tuningAffinity(stack);
         if (affinity == null) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
@@ -130,6 +159,33 @@ public final class ManaReservoirBlock extends BaseEntityBlock {
         var chunk = server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
         return chunk != null && chunk.getBlockEntity(pos) instanceof ManaReservoirBlockEntity reservoir
                 ? reservoir : null;
+    }
+
+    /** Only a player who properly harvests a store carries its mana away. */
+    @Override
+    public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player,
+            boolean willHarvest, FluidState fluid) {
+        var reservoir = level.getBlockEntity(pos) instanceof ManaReservoirBlockEntity cell ? cell : null;
+        if (reservoir != null) reservoir.takenUp(willHarvest
+                && level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS));
+        boolean removed = super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
+        if (!removed && reservoir != null) reservoir.takenUp(false);
+        return removed;
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved) {
+        if (!state.is(next.getBlock()) && level.getBlockEntity(pos) instanceof ManaReservoirBlockEntity cell)
+            cell.spillRemains();
+        if (!state.is(next.getBlock()) && level instanceof ServerLevel world) vectorregnum.neoforge.GlowingBlocks.gone(world, pos);
+        super.onRemove(state, level, pos, next, moved);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        var held = stack.get(ProgressionContent.STORED_MANA);
+        if (held != null) level.setBlock(pos, state.setValue(AFFINITY, held.affinity().canonical()), Block.UPDATE_ALL);
     }
 
     @Override

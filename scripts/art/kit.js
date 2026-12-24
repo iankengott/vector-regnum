@@ -37,15 +37,16 @@ function rgba(value) {
 }
 
 class Tile {
-  constructor(base) {
+  constructor(base, size = SIZE) {
     rgba(base);
-    this.pixels = Array(SIZE * SIZE).fill(base);
+    this.size = size;
+    this.pixels = Array(size * size).fill(base);
   }
 
   put(x, y, color) {
-    if (![x,y].every(i => Number.isInteger(i) && i >= 0 && i < SIZE))
+    if (![x,y].every(i => Number.isInteger(i) && i >= 0 && i < this.size))
       throw new Error(`art pixel (${x},${y}) falls outside the tile`);
-    this.pixels[y * SIZE + x] = color;
+    this.pixels[y * this.size + x] = color;
     return this;
   }
 
@@ -66,13 +67,14 @@ class Tile {
   }
 
   png() {
-    const rowBytes = 1 + SIZE * 4;
-    const samples = Buffer.alloc(rowBytes * SIZE);
+    const {size} = this;
+    const rowBytes = 1 + size * 4;
+    const samples = Buffer.alloc(rowBytes * size);
     this.pixels.forEach((color,index) =>
-      rgba(color).copy(samples, (index % SIZE) * 4 + 1 + Math.floor(index / SIZE) * rowBytes));
+      rgba(color).copy(samples, (index % size) * 4 + 1 + Math.floor(index / size) * rowBytes));
     return Buffer.concat([
       Buffer.from('89504e470d0a1a0a', 'hex'),
-      chunk('IHDR', Buffer.concat([u32(SIZE), u32(SIZE), Buffer.from([8, 6, 0, 0, 0])])),
+      chunk('IHDR', Buffer.concat([u32(size), u32(size), Buffer.from([8, 6, 0, 0, 0])])),
       chunk('IDAT', zlib.deflateSync(samples)),
       chunk('IEND', Buffer.alloc(0)),
     ]);
@@ -104,7 +106,7 @@ function writer() {
   const root = path.resolve(process.env.VECTOR_REGNUM_ART_OUTPUT || path.join(__dirname, '../..'),
     'src/main/resources/assets/vector_regnum');
   function file(folder, kind, id, suffix, bytes) {
-    if (!['block','item'].includes(kind) || !SAFE.test(id)) throw new Error(`invalid art destination ${kind}/${id}`);
+    if (!['block','item','entity'].includes(kind) || !SAFE.test(id)) throw new Error(`invalid art destination ${kind}/${id}`);
     const target = path.join(root, folder, kind, id + suffix);
     fs.mkdirSync(path.dirname(target), {recursive:true});
     fs.writeFileSync(target, bytes);

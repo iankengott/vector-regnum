@@ -1,1 +1,10 @@
-{"variants":{"":{"model":"vector_regnum:block/raw_crystal_conduit"}}}
+{
+ "variants": {
+  "powered=false": {
+   "model": "vector_regnum:block/raw_crystal_conduit"
+  },
+  "powered=true": {
+   "model": "vector_regnum:block/raw_crystal_conduit_closed"
+  }
+ }
+}

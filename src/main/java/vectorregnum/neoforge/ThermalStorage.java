@@ -9,24 +9,43 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BlockTags;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import vectorregnum.core.physics.Energy;
+import vectorregnum.core.presentation.PresentationElement;
+import vectorregnum.core.presentation.PresentationParticleStyle;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
+import vectorregnum.neoforge.presentation.ServerTraces;
+import vectorregnum.neoforge.presentation.WorldSignPayload;
 
 /** Dimension-local heat. Ambient drift is lazy. Passive exchange visits at most 48 sites per tick. */
 public final class ThermalStorage extends SavedData {
+    /** How well water that boils off turns its heat into sound. Every hiss uses it. */
+    public static final float STEAM = .25F;
+
     private static final int LIMIT = 4096;
+    /** Heat nobody cast stops taking new places here, so a large network cannot crowd out spells. */
+    static final int UNCAST_LIMIT = LIMIT * 3 / 4;
+    /** Ground that a ley warms leaves half of that to conduits. */
+    static final int LEY_LIMIT = UNCAST_LIMIT / 2;
     private static final int INTERVAL = 100;
     private record Visit(long tick, long pos) implements Comparable<Visit> {
         public int compareTo(Visit other) {
@@ -37,6 +56,9 @@ public final class ThermalStorage extends SavedData {
     private record Site(String block, Energy.Cell cell, UUID owner, Visit visit) {}
     private final TreeSet<Visit> queue = new TreeSet<>();
     private final Map<Long, Site> sites = new HashMap<>();
+    private final java.util.Set<Long> arrivals = new java.util.HashSet<>();
+    private long arrivalTick = Long.MIN_VALUE;
+    private long fromLey;
     private volatile Thread copperDecisionThread;
 
     public static ThermalStorage get(ServerLevel level) {
@@ -44,16 +66,46 @@ public final class ThermalStorage extends SavedData {
                 ThermalStorage::load), "vector_regnum_thermal_v1");
     }
 
+    private static final Map<Block, Energy.Material> MATERIALS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** What a block is made of comes from block tags, so other mods and packs can say it for theirs. */
+    private static final Map<TagKey<Block>, Energy.Material> TAGS = tags(Energy.Material.COPPER, Energy.Material.GOLD,
+            Energy.Material.DIAMOND, Energy.Material.NETHERITE, Energy.Material.IRON, Energy.Material.OBSIDIAN,
+            Energy.Material.WOOD, Energy.Material.WOOL);
+
+    private static Map<TagKey<Block>, Energy.Material> tags(Energy.Material... materials) {
+        var found = new java.util.LinkedHashMap<TagKey<Block>, Energy.Material>();
+        for (var material : materials) found.put(TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(
+                VectorRegnumMod.MOD_ID, "made_of/" + material.name().toLowerCase(java.util.Locale.ROOT))), material);
+        return found;
+    }
+
     static Energy.Material material(BlockState state) {
-        if (state.isAir()) return Energy.Material.AIR;
-        if (state.is(Blocks.COPPER_BLOCK)) return Energy.Material.COPPER;
-        if (state.is(Blocks.GOLD_BLOCK)) return Energy.Material.GOLD;
-        if (state.is(Blocks.DIAMOND_BLOCK)) return Energy.Material.DIAMOND;
-        if (state.is(Blocks.NETHERITE_BLOCK)) return Energy.Material.NETHERITE;
-        if (state.is(Blocks.IRON_BLOCK)) return Energy.Material.IRON;
-        if (state.is(Blocks.OBSIDIAN)) return Energy.Material.OBSIDIAN;
-        if (state.is(BlockTags.LOGS) || state.is(BlockTags.PLANKS)) return Energy.Material.WOOD;
-        return Energy.Material.STONE;
+        if (ManaGlowBlock.empty(state)) return Energy.Material.AIR;
+        return MATERIALS.computeIfAbsent(state.getBlock(), block -> {
+            if (block == Blocks.WATER) return Energy.Material.WATER;
+            for (var entry : TAGS.entrySet()) if (block.defaultBlockState().is(entry.getKey())) return entry.getValue();
+            return Energy.Material.STONE;
+        });
+    }
+
+    @SubscribeEvent
+    public static void tagsChanged(TagsUpdatedEvent event) { MATERIALS.clear(); }
+
+    /** Heat that water on the faces of a block, or rain on its top, carries off by one visit. Negative when it warms. */
+    private static int washed(ServerLevel world, BlockPos pos, BlockState state, Energy.Cell cell) {
+        int lost = 0;
+        for (Direction side : Direction.values()) {
+            var other = pos.relative(side);
+            if (!world.hasChunkAt(other)) continue;
+            var fluid = world.getFluidState(other);
+            boolean rain = side == Direction.UP && world.isRainingAt(other);
+            if (!rain && !fluid.is(FluidTags.WATER)) continue;
+            // Water that is about to freeze or boil trades its heat in the reaction instead.
+            if (side == Direction.UP && !rain && Energy.Phase.at(cell.heat(), fluid.isSource(), false) != Energy.Phase.NONE) continue;
+            lost += Energy.diffuse(cell.withHeat(cell.heat() - lost), Energy.Cell.ambient(world.getGameTime()),
+                    material(state), Energy.Material.WATER, side.getStepY());
+        }
+        return lost;
     }
 
     private static String key(BlockState state) {
@@ -67,6 +119,22 @@ public final class ThermalStorage extends SavedData {
         Site site = sites.get(pos.asLong());
         return site == null || !site.block.equals(key(state)) ? Energy.Cell.ambient(tick) : site.cell.at(tick);
     }
+
+    /** Heat against the natural 256: 0 when frozen, 1 in ordinary ground, 4 at the limit. */
+    double warmth(BlockPos pos, BlockState state, long tick) {
+        return sites.containsKey(pos.asLong()) ? read(pos, state, tick).heat() / (double) Energy.AMBIENT : 1;
+    }
+
+    /** The eight-block cubes with a block that may be warmer or colder than its surroundings. */
+    java.util.Set<vectorregnum.core.physics.LooseManaPockets.Cell> cubes() {
+        var cubes = new java.util.HashSet<vectorregnum.core.physics.LooseManaPockets.Cell>();
+        for (long pos : sites.keySet()) cubes.add(vectorregnum.core.physics.LooseManaPockets.Cell.containing(
+                BlockPos.getX(pos), BlockPos.getY(pos), BlockPos.getZ(pos)));
+        return cubes;
+    }
+
+    /** How many blocks have a temperature of their own. */
+    public int places() { return sites.size(); }
 
     boolean room(java.util.Set<BlockPos> positions, long tick) {
         requireIdleCopper();
@@ -94,13 +162,83 @@ public final class ThermalStorage extends SavedData {
         queue.add(visit);
     }
 
+    /** Whether a cast already warmed this block during this tick. That heat has not had time to move on. */
+    boolean arrivedNow(BlockPos pos, long tick) { return tick == arrivalTick && arrivals.contains(pos.asLong()); }
+
     void write(BlockPos pos, BlockState state, Energy.Cell cell, ServerPlayer caster) {
         requireIdleCopper();
         long now = caster.serverLevel().getGameTime();
+        if (now != arrivalTick) {
+            arrivals.clear();
+            arrivalTick = now;
+        }
+        if (cell.heat() > read(pos, state, now).heat()) arrivals.add(pos.asLong());
         var prior = sites.get(pos.asLong());
         long due = prior == null || !prior.block.equals(key(state)) ? now + INTERVAL : prior.visit.tick;
         put(pos.asLong(), key(state), cell, caster.getUUID(), due);
         setDirty();
+    }
+
+    /**
+     * Warm one loaded block from a cause without an acting player. An ownerless site drifts back to
+     * ambient but never spreads or reacts, so this cannot act on a neighbour's land. Fewer than none cools it.
+     * Returns what fit.
+     */
+    int warm(ServerLevel world, BlockPos pos, int units) {
+        requireIdleCopper();
+        var chunk = world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (units == 0 || chunk == null) return 0;
+        long now = world.getGameTime();
+        var state = chunk.getBlockState(pos);
+        var prior = sites.get(pos.asLong());
+        boolean same = prior != null && prior.block.equals(key(state));
+        if (prior == null && sites.size() >= UNCAST_LIMIT) return 0;
+        var cell = read(pos, state, now);
+        int accepted = Math.clamp(units, -cell.heat(), Energy.CAPACITY - cell.heat());
+        if (accepted == 0) return 0;
+        put(pos.asLong(), key(state), cell.withHeat(cell.heat() + accepted), same ? prior.owner : null,
+                same ? prior.visit.tick : now + INTERVAL);
+        setDirty();
+        return accepted;
+    }
+
+    /** The same with heat that a natural current gives off. The ley, the world's own supply, pays one mana for each. */
+    int warmFromLey(ServerLevel world, BlockPos pos, int units) {
+        if (units <= 0 || !sites.containsKey(pos.asLong()) && sites.size() >= LEY_LIMIT) return 0;
+        int given = warm(world, pos, units);
+        fromLey += given;
+        return given;
+    }
+
+    /** What a caster did to this block has faded into the warmth of the ground. Heat nobody cast stays in place. */
+    private void release(BlockPos pos) {
+        var site = sites.get(pos.asLong());
+        if (site == null || site.owner == null) return;
+        sites.put(pos.asLong(), new Site(site.block, site.cell, null, site.visit));
+        setDirty();
+    }
+
+    /** Mana that natural currents have ever turned into heat here. */
+    long fromLey() { return fromLey; }
+
+    /** Whether this block has a temperature of its own. */
+    boolean holds(BlockPos pos) { return sites.containsKey(pos.asLong()); }
+
+    /** Takes heat out of a solid block for a caster who may change it. Insulated blocks keep theirs. Returns what left. */
+    int chill(ServerPlayer caster, BlockPos pos, java.util.function.IntUnaryOperator taken) {
+        requireIdleCopper();
+        var world = caster.serverLevel();
+        if (!world.hasChunkAt(pos)) return 0;
+        long now = world.getGameTime();
+        var state = world.getBlockState(pos);
+        var prior = sites.get(pos.asLong());
+        if (ManaGlowBlock.empty(state) || state.hasBlockEntity() || !allowed(caster, pos, state)
+                || prior != null && prior.owner != null && !prior.owner.equals(caster.getUUID())) return 0;
+        var cell = read(pos, state, now);
+        int units = cell.insulatedUntil() != 0 ? 0 : taken.applyAsInt(cell.heat());
+        if (units <= 0 || prior == null && !room(java.util.Set.of(pos), now)) return 0;
+        write(pos, state, ThermalEnvironment.react(caster, pos, cell.withHeat(cell.heat() - units)), caster);
+        return units;
     }
 
     /**
@@ -252,13 +390,30 @@ public final class ThermalStorage extends SavedData {
             setDirty();
             return;
         }
+        if (world.hasChunkAt(pos) && cell.insulatedUntil() == 0) {
+            int washed = washed(world, pos, world.getBlockState(pos), cell);
+            if (washed != 0) setDirty();
+            if (washed > 0 && cell.heat() >= Energy.CONTACT_THRESHOLD) {
+                long id = ServerTraces.sign(world, WorldSignPayload.Kind.HISSED, PresentationElement.WATER,
+                        // Steam from under water shows where it comes up.
+                        Vec3.atBottomCenterOf(pos.above()).add(0, world.getFluidState(pos.above()).getOwnHeight(), 0), Direction.UP, washed / 24.0);
+                ServerTraces.motes(world, id, Vec3.atCenterOf(pos).add(0, .6, 0), PresentationParticleStyle.CLOUD,
+                        PresentationElement.WATER, .35F, (float) Math.clamp(washed / 24.0, .1, 1), 20);
+                world.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, STEAM * vectorregnum.core.physics.Strike.loudness(washed), 1.7F);
+            }
+            cell = cell.withHeat(cell.heat() - washed);
+        }
         put(visit.pos, site.block, cell, site.owner, now + INTERVAL);
         if (site.owner == null || !world.hasChunkAt(pos)) return;
-        var owner = world.getServer().getPlayerList().getPlayer(site.owner);
+        var owner = SpellCasters.find(world.getServer(), site.owner);
         if (owner == null || !owner.isAlive() || owner.isSpectator() || owner.serverLevel() != world) return;
         var state = world.getBlockState(pos);
+        if (LeyWarmth.keeps(world, pos, state, cell.heat())) {
+            release(pos);
+            return;
+        }
         if (!allowed(owner, pos, state)) return;
-        var current = state.isAir() ? cell : ThermalEnvironment.react(owner, pos, cell);
+        var current = ManaGlowBlock.empty(state) ? cell : ThermalEnvironment.react(owner, pos, cell);
         if (current.insulatedUntil() == 0) {
             for (Direction side : Direction.values()) {
                 var other = pos.relative(side);
@@ -283,6 +438,7 @@ public final class ThermalStorage extends SavedData {
                 var next = sample.withHeat(sample.heat() + transfer);
                 // A receiver keeps its scheduled turn.
                 write(other, adjacent, next, owner);
+                if (LeyWarmth.keeps(world, other, adjacent, next.heat())) release(other);
             }
         }
         if (!current.equals(cell)) write(pos, state, current, owner);
@@ -291,12 +447,13 @@ public final class ThermalStorage extends SavedData {
     private static boolean allowed(ServerPlayer owner, BlockPos pos, BlockState state) {
         var world = owner.serverLevel();
         return !world.isOutsideBuildHeight(pos) && world.getWorldBorder().isWithinBounds(pos)
-                && (state.isAir() || state.isSolidRender(world, pos))
+                && (ManaGlowBlock.empty(state) || CarvedShape.solid(state, world, pos))
                 && SpellSecurityPolicy.canModifyBlock(owner, pos, state);
     }
 
     public static ThermalStorage load(CompoundTag tag, HolderLookup.Provider registries) {
         var storage = new ThermalStorage();
+        storage.fromLey = Math.max(0, tag.getLong("from_ley"));
         var list = tag.getList("sites", Tag.TAG_COMPOUND);
         for (int i = 0; i < Math.min(list.size(), LIMIT); i++) {
             var row = list.getCompound(i);
@@ -327,6 +484,7 @@ public final class ThermalStorage extends SavedData {
             list.add(row);
         });
         tag.put("sites", list);
+        tag.putLong("from_ley", fromLey);
         return tag;
     }
 }

@@ -44,7 +44,7 @@ import vectorregnum.core.circle.PlacedSigil;
 import vectorregnum.neoforge.automation.AutomationContent;
 import vectorregnum.neoforge.automation.AutomationRelayBlockEntity;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 /** Real owner fields and the real opted-in survival snapshot protocol, without synthetic descriptors. */
@@ -199,14 +199,14 @@ public final class FieldSightLifecycleGameTests {
                 t.assertTrue(!claimKey.equals(MultiplayerLifecycleService.key(world, sources.get(i).pig().blockPosition())),
                         "restrictions affect only the closest body");
             }
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             var claim = data.ledger().claim(claimKey, owner.player().getUUID(), "", ClaimLedger.Access.OWNER_ONLY);
             t.assertTrue(claim.accepted() && data.replace(claim.ledger()), "live exclusive owner claim revoked audience access");
         }
 
         void release() {
             if (claimKey == null || owner == null) return;
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             var ledger = data.ledger();
             var id = owner.player().getUUID();
             ledger.at(claimKey).filter(claim -> claim.owner().equals(id))
@@ -290,7 +290,7 @@ public final class FieldSightLifecycleGameTests {
                 ChannelAttributes.setPayloadSetup(connection, new NetworkPayloadSetup(Map.of(
                         ConnectionProtocol.PLAY, Map.of(
                                 TOGGLE, new NetworkChannel(TOGGLE, NeoForgeNetworking.PROTOCOL_VERSION),
-                                sight, new NetworkChannel(sight, "3")))));
+                                sight, new NetworkChannel(sight, "4")))));
                 new ServerGamePacketListenerImpl(server, connection, p, cookie) {
                     @Override public void send(CustomPacketPayload payload) {
                         if (payload instanceof FieldSight.Snapshot snapshot) heard.add(snapshot);

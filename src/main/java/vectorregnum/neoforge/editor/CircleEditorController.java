@@ -56,6 +56,19 @@ public final class CircleEditorController {
             case CircleEditorRequest.UpdateParameters update ->
                     updateParameters(update.coordinate(), update.values());
             case CircleEditorRequest.CopyHeld ignored -> statusMessage = "Checking held spell";
+            case CircleEditorRequest.OpenNested ignored -> statusMessage = "Opening nested circle";
+            case CircleEditorRequest.Resize size -> apply(editor.resize(size.rings(), size.slots()), "Page resized");
+            case CircleEditorRequest.Blank ignored -> {
+                apply(editor.replaceDraft(MagicCircle.blank()), "A blank page");
+                selected = null;
+            }
+            case CircleEditorRequest.Rename rename -> {
+                try {
+                    apply(editor.replaceDraft(editor.current().renamed(rename.name())), "Renamed");
+                } catch (IllegalArgumentException exception) {
+                    statusMessage = exception.getMessage();
+                }
+            }
             case CircleEditorRequest.Undo ignored -> undo();
             case CircleEditorRequest.Compile ignored -> refreshCompilation();
             case CircleEditorRequest.CaptureFaceAnchor ignored ->
@@ -98,6 +111,9 @@ public final class CircleEditorController {
                 selected, selectedEntry, diagnostics, editor.undoDepth() > 0,
                 bindable, statusMessage, layout);
     }
+
+    /** Nothing on the page is chosen. */
+    void deselect() { selected = null; }
 
     private void select(CircleCoordinate coordinate) {
         try {

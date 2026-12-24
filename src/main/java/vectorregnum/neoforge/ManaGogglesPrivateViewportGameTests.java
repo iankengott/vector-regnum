@@ -36,13 +36,20 @@ import vectorregnum.neoforge.ManaGogglesSight.ActionPayload;
 import vectorregnum.neoforge.ManaGogglesSight.Mode;
 import vectorregnum.neoforge.ManaGogglesSight.Snapshot;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
-import vectorregnum.neoforge.multiplayer.ClaimSavedData;
+import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 
 /** Only the Fine exclusion layer is exercised; real custody certificates are not fabricated for this fixture. */
 @GameTestHolder(VectorRegnumMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class ManaGogglesPrivateViewportGameTests {
+    // Exact readings are compared while blocks move and chunks load, so the ground's part is held still.
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "mana_goggles_private_viewport_isolated")
+    public static void holdGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).holdStill(); }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "mana_goggles_private_viewport_isolated")
+    public static void releaseGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).release(); }
+
     @GameTest(template = "empty", timeoutTicks = 96, batch = "mana_goggles_private_viewport_isolated")
     public static void actualWornFineOnlyAdmitsCurrentVisibleAirAndNeverRetainsAuthority(GameTestHelper test) {
         var rig = new Rig(test);
@@ -204,7 +211,7 @@ public final class ManaGogglesPrivateViewportGameTests {
         void withForeignClaim(Runnable action) {
             var key = MultiplayerLifecycleService.key(world, air);
             var foreign = UUID.randomUUID();
-            var data = ClaimSavedData.get(world);
+            var data = SpellGroundTrial.get(world);
             var claim = data.ledger().claim(key, foreign, "", ClaimLedger.Access.OWNER_ONLY);
             test.assertTrue(claim.accepted() && data.replace(claim.ledger()), "genuine foreign claim");
             try { action.run(); }

@@ -25,7 +25,10 @@ Their use is limited to those material forms; all persistent Vector-Regnum
 blocks and registered item icons use the original namespaced art in
 `assets/vector_regnum`.
 
-Run the generator from the repository root after changing its source:
+**Don't run it into the repository any more.** Most of these textures were deleted on
+2026-12-23, after the [priority 36 models](priority36/README.md) replaced them, and the
+generator would bring them back. The same goes for the foundry generators in `scripts/art/`
+whose models were replaced. It used to run like this:
 
 ```bash
 node scripts/generate-priority29-art.js

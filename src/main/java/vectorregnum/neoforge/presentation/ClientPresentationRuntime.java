@@ -13,6 +13,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -26,6 +27,7 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import org.joml.Vector3f;
 import vectorregnum.core.presentation.PresentationAccessibility;
 import vectorregnum.core.presentation.PresentationAccessibilityCodec;
 import vectorregnum.core.presentation.PresentationCueKind;
@@ -69,6 +71,14 @@ public final class ClientPresentationRuntime {
         return particle;
     }
 
+    /** A few sparks, where there is no Veil to draw better ones. */
+    public static void spark(Minecraft client, Vec3 at) {
+        if (client.level == null || accessibility.reducedMotion() || accessibility.photosensitive()) return;
+        var random = client.level.random;
+        for (int i = 0; i < 4; i++) ActiveCue.add(client, ParticleTypes.ELECTRIC_SPARK, at,
+                (random.nextDouble() - .5) * .3, random.nextDouble() * .2, (random.nextDouble() - .5) * .3);
+    }
+
     /** Registers every client-bound presentation payload. */
     public static void register(PayloadRegistrar registrar) {
         registrar.playToClient(PresentationStartPayload.TYPE, PresentationStartPayload.CODEC,
@@ -81,18 +91,36 @@ public final class ClientPresentationRuntime {
                         ClientPresentationRuntime::handleCirclePreviewPayload);
         registrar.optional().versioned(SettledImpactPayload.VERSION)
                 .playToClient(SettledImpactPayload.TYPE, SettledImpactPayload.CODEC,
-                        (payload, context) -> context.enqueueWork(() -> ClientSettledImpact.start(payload)));
+                        (payload, context) -> context.enqueueWork(() -> ClientSettledImpact.start(payload)))
+                .playToClient(CastStagePayload.TYPE, CastStagePayload.CODEC,
+                        (payload, context) -> context.enqueueWork(() -> {
+                            vectorregnum.neoforge.channel.CastingGestures.stage(payload);
+                            ClientCasts.stage(payload);
+                            ClientSettledImpactAudio.fly(payload);
+                        }))
+                .playToClient(SpellLinkPayload.TYPE, SpellLinkPayload.CODEC,
+                        (payload, context) -> context.enqueueWork(() -> ClientLinks.start(payload)))
+                .playToClient(SpellAuraPayload.TYPE, SpellAuraPayload.CODEC,
+                        (payload, context) -> context.enqueueWork(() -> ClientRings.start(payload)))
+                .playToClient(SpellBurstPayload.TYPE, SpellBurstPayload.CODEC,
+                        (payload, context) -> context.enqueueWork(() -> ClientBursts.start(payload)))
+                .playToClient(WorldSignPayload.TYPE, WorldSignPayload.CODEC,
+                        (payload, context) -> context.enqueueWork(() -> ClientSigns.start(payload)));
     }
 
     public static void initialize() {
         if (initialized) return;
         initialized = true;
+        NeoForge.EVENT_BUS.addListener(vectorregnum.neoforge.channel.CastingGestures::tick);
         loadAccessibility();
         OptionalPresentationBackend.initialize();
         NeoForge.EVENT_BUS.addListener(ClientPresentationRuntime::onClientTick);
         NeoForge.EVENT_BUS.addListener(ClientHeatFlows::render);
         NeoForge.EVENT_BUS.addListener(ClientMotionTrails::render);
+        NeoForge.EVENT_BUS.addListener(ClientSensedMarks::render);
         NeoForge.EVENT_BUS.addListener(ClientOpticalBeams::render);
+        NeoForge.EVENT_BUS.addListener(ClientDrawnCircles::render);
+        NeoForge.EVENT_BUS.addListener(ClientDrawnEffects::render);
         NeoForge.EVENT_BUS.addListener(ClientPresentationRuntime::onRenderGui);
         NeoForge.EVENT_BUS.addListener(ClientPresentationRuntime::onClientLoggingOut);
     }
@@ -108,8 +136,15 @@ public final class ClientPresentationRuntime {
     private static void handleTracePayload(PresentationTracePayload payload,
             IPayloadContext ignored) {
         try {
+            if (ClientCasts.flies(payload.instanceId()) || ClientLinks.draws(payload.instanceId()) || ClientRings.draws(payload.instanceId())
+                    || ClientBursts.draws(payload.instanceId()) || ClientSigns.draws(payload.instanceId())) return;
             if (payload.kind() == vectorregnum.core.presentation.PresentationTraceKind.OPTICAL) {
                 ClientOpticalBeams.start(payload);
+                return;
+            }
+            if (payload.kind() == vectorregnum.core.presentation.PresentationTraceKind.SENSED_BODY
+                    || payload.kind() == vectorregnum.core.presentation.PresentationTraceKind.SENSED_BLOCK) {
+                ClientSensedMarks.start(payload);
                 return;
             }
             if (payload.kind() == vectorregnum.core.presentation.PresentationTraceKind.MOTION) {
@@ -145,11 +180,12 @@ public final class ClientPresentationRuntime {
     static void spawnSynthesizedCue(TraceCueFactory.SynthesizedCue cue) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return;
-        if (ACTIVE_CUES.size() >= MAX_ACTIVE_CUES) return;
         PresentationLod lod = PresentationLod.select(
                 client.player.position().distanceTo(cue.point()), accessibility.quality());
-        if (!lod.renders(cue.instruction())) return;
-        Instance instance = new Instance(cue.program(), cue.origin(), cue.direction());
+        if (!lod.renders(cue.instruction()) || ClientMotes.takes(cue.instruction(), cue.origin(), cue.direction(), cue.point(), cue.program().deterministicSeed())
+                || !cueRoom(cue.point())) return;
+        // Never listed in INSTANCES, so nobody has to be named as its caster.
+        Instance instance = new Instance(null, cue.program(), cue.origin(), cue.direction());
         ACTIVE_CUES.add(new ActiveCue(nextCueId++, instance, cue.instruction(), cue.point(),
                 lod, new SplittableRandom(cue.program().deterministicSeed()
                         ^ cue.instruction().rendererId().hashCode())));
@@ -165,6 +201,11 @@ public final class ClientPresentationRuntime {
 
     private static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut ignored) {
         clear();
+    }
+
+    public static void registerShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) {
+        ClientDrawnCircles.register(event);
+        ClientDrawnEffects.register(event);
     }
 
     public static PresentationAccessibility accessibility() { return accessibility; }
@@ -202,13 +243,11 @@ public final class ClientPresentationRuntime {
     private static void start(PresentationStartPayload payload) {
         try {
             PresentationProgram program = PresentationProgramCodec.decode(payload.encodedProgram());
-            if (INSTANCES.size() >= MAX_INSTANCES) {
-                Iterator<Long> iterator = INSTANCES.keySet().iterator();
-                if (iterator.hasNext()) { removeInstance(iterator.next()); }
-            }
             Vec3 origin = new Vec3(payload.originX(), payload.originY(), payload.originZ());
+            if (!NearestFirst.room(INSTANCES.values(), MAX_INSTANCES, NearestFirst.distance(origin),
+                    held -> NearestFirst.distance(held.origin), ClientPresentationRuntime::endCues)) return;
             Vec3 direction = new Vec3(payload.directionX(), payload.directionY(), payload.directionZ());
-            Instance instance = new Instance(program, origin,
+            Instance instance = new Instance(payload.casterId(), program, origin,
                     direction.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : direction.normalize());
             INSTANCES.put(payload.instanceId(), instance);
             enqueue(instance, new PresentationSignal(0, 0, PresentationTrigger.Kind.CAST,
@@ -217,6 +256,12 @@ public final class ClientPresentationRuntime {
         } catch (RuntimeException ignored) {
             // Invalid remote presentation data is discarded and cannot affect play.
         }
+    }
+
+    /** Whether this caster's spell runs, or ended less than a second ago. A lost ending is forgotten in time. */
+    public static boolean casting(java.util.UUID caster) {
+        for (var held : INSTANCES.values()) if (held.caster.equals(caster) && held.terminalAge < 20 && held.age < 200) return true;
+        return false;
     }
 
     private static void signal(PresentationSignalPayload payload) {
@@ -237,13 +282,21 @@ public final class ClientPresentationRuntime {
         PresentationLod lod = PresentationLod.select(client.player.position().distanceTo(point),
                 accessibility.quality());
         for (PresentationInstruction instruction : instance.program.instructions()) {
-            if (!signal.matches(instruction) || !lod.renders(instruction)) continue;
-            if (ACTIVE_CUES.size() >= MAX_ACTIVE_CUES) break;
+            if (!signal.matches(instruction) || !lod.renders(instruction) || drawnAsLink(instruction.rendererId())) continue;
+            if (ClientMotes.takes(instruction, instance.origin, instance.direction, point, instance.program.deterministicSeed() ^ signal.sequence())) continue;
+            if (!cueRoom(point)) break;
             ACTIVE_CUES.add(new ActiveCue(nextCueId++, instance, instruction, point, lod,
                     new SplittableRandom(instance.program.deterministicSeed()
                             ^ signal.sequence() * 0x9E3779B97F4A7C15L
                             ^ instruction.rendererId().hashCode())));
         }
+    }
+
+    /** A jump, a push and a hold are drawn from what the server says it did, not from what the spell was meant to do. */
+    private static boolean drawnAsLink(String renderer) {
+        if (!renderer.contains("teleport_") && !renderer.contains("vector_motion") && !renderer.contains("redstone_pulse")) return false;
+        var connection = Minecraft.getInstance().getConnection();
+        return ClientDrawnEffects.available() && connection != null && connection.hasChannel(SpellLinkPayload.TYPE);
     }
 
     private static void tick(Minecraft client) {
@@ -257,6 +310,7 @@ public final class ClientPresentationRuntime {
         Iterator<Instance> instances = INSTANCES.values().iterator();
         while (instances.hasNext()) {
             Instance instance = instances.next();
+            instance.age++;
             if (instance.terminalAge >= 0 && ++instance.terminalAge > 60) instances.remove();
         }
     }
@@ -268,13 +322,23 @@ public final class ClientPresentationRuntime {
         ClientCirclePreviews.clear();
         ClientHeatFlows.clear();
         ClientMotionTrails.clear();
+        ClientSensedMarks.clear();
         ClientOpticalBeams.clear();
+        ClientCasts.clear();
+        ClientLinks.clear();
+        ClientMotes.clear();
+        ClientRings.clear();
+        ClientBursts.clear();
+        ClientSigns.clear();
         OptionalPresentationBackend.clear();
     }
 
-    private static void removeInstance(long instanceId) {
-        Instance removed = INSTANCES.remove(instanceId);
-        if (removed == null) return;
+    private static boolean cueRoom(Vec3 point) {
+        return NearestFirst.room(ACTIVE_CUES, MAX_ACTIVE_CUES, NearestFirst.distance(point),
+                cue -> NearestFirst.distance(cue.point), ActiveCue::endBackend);
+    }
+
+    private static void endCues(Instance removed) {
         Iterator<ActiveCue> cues = ACTIVE_CUES.iterator();
         while (cues.hasNext()) {
             ActiveCue cue = cues.next();
@@ -353,14 +417,20 @@ public final class ClientPresentationRuntime {
         return Math.clamp((int) Math.round(value * 255), 0, 255);
     }
 
+    /** One still dot, for looks that have no cue of their own. */
+    static void dot(ParticleOptions particle, Vec3 point) { ActiveCue.add(Minecraft.getInstance(), particle, point, 0, 0, 0); }
+
     private static final class Instance {
+        private final java.util.UUID caster;
         private final PresentationProgram program;
         private final Vec3 origin;
         private final Vec3 direction;
+        private int age;
         private long lastSequence = -1;
         private int terminalAge = -1;
 
-        private Instance(PresentationProgram program, Vec3 origin, Vec3 direction) {
+        private Instance(java.util.UUID caster, PresentationProgram program, Vec3 origin, Vec3 direction) {
+            this.caster = caster;
             this.program = program; this.origin = origin; this.direction = direction;
         }
     }
@@ -428,16 +498,28 @@ public final class ClientPresentationRuntime {
             ParticleOptions primary = particle(style, element);
             if (instruction.truthLayer()) primary = truthParticle(primary, accessibility);
             if (accessibility.reducedMotion() && !instruction.truthLayer()) return;
+            if (parameter(TraceCueFactory.STILL, 0) >= .5) {
+                // Glyphs drift, so among the marks of a diagram they hide more than they show.
+                if (OptionalPresentationBackend.drawsMarks()) return;
+                if (!OptionalPresentationBackend.veilActive()) {
+                    // Dust stays where it is put, so accessible modes keep it too.
+                    if (localAge % 6 == 0) stillMarks(client, element, style);
+                    return;
+                }
+            }
             double radius = Math.clamp(parameter("radius", 2), .5, 32);
             double progress = (localAge + 1.0) / duration;
             String renderer = instruction.rendererId();
             if (renderer.contains("invocation_circle") || renderer.contains("selection_boundary")
                     || renderer.contains("barrier") || renderer.contains("aura")
                     || renderer.contains("trace/ring")) {
-                double shownRadius = renderer.contains("invocation") ? .75 : radius;
+                // A nested circle of a diagram may be smaller than any other ring.
+                double shownRadius = renderer.contains("invocation") ? .75
+                        : parameter(TraceCueFactory.STILL, 0) >= .5 ? parameter("radius", radius) : radius;
                 Vec3 right = axisParameter("axis_r", null);
                 Vec3 up = axisParameter("axis_u", right == null ? new Vec3(0, 0, 1) : null);
-                ring(client, point.add(0, -.35, 0), shownRadius * Math.min(1, progress * 2),
+                // What spreads evenly covers ground evenly, so its edge gets slower.
+                ring(client, point.add(0, -.35, 0), shownRadius * Math.sqrt(Math.min(1, progress * 2)),
                         primary, Math.max(8, count * 6), right, up);
             } else if (renderer.contains("raycast") || renderer.contains("projectile")
                     || renderer.contains("vector_motion") || renderer.contains("redstone_pulse")
@@ -462,7 +544,11 @@ public final class ClientPresentationRuntime {
                             -offset.z * .06);
                 }
             } else {
-                for (int index = 0; index < count; index++) {
+                // Weak steam is little steam. The first one always shows, so that nothing goes unseen.
+                double many = renderer.contains("trace/motes") ? count * instruction.intensity() : count;
+                int motes = (int) many + (random.nextDouble() < many % 1 ? 1 : 0);
+                if (localAge == 0) motes = Math.max(1, motes);
+                for (int index = 0; index < motes; index++) {
                     Vec3 offset = randomOffset(Math.min(radius, .4 + radius * progress));
                     ParticleOptions effect = renderer.contains("dust")
                             || renderer.contains("material") ? ParticleTypes.CLOUD : primary;
@@ -473,6 +559,32 @@ public final class ClientPresentationRuntime {
             }
             if (instruction.cueKind() == PresentationCueKind.LIGHT && localAge % 4 == 0) {
                 add(client, ParticleTypes.END_ROD, point, 0, .01, 0);
+            }
+        }
+
+        /** A diagram's points and lines, in the plane and at the size the server described. */
+        private void stillMarks(Minecraft client, PresentationElement element, PresentationParticleStyle style) {
+            // The color names the element, so it does not fade with the decorative color setting.
+            float[] ink = ElementInk.of(element, 1);
+            double radius = parameter("radius", .5);
+            Vec3 right = axisParameter("axis_r", null);
+            // Marks of a nested circle shrink with it, or they would run together.
+            double size = Math.clamp(radius * (right != null ? 1.8 : 18), .25, .9);
+            var dust = new DustParticleOptions(new Vector3f(ink[0], ink[1], ink[2]), (float) size);
+            if (right != null) {
+                ring(client, point, radius, dust, Math.clamp((int) Math.ceil(radius * 14), 10, 40),
+                        right, axisParameter("axis_u", new Vec3(0, 1, 0)));
+            } else if (instruction.cueKind() == PresentationCueKind.BEAM) {
+                double length = parameter("length", 1);
+                line(client, instance.origin, instance.origin.add(instance.direction.scale(length)),
+                        dust, Math.clamp((int) Math.ceil(length * 6), 3, 16));
+            } else if (style == PresentationParticleStyle.LARGE_SMOKE) {
+                add(client, ParticleTypes.SMOKE, point, 0, .01, 0);
+            } else {
+                int marks = instruction.rendererId().contains("trace/burst") ? 4 : 1;
+                for (int index = 0; index < marks; index++) {
+                    add(client, dust, marks == 1 ? point : point.add(randomOffset(radius * .6)), 0, 0, 0);
+                }
             }
         }
 
@@ -605,6 +717,9 @@ public final class ClientPresentationRuntime {
             // backend only the enchanting-table truth cue may pass; every other
             // family is owned by Quasar motifs in the backend.
             if (!VanillaParticleAllowlist.mayEmit(particle)) return;
+            // One vanilla blast puff is up to four blocks wide. Right before the eyes it would be a flash over the whole screen.
+            if ((particle == ParticleTypes.EXPLOSION || particle == ParticleTypes.EXPLOSION_EMITTER)
+                    && client.gameRenderer.getMainCamera().getPosition().distanceToSqr(point) < 25) particle = ParticleTypes.POOF;
             if (client.level != null) client.level.addParticle(particle, point.x, point.y, point.z,
                     velocityX, velocityY, velocityZ);
         }

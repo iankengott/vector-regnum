@@ -30,23 +30,23 @@ grep -Fq '27. [x] **Versioned SMP integration API.**' \
     ROADMAP.md || die 'ROADMAP.md does not mark priority 27 complete'
 grep -Fq '28. [x] **Configuration, balance, profiling, abuse, and compatibility.**' \
     ROADMAP.md || die 'ROADMAP.md does not mark priority 28 complete'
-grep -Fq '29. [x] Release packaging:' ROADMAP.md \
+grep -Eq '^29\. \[x\] ' ROADMAP.md \
     || die 'ROADMAP.md does not mark priority 29 complete'
-grep -Fq '30. [x] Create a public showcase' ROADMAP.md \
+grep -Eq '^30\. \[x\] ' ROADMAP.md \
     || die 'ROADMAP.md does not mark priority 30 complete'
 for guide in field_manual field_manual_es_es; do
     grep -Fq '"version": 16' "src/main/resources/assets/vector_regnum/guide/$guide.json" \
         || die "Field Manual $guide does not match the development guide version"
 done
-grep -Fq '353 passing JUnit tests and' AGENTS.md \
-    || die 'AGENTS.md does not record the current priority-29 test totals'
-grep -Fq 'Priority 30a (Modrinth publication) is the first unfinished canonical item.' AGENTS.md \
-    || die 'AGENTS.md does not identify priority 30a as the next work'
+grep -Fq 'Priority 30a remains on' AGENTS.md \
+    || die 'AGENTS.md does not record that priority 30a is on hold'
 
-grep -Fq '**Execution-host policy (Ian, 2026-08-27):** Hermes is the default' \
-    AGENTS.md || die 'AGENTS.md lost the Hermes-first, approval-gated NixOS policy'
-grep -Fq 'Use OpenAI Codex subagents only' AGENTS.md \
-    || die 'AGENTS.md lost the OpenAI Luna-max subagent policy'
+grep -Fq '**Execution host (Ian, 2026-12-23).**' \
+    AGENTS.md || die 'AGENTS.md lost the NixOS execution-host policy'
+[[ -x scripts/local-test.sh ]] || die 'the local test runner is missing or not executable'
+for assignment in 'Opus 5.6 for audio design' 'Astra for 3D' 'Opus 5.6 and Astra for video editing' 'Sonnet 5.6 or Gemini 4 Neon'; do
+    grep -Fq "$assignment" AGENTS.md || die "Missing model preference in AGENTS.md: $assignment"
+done
 
 [[ -x scripts/hermes-diff-check.sh ]] \
     || die 'Hermes overlay diff checker is missing or not executable'
@@ -156,5 +156,5 @@ for stale_claim in "${STALE_CLAIMS[@]}"; do
     fi
 done
 
-printf 'HANDOFF_DOCS_OK priority20a=complete priority21=complete priority22=complete priority23=complete priority24=complete priority25=complete priority26=complete priority27=complete priority28=complete priority29=complete priority30=complete priority30a=next hermes_first=true luna_max=true checked_files=%d\n' \
+printf 'HANDOFF_DOCS_OK priority20a=complete priority21=complete priority22=complete priority23=complete priority24=complete priority25=complete priority26=complete priority27=complete priority28=complete priority29=complete priority30=complete priority30a=on_hold execution_host=nixos model_preferences=true checked_files=%d\n' \
     "${#LIVE_HANDOFF_DOCS[@]}"

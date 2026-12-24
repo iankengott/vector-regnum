@@ -55,6 +55,28 @@ public final class CompiledSpell {
         return totalManaCost;
     }
 
+    /** What of the price goes into the strike: what heats or lifts it, shapes it, widens it and makes it stronger. */
+    public double strikeEnergy() { return strikeEnergy(sourceSize); }
+
+    /** The same for what comes before one sigil. */
+    double strikeEnergy(int before) {
+        return instructions.stream().filter(instruction -> instruction.sourceIndex() < before && strikes(instruction))
+                .mapToDouble(Instruction::manaCost).sum();
+    }
+
+    private static boolean strikes(Instruction instruction) {
+        return switch (instruction.opcode()) {
+            case APPLY_ELEMENT, RESOLVE_SHAPE, EXPAND_AREA, AMPLIFY -> true;
+            case SET_ORIGIN, SET_VECTOR, EXECUTE_EFFECT, FAULT -> false;
+        };
+    }
+
+    /** What a spell that came apart at this sigil had used by then. A strike that never left has used nothing. */
+    public double usedBefore(int sourceIndex, boolean released) {
+        return instructions.stream().filter(instruction -> instruction.sourceIndex() < sourceIndex && (released || !strikes(instruction)))
+                .mapToDouble(Instruction::manaCost).sum();
+    }
+
     public long totalComplexity() {
         return totalComplexity;
     }

@@ -180,7 +180,11 @@ public final class SurvivalLibraryUtilityGameTests {
                     t.setBlock(new BlockPos(3, 3, 4), Blocks.STONE);
                     t.assertTrue(p.hasLineOfSight(seen) && !p.hasLineOfSight(hidden), "fixture owns both a seen and truly screened ordinary living target");
                 }
-                case "ore_resonance" -> t.setBlock(ORE, Blocks.DIAMOND_ORE);
+                case "ore_resonance" -> {
+                    // More ore than one cast may show, farther away and read before the near one.
+                    for (int i = 0; i < 40; i++) t.setBlock(new BlockPos(i % 8, 7, i / 8), Blocks.COAL_ORE);
+                    t.setBlock(ORE, Blocks.DIAMOND_ORE);
+                }
                 default -> throw new IllegalArgumentException(id);
             }
         }
@@ -204,28 +208,29 @@ public final class SurvivalLibraryUtilityGameTests {
                     t.assertBlockPresent(Blocks.DIRT, AIM.south());
                 }
                 case "life_sense" -> {
-                    var points = requirePrivateTrace(12);
+                    var points = requirePrivateTrace(PresentationTraceKind.SENSED_BODY);
                     t.assertTrue(includes(points, seen.getBoundingBox().getCenter()), "outline contains the real visible living target");
                     t.assertTrue(!includes(points, hidden.getBoundingBox().getCenter()), "the obstructed body was never sent to the caster");
                     t.assertTrue(seen.isAlive() && hidden.isAlive(), "outline is perception, not a world mutation");
                 }
                 case "ore_resonance" -> {
-                    var points = requirePrivateTrace(14);
-                    t.assertTrue(includes(points, Vec3.atCenterOf(t.absolutePos(ORE))), "vein trace reported the actual ore position");
+                    var points = requirePrivateTrace(PresentationTraceKind.SENSED_BLOCK);
+                    t.assertTrue(includes(points, Vec3.atCenterOf(t.absolutePos(ORE))), "the nearest ore is among those shown");
+                    t.assertValueEqual(32, points.size(), "one cast shows at most 32");
                     t.assertBlockPresent(Blocks.DIAMOND_ORE, ORE);
                 }
                 default -> throw new IllegalArgumentException(id);
             }
         }
 
-        private List<Vec3> requirePrivateTrace(int duration) {
+        private List<Vec3> requirePrivateTrace(PresentationTraceKind kind) {
             List<Vec3> points = new ArrayList<>();
-            for (var trace : reader.traces().stream().filter(value -> detectionTrace(value, duration)).toList()) {
+            for (var trace : reader.traces().stream().filter(value -> detectionTrace(value, kind)).toList()) {
                 points.add(new Vec3(trace.x(), trace.y(), trace.z()));
                 for (var point : trace.extraPoints()) points.add(new Vec3(point[0], point[1], point[2]));
             }
             t.assertTrue(!points.isEmpty(), "actual private detection trace received by the caster");
-            t.assertTrue(author.traces().stream().noneMatch(trace -> detectionTrace(trace, duration)),
+            t.assertTrue(author.traces().stream().noneMatch(trace -> detectionTrace(trace, kind)),
                     "a connected nearby bystander did not receive the detection result");
             return points;
         }
@@ -250,10 +255,9 @@ public final class SurvivalLibraryUtilityGameTests {
         }
     }
 
-    private static boolean detectionTrace(PresentationTracePayload trace, int duration) {
-        return trace.kind() == PresentationTraceKind.BURST && trace.style() == PresentationParticleStyle.SPARK
-                && trace.element() == PresentationElement.ARCANE && trace.durationTicks() == duration
-                && trace.radius() == .35f;
+    private static boolean detectionTrace(PresentationTracePayload trace, PresentationTraceKind kind) {
+        return trace.kind() == kind && trace.style() == PresentationParticleStyle.SPARK
+                && trace.element() == PresentationElement.ARCANE && trace.durationTicks() == 100;
     }
 
     private static boolean includes(List<Vec3> points, Vec3 target) {

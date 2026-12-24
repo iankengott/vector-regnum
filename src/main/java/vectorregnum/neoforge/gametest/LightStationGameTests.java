@@ -49,8 +49,8 @@ public final class LightStationGameTests {
         test.assertBlockPresent(Blocks.GLASS, window(CLEAR));
         test.assertBlockPresent(Blocks.BLUE_STAINED_GLASS, window(BLUE));
         test.assertBlockPresent(Blocks.IRON_BLOCK, window(MIRROR));
-        test.assertBlockPresent(Blocks.STONE_BRICKS, stop(CLEAR));
-        test.assertBlockPresent(Blocks.STONE_BRICKS, stop(BLUE));
+        test.assertBlockPresent(Blocks.QUARTZ_BRICKS, stop(CLEAR));
+        test.assertBlockPresent(Blocks.QUARTZ_BRICKS, stop(BLUE));
         test.assertBlockPresent(Blocks.AIR, end(CLEAR));
         test.assertBlockPresent(Blocks.AIR, end(BLUE));
         test.assertValueEqual(sign(test, new BlockPos(1, 2, 0)),
@@ -191,7 +191,7 @@ public final class LightStationGameTests {
 
     private static void assertBackstops(GameTestHelper test) {
         for (int lane : new int[]{CLEAR, BLUE}) {
-            test.assertBlockPresent(Blocks.STONE_BRICKS, stop(lane));
+            test.assertBlockPresent(Blocks.QUARTZ_BRICKS, stop(lane));
             test.assertBlockNotPresent(TemporarySpellContent.mageLight(), stop(lane).south());
         }
         test.assertBlockPresent(Blocks.GLASS, window(CLEAR));

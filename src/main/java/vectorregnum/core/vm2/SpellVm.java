@@ -251,12 +251,12 @@ public final class SpellVm {
             case SET_DURATION -> { durationTicks = instruction.argument(); branch.instructionPointer++; }
             case SELECT_RADIUS -> select(branch, instruction);
             case RAYCAST_ENTITIES -> raycast(branch, instruction);
-            case IMPULSE -> emitImpulse(branch, effects);
-            case ACCELERATION -> emitAcceleration(branch, effects);
+            case IMPULSE -> emitImpulse(branch, instruction, effects);
+            case ACCELERATION -> emitAcceleration(branch, instruction, effects);
             case DAMPING -> emitDamping(branch, effects);
-            case FOLLOW_PATH -> emitPath(branch, effects);
-            case MOVE_TOWARD -> emitMove(branch, effects);
-            case KEEP_DISTANCE -> emitKeepDistance(branch, effects);
+            case FOLLOW_PATH -> emitPath(branch, instruction, effects);
+            case MOVE_TOWARD -> emitMove(branch, instruction, effects);
+            case KEEP_DISTANCE -> emitKeepDistance(branch, instruction, effects);
             case SEMANTIC -> {
                 emit(new WorldEffect.SemanticStep(instruction.semantic()), effects);
                 branch.instructionPointer++;
@@ -420,19 +420,19 @@ public final class SpellVm {
         branch.instructionPointer++;
     }
 
-    private void emitImpulse(BranchState branch, List<WorldEffect> effects) {
+    private void emitImpulse(BranchState branch, Instruction instruction, List<WorldEffect> effects) {
         Vector3 value = vector(peek(0));
         String entity = entityId(peek(1));
         replace(2);
-        emit(new WorldEffect.Impulse(entity, value, durationTicks), effects);
+        emit(new WorldEffect.Impulse(entity, value, instruction.energy(), durationTicks), effects);
         branch.instructionPointer++;
     }
 
-    private void emitAcceleration(BranchState branch, List<WorldEffect> effects) {
+    private void emitAcceleration(BranchState branch, Instruction instruction, List<WorldEffect> effects) {
         Vector3 value = vector(peek(0));
         String entity = entityId(peek(1));
         replace(2);
-        emit(new WorldEffect.Acceleration(entity, value, durationTicks), effects);
+        emit(new WorldEffect.Acceleration(entity, value, instruction.energy(), durationTicks), effects);
         branch.instructionPointer++;
     }
 
@@ -447,7 +447,7 @@ public final class SpellVm {
         branch.instructionPointer++;
     }
 
-    private void emitPath(BranchState branch, List<WorldEffect> effects) {
+    private void emitPath(BranchState branch, Instruction instruction, List<WorldEffect> effects) {
         double speed = positive(peek(0), "path speed");
         ListValue path = expect(ListValue.class, peek(1));
         String entity = entityId(peek(2));
@@ -459,20 +459,20 @@ public final class SpellVm {
         }).toList();
         if (points.isEmpty()) throw authored(VmFault.Code.INVALID_PATH, "path is empty");
         replace(3);
-        emit(new WorldEffect.FollowPath(entity, points, speed, durationTicks), effects);
+        emit(new WorldEffect.FollowPath(entity, points, speed, instruction.energy(), durationTicks), effects);
         branch.instructionPointer++;
     }
 
-    private void emitMove(BranchState branch, List<WorldEffect> effects) {
+    private void emitMove(BranchState branch, Instruction instruction, List<WorldEffect> effects) {
         double speed = positive(peek(0), "move speed");
         Vector3 target = point(peek(1));
         String entity = entityId(peek(2));
         replace(3);
-        emit(new WorldEffect.MoveToward(entity, target, speed, durationTicks), effects);
+        emit(new WorldEffect.MoveToward(entity, target, speed, instruction.energy(), durationTicks), effects);
         branch.instructionPointer++;
     }
 
-    private void emitKeepDistance(BranchState branch, List<WorldEffect> effects) {
+    private void emitKeepDistance(BranchState branch, Instruction instruction, List<WorldEffect> effects) {
         double distance = expect(NumberValue.class, peek(0)).value();
         String target = entityId(peek(1));
         String entity = entityId(peek(2));
@@ -480,7 +480,7 @@ public final class SpellVm {
             throw authored(VmFault.Code.TYPE_MISMATCH, "distance cannot be negative");
         }
         replace(3);
-        emit(new WorldEffect.KeepDistance(entity, target, distance, durationTicks), effects);
+        emit(new WorldEffect.KeepDistance(entity, target, distance, instruction.energy(), durationTicks), effects);
         branch.instructionPointer++;
     }
 

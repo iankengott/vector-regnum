@@ -154,6 +154,28 @@ class MagicCircleAuthoringTest {
                 sigil(1, 0, "EXECUTE")));
     }
 
+    @Test
+    void aPageCanBeRedrawnWiderButNeverOverItsOwnSigils() {
+        var editor = new CircleEditorSession(MagicCircle.empty("page", "Page", 3, 8));
+        editor.place(new CircleCoordinate(1, 5), "EXECUTE");
+        assertTrue(editor.resize(3, 32).changed());
+        assertEquals(32, editor.current().slotsPerRing());
+        assertEquals(new CircleCoordinate(1, 5), editor.current().sigils().getFirst().coordinate());
+        assertEquals("SAME_SIZE", editor.resize(3, 32).diagnostics().getFirst().code());
+        for (int[] small : new int[][] {{1, 8}, {3, 5}}) {
+            var refused = editor.resize(small[0], small[1]);
+            assertFalse(refused.changed());
+            assertEquals("SIGIL_IN_THE_WAY", refused.diagnostics().getFirst().code());
+        }
+        for (int[] wrong : new int[][] {{0, 8}, {17, 8}, {3, 65}}) {
+            assertFalse(editor.resize(wrong[0], wrong[1]).changed());
+        }
+        assertTrue(editor.resize(2, 6).changed());
+        editor.undo();
+        editor.undo();
+        assertEquals(8, editor.current().slotsPerRing());
+    }
+
     private static PlacedSigil sigil(int ring, int slot, String type, CircleValue... parameters) {
         return new PlacedSigil(new CircleCoordinate(ring, slot), type, List.of(parameters));
     }

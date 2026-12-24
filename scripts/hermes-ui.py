@@ -23,10 +23,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
     key = sub.add_parser('key')
-    key.add_argument('name', choices=['Escape', 'Return', 'BackSpace', 'F1', 'F2', 'F3', 'F5', 'F11',
-                                    'e', 'v', 'k', 'o', 'l', 't', 'j', 'g', 'Shift+g', 'Tab', 'space', 'w', 'a', 's', 'd', 'q',
+    key.add_argument('name', choices=['Escape', 'Return', 'BackSpace', 'Page_Up', 'Page_Down', 'Home', 'End', 'F1', 'F2', 'F3', 'F5', 'F11',
+                                    'Up', 'Down', 'Left', 'Right', 'Delete', 'Ctrl+z', 'Ctrl+f', 'Shift+Return', 'Shift+Tab',
+                                    'minus', 'equal', '0', 'e', 'v', 'k', 'o', 'l', 't', 'j', 'g', 'Shift+g', 'Tab', 'space', 'w', 'a', 's', 'd', 'q',
                                     '1', '2', '3', '4', '5', '6', '7', '8', '9'])
     sub.add_parser('use-held', help='right click at the verified Minecraft crosshair without moving the cursor')
+    crouch = sub.add_parser('crouch', help='hold sneak for up to five seconds')
+    crouch.add_argument('seconds', type=float)
+    crouch.add_argument('--use', action='store_true', help='right click once while sneaking')
+    mine = sub.add_parser('mine', help='hold attack at the crosshair for up to five seconds')
+    mine.add_argument('seconds', type=float)
     text = sub.add_parser('text')
     text.add_argument('value')
     text.add_argument('--clear', action='store_true', help='select and replace the current input')
@@ -34,6 +40,15 @@ def main():
     click.add_argument('x', type=int)
     click.add_argument('y', type=int)
     click.add_argument('--button', type=int, choices=(1, 3), default=1)
+    hover = sub.add_parser('hover', help='place the pointer inside the window without a click')
+    wheel = sub.add_parser('wheel', help='turn the wheel at a point, up for a positive count')
+    drag = sub.add_parser('drag', help='press at one point and let go at another')
+    for each in (hover, wheel, drag):
+        each.add_argument('x', type=int)
+        each.add_argument('y', type=int)
+    wheel.add_argument('notches', type=int)
+    drag.add_argument('to_x', type=int)
+    drag.add_argument('to_y', type=int)
     move = sub.add_parser('move')
     move.add_argument('dx', type=int)
     move.add_argument('dy', type=int)
@@ -44,14 +59,31 @@ def main():
     if marker.is_symlink() or marker.read_text().strip() != 'vector-regnum-hermes-worktree-v1':
         raise SystemExit('guarded mirror marker mismatch')
     profile = os.environ.get('VR_TEST_PROFILE', 'default')
-    if profile not in ('default', 'priority28-pack'):
+    trial = None
+    if profile == 'alpha-upgrade':
+        name = os.environ.get('VR_UPGRADE_TRIAL', '')
+        if not re.fullmatch(r'alpha-upgrade\.[A-Za-z0-9]{8}', name):
+            raise SystemExit('expected the disposable alpha upgrade directory name')
+        trial = ROOT / 'run' / name
+        if trial.resolve(strict=True) != trial or not (trial / 'before/player.dat').is_file():
+            raise SystemExit('missing or unsafe upgrade snapshot')
+    elif profile not in ('default', 'priority28-pack'):
         raise SystemExit('unexpected test profile')
     client_cgroup = None
     for side, task in (('client', 'runClient'), ('server', 'runServer')):
         unit = f'vector-regnum-dev-{side}.service'
         subprocess.run(['systemctl', '--user', 'is-active', '--quiet', unit], check=True)
         command = output('systemctl', '--user', 'show', unit, '--property=ExecStart', '--value')
-        if profile == 'default':
+        if trial:
+            workdir = output('systemctl', '--user', 'show', unit, '-p', 'WorkingDirectory', '--value').strip()
+            argument = (trial / 'launcher/client.args' if side == 'client'
+                        else trial / 'server/libraries/net/neoforged/neoforge/21.1.248/unix_args.txt')
+            runtime = Path('/usr/lib/jvm/java-21-openjdk-amd64/bin/java')
+            if side == 'client' and (trial / 'jre/bin/java').is_file():
+                runtime = trial / 'jre/bin/java'
+            owned = (workdir == str(trial / side) and f'path={runtime} ' in command
+                     and '@' + str(argument) in command)
+        elif profile == 'default':
             owned = str(ROOT / 'gradlew') in command and task in command
         else:
             argument = (ROOT / 'run/priority28-pack-launcher/client.args' if side == 'client'
@@ -170,10 +202,8 @@ def main():
         time.sleep(0.12)
     try:
         if args.action == 'key':
-            if args.name == 'Shift+g':
-                press('g', shift=True)
-            else:
-                press(args.name)
+            held, _, name = args.name.rpartition('+')
+            press(name, shift=held == 'Shift', control=held == 'Ctrl')
         elif args.action == 'text':
             if len(args.value) > 256 or not re.fullmatch(r'[A-Za-z0-9 /_.:\-]+', args.value):
                 raise ValueError('inspection text accepts at most 256 plain command/search characters')
@@ -192,6 +222,36 @@ def main():
             finally:
                 xtst.XTestFakeButtonEvent(display, 3, 0, 0)
                 x11.XFlush(display)
+        elif args.action == 'crouch':
+            if not .2 <= args.seconds <= 5:
+                raise ValueError('sneaking is limited to five seconds')
+            require_focused()
+            xtst.XTestFakeKeyEvent(display, code('Shift_L'), 1, 0)
+            x11.XFlush(display)
+            try:
+                time.sleep(args.seconds / 2)
+                if args.use:
+                    require_focused()
+                    xtst.XTestFakeButtonEvent(display, 3, 1, 0)
+                    x11.XFlush(display)
+                    time.sleep(0.08)
+                    xtst.XTestFakeButtonEvent(display, 3, 0, 0)
+                    x11.XFlush(display)
+                time.sleep(args.seconds / 2)
+            finally:
+                xtst.XTestFakeKeyEvent(display, code('Shift_L'), 0, 0)
+                x11.XFlush(display)
+        elif args.action == 'mine':
+            if not .1 <= args.seconds <= 5:
+                raise ValueError('mining is limited to five seconds')
+            require_focused()
+            xtst.XTestFakeButtonEvent(display, 1, 1, 0)
+            x11.XFlush(display)
+            try:
+                time.sleep(args.seconds)
+            finally:
+                xtst.XTestFakeButtonEvent(display, 1, 0, 0)
+                x11.XFlush(display)
         elif args.action == 'move':
             if abs(args.dx) > 400 or abs(args.dy) > 400:
                 raise ValueError('relative inspection movement is limited to 400 pixels per axis')
@@ -207,19 +267,37 @@ def main():
             info = output('xwininfo', '-id', window)
             def value(label):
                 return int(re.search(rf'{label}:\s*(-?\d+)', info).group(1))
-            if not 0 <= args.x < value('Width') or not 0 <= args.y < value('Height'):
-                raise ValueError('click lies outside Minecraft')
-            x = value('Absolute upper-left X') + args.x
-            y = value('Absolute upper-left Y') + args.y
-            require_focused()
-            xtst.XTestFakeMotionEvent(display, -1, x, y, 0)
-            x11.XFlush(display)
-            require_focused()
-            xtst.XTestFakeButtonEvent(display, args.button, 1, 0)
-            x11.XFlush(display)
-            time.sleep(0.08)
-            xtst.XTestFakeButtonEvent(display, args.button, 0, 0)
-            x11.XFlush(display)
+            def point(px, py):
+                if not 0 <= px < value('Width') or not 0 <= py < value('Height'):
+                    raise ValueError('the point lies outside Minecraft')
+                require_focused()
+                xtst.XTestFakeMotionEvent(display, -1, value('Absolute upper-left X') + px,
+                                          value('Absolute upper-left Y') + py, 0)
+                x11.XFlush(display)
+                time.sleep(0.05)
+                require_focused()
+            def button(number, down):
+                xtst.XTestFakeButtonEvent(display, number, down, 0)
+                x11.XFlush(display)
+            point(args.x, args.y)
+            if args.action == 'click':
+                button(args.button, 1)
+                time.sleep(0.08)
+                button(args.button, 0)
+            elif args.action == 'wheel':
+                if not 1 <= abs(args.notches) <= 20:
+                    raise ValueError('the wheel turns by one to twenty notches')
+                for _ in range(abs(args.notches)):
+                    button(4 if args.notches > 0 else 5, 1)
+                    button(4 if args.notches > 0 else 5, 0)
+                    time.sleep(0.05)
+            elif args.action == 'drag':
+                button(1, 1)
+                try:
+                    for step in range(1, 9):
+                        point(args.x + (args.to_x - args.x) * step // 8, args.y + (args.to_y - args.y) * step // 8)
+                finally:
+                    button(1, 0)
         print(f'HERMES_UI_OK window={window} action={args.action}')
     finally:
         x11.XCloseDisplay(display)

@@ -1,6 +1,6 @@
 # Install Vector-Regnum
 
-Vector-Regnum 0.1.0-alpha.1 is a NeoForge programming-magic alpha for
+Vector-Regnum 0.1.0-alpha.8 is a NeoForge programming-magic alpha for
 Minecraft 1.21.1. Install the same Vector-Regnum version on the client and
 server. The Fabric alpha is a different, frozen mod and cannot be mixed with
 this release.
@@ -9,7 +9,7 @@ this release.
 
 - Minecraft Java Edition 1.21.1 and Java 21.
 - NeoForge 21.1.248, the tested loader version.
-- The binary `vector-regnum-0.1.0-alpha.1.jar`. The `-sources.jar` is for
+- The binary `vector-regnum-0.1.0-alpha.8.jar`. The `-sources.jar` is for
   developers and must not go in `mods/`.
 - Optional client renderer: Veil 4.4.1 for NeoForge 1.21.1 and its declared
   dependencies. Vector-Regnum works without Veil, including its essential
@@ -33,27 +33,25 @@ third-party SMP modpack.
 Keep `SHA256SUMS` beside the downloaded files. On Linux run
 `sha256sum --check --ignore-missing SHA256SUMS` to verify the files you
 downloaded; require an `OK` line for the binary JAR. On PowerShell use
-`Get-FileHash .\vector-regnum-0.1.0-alpha.1.jar -Algorithm SHA256` and compare
+`Get-FileHash .\vector-regnum-0.1.0-alpha.8.jar -Algorithm SHA256` and compare
 its result with the corresponding line. Check the manifest's Minecraft,
 NeoForge and mod versions before starting. A failed hash means the file is
 incomplete or different; obtain the intended artifact again.
 
 ## First session
 
-You start with zero mana and capacity. Open the Field Manual supplied at
-login, or run `/vectorregnum guide` to obtain it again. Follow its survival
-chapter and the Vector-Regnum advancement tab. Find underground crystals,
-use a shard to grow capacity, draw from a source, then research and cast a
-first spell before expanding into media and mana infrastructure.
+New players receive a short note and a starter tome. Use `/vectorregnum guide`
+for the Field Manual. Find underground crystals, use a shard to grow your
+capacity and draw mana before casting. Spells require no research purchases.
 
-Press **V** for the circle editor, **K** for a Ponder trace, and **O** for
+Press **V** for the grimoire, **K** for a Ponder trace, and **O** for
 sensory settings. These bindings can be changed in Minecraft's Controls
-screen. A Ponder needs a completed spell trace. The editor is backed by the
-server and reports exact sigil faults before execution.
+screen. A Ponder needs a completed spell trace. The grimoire is backed by the
+server and marks a faulty sigil before you cast.
 
 Choose Español (España) in Minecraft's language menu for Spanish item/block
-names, advancements, manual controls and Field Manual content. The circle
-editor, Ponder interface and some gameplay chat remain English. English is the fallback for unsupported locales.
+names, advancements, the grimoire and Field Manual content. Sigil names,
+server messages, the Ponder interface and some gameplay chat remain English. English is the fallback for unsupported locales.
 Command identifiers remain English; see [README.md](README.md) for commands.
 
 ## Server configuration and renderer compatibility
@@ -65,9 +63,8 @@ runtime ceilings still apply. Restart and verify the effective settings.
 
 The built-in renderer is the baseline. Veil adds Quasar particle animation;
 with Iris active, the adapter disables Veil deferred lights and bloom while
-preserving Quasar and essential telegraphs. The release validation record
-names the exact installed SMP snapshot exercised. It is not a promise of
-compatibility with arbitrary shaderpacks or every future dependency version.
+preserving Quasar and essential telegraphs. The September modpack tests covered alpha.1 only.
+Test this build in a separate instance before adding it to a modpack.
 
 If joining fails, compare the Minecraft, loader and mod versions on both
 sides and check `logs/latest.log`. A dedicated-server startup failure that

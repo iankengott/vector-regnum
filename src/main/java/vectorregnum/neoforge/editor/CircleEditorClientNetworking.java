@@ -52,6 +52,10 @@ public final class CircleEditorClientNetworking {
                     coordinate(update.coordinate()) + "\t"
                             + CircleEditorInteraction.encodeParameterInput(update.values()));
             case CircleEditorRequest.CopyHeld ignored -> send("copy_held", "");
+            case CircleEditorRequest.OpenNested open -> send("open_nested", coordinate(open.coordinate()));
+            case CircleEditorRequest.Resize size -> send("size", size.rings() + "\t" + size.slots());
+            case CircleEditorRequest.Blank ignored -> send("blank", "");
+            case CircleEditorRequest.Rename rename -> send("rename", rename.name());
             case CircleEditorRequest.Undo ignored -> send("undo", "");
             case CircleEditorRequest.Compile ignored -> send("compile", "");
             case CircleEditorRequest.CaptureFaceAnchor ignored -> send("anchor_face", "");
