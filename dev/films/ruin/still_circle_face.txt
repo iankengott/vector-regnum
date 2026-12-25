@@ -1,0 +1,18 @@
+# Dev's face through the circle
+at ruin
+camera 0 -4.9 6.9 4.6 -125 -2
+ready
+wait 2
+do build_ruin
+wait 3
+do setup
+say time set 12900
+do ward {who:"Dev",element:"ARCANE"}
+do staffs
+stand Dev 3.5 5 0.5 90 -12
+stand Mira 0.5 5 -40 0 0
+ready
+wait 16
+as Dev vectorregnum circle show
+wait 3
+still circle_and_caster

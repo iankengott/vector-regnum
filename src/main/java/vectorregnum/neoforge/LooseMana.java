@@ -35,7 +35,7 @@ import vectorregnum.neoforge.progression.ManaThreadItem;
 public final class LooseMana extends SavedData {
     private static final String FILE = "vector_regnum_loose_mana";
     private static final SavedData.Factory<LooseMana> FACTORY = new SavedData.Factory<>(LooseMana::new, LooseMana::load);
-    private static final int SPREAD_INTERVAL = 20;
+    private static final int SPREAD_INTERVAL = ManaGround.TICKS;
     private static final int GATHER_INTERVAL = 10;
     /** A crouching player takes an eighth of the cube's stock at a time, and at least one mana. */
     private static final int GATHER_DIVISOR = 8;
@@ -44,6 +44,8 @@ public final class LooseMana extends SavedData {
     private static final int TRAIL_POINTS = 8;
     /** Bodies that moving mana may carry in one tick. */
     private static final int MAX_CARRIED = 256;
+    /** Cubes along each side of the regions that are searched for them. */
+    private static final int REGION = 4;
     /** Leaking walls shown at once. */
     private static final int MAX_SEEPS = 8;
     /** Blocks one field may cool in a second, the ones in the fastest mana first. */
@@ -60,6 +62,8 @@ public final class LooseMana extends SavedData {
     private final FineMana detail = new FineMana();
     private LooseManaPockets.Medium medium;
     private boolean held;
+    /** Ticks by which this dimension's second is moved, so that they do not all fall on one tick. */
+    private int offset = -1;
     private java.util.List<FineMana.Seep> seeping = java.util.List.of();
     /** Where mana is dense enough to shine now, and how brightly. */
     private final java.util.Map<BlockPos, Integer> glows = new java.util.HashMap<>();
@@ -70,6 +74,8 @@ public final class LooseMana extends SavedData {
     private double carriedWork;
     /** Heat that each field's mana has picked up and not yet let go. */
     private final java.util.Map<MotionCast.ManaForce, Integer> swept = new java.util.IdentityHashMap<>();
+    /** The tick of the second, 11 to 20, in which each field sweeps heat along. */
+    private final java.util.Map<MotionCast.ManaForce, Integer> turns = new java.util.IdentityHashMap<>();
     /** Light taken up since mana last shone, by cube. */
     private final java.util.Map<LooseManaPockets.Cell, Integer> lit = new java.util.HashMap<>();
     private long shaded;
@@ -77,7 +83,7 @@ public final class LooseMana extends SavedData {
     private double leaked;
     /** Mana that natural crystals here have ever taken in from the ley. The ley is the world's own source. */
     private double fromLey;
-    private double shone;
+    private double shone, shoneFromBodies;
     /** The same by cube since the server started, for checks of one place while others burn too. */
     private final java.util.Map<Cell, Double> burnedIn = new java.util.HashMap<>();
     private long heated;
@@ -217,20 +223,35 @@ public final class LooseMana extends SavedData {
         if (!(event.getLevel() instanceof ServerLevel world)) return;
         var loose = get(world);
         if (loose.held) return;
-        boolean second = world.getGameTime() % SPREAD_INTERVAL == 0;
+        long time = world.getGameTime() + loose.offset(world);
+        boolean second = time % SPREAD_INTERVAL == 0;
         if (second || loose.medium == null) loose.medium = loose.ground.at(world);
-        loose.push(world);
-        if (world.getGameTime() % ManaGlowBlock.CHECK_TICKS == 0) loose.shine(world);
-        if (!second) return;
-        if (!loose.pockets.isEmpty() && loose.pockets.spread(loose.detail.isEmpty() ? loose.medium : loose.outsideDetail()) > 0)
-            loose.setDirty();
-        loose.showSeeps(world);
-        loose.ground.settle(loose.medium);
-        loose.soakString(world);
+        loose.push(world, time);
+        if (time % ManaGlowBlock.CHECK_TICKS == 0) loose.shine(world);
+        if (second) {
+            // First in the second, so it may use all the readings it needs. Detours share out the rest.
+            if (!loose.pockets.isEmpty() && loose.pockets.spread(loose.detail.isEmpty() ? loose.medium : loose.outsideDetail()) > 0)
+                loose.setDirty();
+            if (loose.pockets.trim(loose.detail.cells()) > 0) loose.setDirty();
+            loose.showSeeps(world, time);
+            loose.soakString(world);
+        }
+        loose.ground.settleABit(loose.medium);
+    }
+
+    /** None in the overworld, and different for each of the first 20 dimensions. */
+    private int offset(ServerLevel world) {
+        if (offset >= 0) return offset;
+        int index = 0;
+        for (var level : world.getServer().getAllLevels()) {
+            if (level == world) break;
+            index++;
+        }
+        return offset = index * 7 % SPREAD_INTERVAL;
     }
 
     /** Mana that pressure forces through a sealed wall shows where it comes out. The strongest places only. */
-    private void showSeeps(ServerLevel world) {
+    private void showSeeps(ServerLevel world, long time) {
         seeping = java.util.stream.Stream.concat(detail.seeps().stream(), ManaGround.seeps(medium).stream())
                 .sorted(java.util.Comparator.comparingDouble(FineMana.Seep::mana).reversed()).limit(MAX_SEEPS).toList();
         for (var seep : seeping) {
@@ -242,7 +263,7 @@ public final class LooseMana extends SavedData {
                     new Vec3(seep.x() + .5, seep.y() + .5, seep.z() + .5).relative(out, -.5), out, seep.mana() / 16);
             ServerTraces.motes(world, id, at, PresentationParticleStyle.MOTES, PresentationElement.ARCANE, .35F,
                     (float) Math.clamp(.3 + seep.mana() / 16, .3, 1), SPREAD_INTERVAL);
-            if (seep == seeping.getFirst() && world.getGameTime() % (2 * SPREAD_INTERVAL) == 0) world.playSound(null, BlockPos.containing(at),
+            if (seep == seeping.getFirst() && time % (2 * SPREAD_INTERVAL) == 0) world.playSound(null, BlockPos.containing(at),
                     net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE, net.minecraft.sounds.SoundSource.BLOCKS, .85F * vectorregnum.core.physics.Strike.loudness(seep.mana()), .6F);
         }
     }
@@ -255,9 +276,8 @@ public final class LooseMana extends SavedData {
      * An evenly filled cube would need over a thousand mana for this, so in practice it takes a field.
      */
     private void soakString(ServerLevel world) {
-        for (var pocket : java.util.List.copyOf(pockets.view().entrySet())) {
-            var cell = pocket.getKey();
-            double stock = LooseManaPockets.mana(pocket.getValue());
+        for (var cell : pockets.dense()) {
+            double stock = LooseManaPockets.mana(pockets.at(cell));
             if (stock < ManaThreadItem.HELD || !detail.covers(cell) && stock < FOCUSED * CUBE_BLOCKS || !loaded(world, cell)) continue;
             int side = LooseManaPockets.CELL_BLOCKS;
             var box = new net.minecraft.world.phys.AABB(cell.x() * side, cell.y() * side, cell.z() * side,
@@ -273,9 +293,11 @@ public final class LooseMana extends SavedData {
     }
 
     /** Paid shaped fields move the loose mana they reach, block by block, until it has evened out again. */
-    private void push(ServerLevel world) {
+    private void push(ServerLevel world, long time) {
+        var acting = MotionCast.manaForces(world);
+        turns.keySet().retainAll(acting);
         var forces = new java.util.ArrayList<MotionCast.ManaForce>();
-        for (var force : pockets.isEmpty() ? java.util.List.<MotionCast.ManaForce>of() : MotionCast.manaForces(world)) {
+        for (var force : pockets.isEmpty() ? java.util.List.<MotionCast.ManaForce>of() : acting) {
             var reach = force.reach();
             reach.removeIf(c -> !loaded(world, c));
             // With nothing to move there, or no room left for more detail, the field only moves bodies.
@@ -288,7 +310,27 @@ public final class LooseMana extends SavedData {
             if (Math.floorMod(cell.hashCode() + world.getGameTime(), SPREAD_INTERVAL) == 0) detail.survey(cell, blocks);
         if (detail.step(pockets, blocks, forces) > 0) setDirty();
         carry(world);
-        if (world.getGameTime() % SPREAD_INTERVAL == 0) for (var force : forces) sweepHeat(world, force);
+        for (var force : forces) {
+            if (!turns.containsKey(force)) turns.put(force, turn(turns.values(), time));
+            if ((time - turns.get(force)) % SPREAD_INTERVAL == 0) sweepHeat(world, force);
+        }
+    }
+
+    /**
+     * The least taken tick of the second for a field that starts to sweep heat now, the last one among equals. All lie
+     * in the ten ticks up to the glow that ends the second, which then lets go of all that heat under one limit. None
+     * is earlier in the second than the start, or the last sweep of a field would come after its last such glow.
+     */
+    static int turn(java.util.Collection<Integer> taken, long time) {
+        int best = SPREAD_INTERVAL, least = Integer.MAX_VALUE;
+        int first = Math.max(SPREAD_INTERVAL - ManaGlowBlock.CHECK_TICKS + 1, Math.floorMod(time - 1, SPREAD_INTERVAL) + 1);
+        for (int tick = SPREAD_INTERVAL; tick >= first; tick--) {
+            int sharing = java.util.Collections.frequency(taken, tick);
+            if (sharing >= least) continue;
+            least = sharing;
+            best = tick;
+        }
+        return best;
     }
 
     /**
@@ -314,12 +356,13 @@ public final class LooseMana extends SavedData {
                             && !ManaGlowBlock.empty(world.getBlockState(beside)) && !CarvedShape.solid(world.getBlockState(beside), world, beside); i++)
                         beside = beside.above();
                     if (!world.hasChunkAt(beside) || CarvedShape.solid(world.getBlockState(beside), world, beside)) continue;
-                    double carried = 0;
-                    for (var axis : net.minecraft.core.Direction.Axis.values()) carried += Math.pow(force.speed(
-                            beside.getX() + .5, beside.getY() + .5, beside.getZ() + .5, axis.ordinal()), 2);
-                    var flow = detail.through(beside.getX(), beside.getY(), beside.getZ());
                     // Mana that arrives and stays takes no heat away, however hard the field pulls there.
-                    if (flow != null) speed = Math.max(speed, Math.min(Math.sqrt(carried), flow.length()));
+                    var flow = detail.through(beside.getX(), beside.getY(), beside.getZ());
+                    double streams = flow == null ? 0 : flow.length();
+                    // The field's own speed can only lower this, and takes longer to work out.
+                    if (streams < HeatBand.SLOWEST || streams <= speed) continue;
+                    var push = force.speed(beside.getX() + .5, beside.getY() + .5, beside.getZ() + .5);
+                    speed = Math.max(speed, Math.min(Math.sqrt(Math.pow(push.x(), 2) + Math.pow(push.y(), 2) + Math.pow(push.z(), 2)), streams));
                 }
                 if (speed >= HeatBand.SLOWEST) bare.add(new Bare(pos.immutable(), speed));
             }
@@ -346,35 +389,51 @@ public final class LooseMana extends SavedData {
      * asks for permission, and this has no owner to ask.
      */
     private void carry(ServerLevel world) {
-        int side = LooseManaPockets.CELL_BLOCKS, moved = 0;
-        for (var cell : java.util.List.copyOf(detail.cells())) {
-            if (LooseManaPockets.mana(pockets.at(cell)) < 1) continue;
-            var box = new net.minecraft.world.phys.AABB(cell.x() * side, cell.y() * side, cell.z() * side,
-                    (cell.x() + 1) * side, (cell.y() + 1) * side, (cell.z() + 1) * side);
+        int side = REGION * LooseManaPockets.CELL_BLOCKS, moved = 0;
+        var cells = detail.cells().stream().filter(c -> LooseManaPockets.mana(pockets.at(c)) >= 1).toList();
+        // One search for each region, not for each cube. The world lists bodies by its own sections, so those of
+        // one cube come in the same order either way, and that decides who is left out at the limit.
+        var bodies = new java.util.HashMap<Cell, java.util.List<net.minecraft.world.entity.Entity>>();
+        for (var region : cells.stream().map(LooseMana::region).distinct().toList()) {
+            var box = new net.minecraft.world.phys.AABB(region.x() * side, region.y() * side, region.z() * side,
+                    (region.x() + 1) * side, (region.y() + 1) * side, (region.z() + 1) * side);
             for (var body : world.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, box, LooseMana::light)) {
                 // A body may touch two cubes. The one that holds its middle moves it.
-                var at = body.getBoundingBox().getCenter();
-                if (!cell.equals(cell(at))) continue;
+                var cell = cell(body.getBoundingBox().getCenter());
+                if (region.equals(region(cell))) bodies.computeIfAbsent(cell, c -> new java.util.ArrayList<>()).add(body);
+            }
+        }
+        for (var cell : cells) {
+            for (var body : bodies.getOrDefault(cell, java.util.List.of())) {
                 if (++moved > MAX_CARRIED) return;
+                var at = body.getBoundingBox().getCenter();
                 int x = (int) Math.floor(at.x), y = (int) Math.floor(at.y), z = (int) Math.floor(at.z);
                 var v = body.getDeltaMovement();
+                // Some other mod may have left a speed that is no number.
+                if (!Double.isFinite(v.lengthSqr())) continue;
+                // A body on the ground keeps a little downward speed that never moves it.
+                double weight = body.onGround() ? Math.min(0, v.y) : 0;
+                var before = new Vector3(v.x, v.y - weight, v.z);
+                double width = body.getBbWidth(), height = body.getBbHeight(), here = detail.at(x, y, z);
+                var flow = detail.flow(x, y, z).scaled(1 / 20.0);
+                Vector3 after;
                 if (detail.moves(x, y, z)) {
-                    var shared = ManaDrag.share(detail.at(x, y, z), detail.flow(x, y, z).scaled(1 / 20.0),
-                            new Vector3(v.x, v.y, v.z), body.getBbWidth(), body.getBbHeight());
+                    var shared = ManaDrag.share(here, flow, before, width, height);
                     if (shared == null) continue;
-                    body.setDeltaMovement(shared.velocity().x(), shared.velocity().y(), shared.velocity().z());
-                    body.hasImpulse = true;
-                    detail.stir(x, y, z, shared.pushed(), shared.heat());
-                    continue;
+                    after = shared.velocity();
+                    detail.stir(x, y, z, shared.pushed());
+                } else {
+                    after = ManaDrag.carry(here, flow, before, width, height);
+                    if (after == null) continue;
                 }
-                var carried = ManaDrag.carry(detail.at(x, y, z), detail.flow(x, y, z).scaled(1 / 20.0),
-                        new Vector3(v.x, v.y, v.z), body.getBbWidth(), body.getBbHeight());
-                if (carried == null) continue;
-                body.setDeltaMovement(carried.velocity().x(), carried.velocity().y(), carried.velocity().z());
+                double up = after.y() + weight;
+                body.setDeltaMovement(after.x(), up, after.z());
                 body.hasImpulse = true;
-                carriedWork += carried.mana();
+                // The ground holds what does not lift the body off it.
+                if (weight < 0) after = new Vector3(after.x(), Math.max(0, up), after.z());
+                carriedWork += detail.trade(cell, ManaDrag.work(before, after, width, height));
                 long quanta = Math.min(pockets.at(cell), (long) (carriedWork * LooseManaPockets.QUANTA_PER_MANA));
-                if (quanta == 0) continue;
+                if (quanta <= 0) continue;
                 pockets.take(cell, quanta);
                 carriedWork -= LooseManaPockets.mana(quanta);
                 burned += LooseManaPockets.mana(quanta);
@@ -382,6 +441,10 @@ public final class LooseMana extends SavedData {
                 setDirty();
             }
         }
+    }
+
+    private static Cell region(Cell cell) {
+        return new Cell(Math.floorDiv(cell.x(), REGION), Math.floorDiv(cell.y(), REGION), Math.floorDiv(cell.z(), REGION));
     }
 
     private static boolean light(net.minecraft.world.entity.Entity body) {
@@ -419,6 +482,8 @@ public final class LooseMana extends SavedData {
     void catchForTesting(net.minecraft.server.level.ServerPlayer caster) { caughtForTesting.add(caster.getUUID()); }
     /** All that has run off casters here since the server started. */
     double ranOff() { return ranOff; }
+    /** What stores have leaked into the open, less what they took up from it. */
+    double leaked() { return leaked; }
 
     /** A store and its surroundings levelling out. Positive mana leaves the store. */
     public void exchange(Vec3 point, double mana) {
@@ -436,6 +501,12 @@ public final class LooseMana extends SavedData {
     /** Mana that crystals and vessels here have shone away since the server started. */
     public double shone() { return shone; }
     public void shine(double mana) { shone += mana; }
+    /** The same light, from somebody who holds the mana in their own body. */
+    void shineFromBody(double mana) {
+        shine(mana);
+        shoneFromBodies += mana;
+    }
+    double shoneFromBodies() { return shoneFromBodies; }
 
     /**
      * How readily mana reaches a block from its six sides, against one buried in ordinary rock. Sealed or
@@ -474,9 +545,8 @@ public final class LooseMana extends SavedData {
         if (!detail.isEmpty()) given.addAll(detail.glow(pockets, seconds, new FineMana.Ground() {
             @Override public boolean holds(int x, int y, int z) { return clear(world, new BlockPos(x, y, z)); }
         }));
-        for (var pocket : java.util.List.copyOf(pockets.view().entrySet())) {
-            var cell = pocket.getKey();
-            double each = LooseManaPockets.mana(pocket.getValue()) / CUBE_BLOCKS;
+        for (var cell : pockets.dense()) {
+            double each = LooseManaPockets.mana(pockets.at(cell)) / CUBE_BLOCKS;
             if (each * CUBE_BLOCKS < DULL || detail.covers(cell) || !loaded(world, cell)) continue;
             double lost = FineMana.burn(each, seconds) * CUBE_BLOCKS;
             double taken = LooseManaPockets.mana(pockets.take(cell, LooseManaPockets.quanta(lost)));
@@ -491,7 +561,8 @@ public final class LooseMana extends SavedData {
                 setDirty();
             }
             var pos = new BlockPos(glow.x(), glow.y(), glow.z());
-            int heat = glow.heat() + lit.getOrDefault(glow.cell(), 0);
+            var dimmed = lit.remove(glow.cell());
+            int heat = glow.heat() + (dimmed == null ? 0 : dimmed);
             if (heat > 0) heated += warm(world, pos, heat);
             int level = vectorregnum.core.physics.ManaLight.level(glow.light());
             if (level == 0 || !clear(world, pos)) continue;
@@ -509,6 +580,8 @@ public final class LooseMana extends SavedData {
             if (world.getBlockState(pos).isAir()) world.setBlock(pos, TemporarySpellContent.MANA_GLOW.get().defaultBlockState()
                     .setValue(ManaGlowBlock.LEVEL, level), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         }
+        // Mana too thin to shine still warms its surroundings with the light it took up.
+        lit.forEach((cell, units) -> { if (loaded(world, cell)) heated += warm(world, BlockPos.containing(ManaGround.center(cell)), units); });
         lit.clear();
         letGo(world, given);
     }
@@ -542,6 +615,17 @@ public final class LooseMana extends SavedData {
     }
 
     private static boolean clear(ServerLevel world, BlockPos pos) { return ManaGlowBlock.empty(world.getBlockState(pos)); }
+
+    /** Less than one mana of rubbed off heat, kept until there is a whole one. */
+    private double rubbed;
+
+    /** Motion that was braked away warms what is around it. */
+    void rub(ServerLevel world, BlockPos pos, double heat) {
+        rubbed += heat;
+        int whole = (int) rubbed;
+        rubbed -= whole;
+        if (whole > 0) warm(world, pos, whole);
+    }
 
     /** Solid blocks around the place share the heat. In open air it blows away. */
     static int warm(ServerLevel world, BlockPos pos, int heat) {

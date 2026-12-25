@@ -1,0 +1,27 @@
+# The orb while it gives its mana
+at duel
+camera 0 5.6 1.7 17.2 -150 -1.0
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_hands
+do gear_orb
+do burst {who:"Mira",element:"ARCANE",power:"4",radius:"3"}
+stand Dev 0.5 0 14.5 180 0
+stand Mira 7.5 0 14.5 0 2.72
+ready
+wait 16
+say tick rate 5
+wait .6
+do cast {who:"Mira"}
+wait 3.6
+still orb_cast
+wait 1.4
+still orb_cast_2
+wait 0.8
+still orb_cast_3
+wait 1
+say tick rate 20

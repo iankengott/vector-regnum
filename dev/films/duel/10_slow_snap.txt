@@ -1,0 +1,28 @@
+# A finger snap with a ring, at a quarter of the speed. The camera counts game time
+at duel
+camera 0 -8.7 1.6 16.5 -144.46 3.33
+camera 1.5 -8.4 1.5 16.2 -148.57 2.71
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_hands
+do gear_ring
+wait 1
+use Dev
+wait .8
+say item replace entity Dev weapon.mainhand with air
+do bolt {who:"Dev",element:"FIRE",power:"1.5"}
+stand Dev -7.5 0 14.5 0 2.72
+stand Mira 0.5 0 14.5 180 0
+ready
+wait 16
+say tick rate 5
+wait .6
+do cast {who:"Dev"}
+wait 0.1
+roll 4.5
+cut
+say tick rate 20

@@ -60,7 +60,7 @@ final class ClientHeatFlows {
         var right = up.cross(normal).normalize();
         DIALS.removeIf(dial -> dial.center.distanceToSqr(center) < .001);
         if (!NearestFirst.room(DIALS, 12, NearestFirst.distance(center), dial -> NearestFirst.distance(dial.center))) return;
-        DIALS.addLast(new Dial(level, level.getGameTime(), center, right, normal.cross(right),
+        DIALS.addLast(new Dial(level, ClientClock.now(), center, right, normal.cross(right),
                 Math.round(payload.intensity() * 1024)));
     }
 
@@ -76,7 +76,7 @@ final class ClientHeatFlows {
         // The last 20 ticks are the visible arc. Earlier ticks are travel time to this segment.
         int delay = Math.clamp(payload.durationTicks() - HeatFlowGeometry.VISIBLE_TICKS, 0, 28);
         var arc = new HeatFlowGeometry.Arc(from, bend, to);
-        ACTIVE.addLast(new Flow(level, level.getGameTime() + delay, arc, arc.marks(payload.intensity()),
+        ACTIVE.addLast(new Flow(level, ClientClock.now() + delay, arc, arc.marks(payload.intensity()),
                 arc.ends(payload.intensity()), Math.clamp(payload.radius(), .005, .03), payload.intensity(),
                 payload.element() == vectorregnum.core.presentation.PresentationElement.ICE));
     }
@@ -88,7 +88,7 @@ final class ClientHeatFlows {
     static void collect(java.util.List<Shown> shown, Vec3 eye, double partial) {
         if (ACTIVE.isEmpty()) return;
         var level = Minecraft.getInstance().level;
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         expire(level, now);
         var settings = ClientPresentationRuntime.accessibility();
         boolean still = settings.reducedMotion() || settings.photosensitive();
@@ -109,7 +109,7 @@ final class ClientHeatFlows {
         var client = Minecraft.getInstance();
         var level = client.level;
         if (level == null) { clear(); return; }
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         expire(level, now);
         DIALS.removeIf(d -> d.level != level || now - d.birth >= 50 || now < d.birth);
         if (ACTIVE.isEmpty() && DIALS.isEmpty()) return;

@@ -1,0 +1,32 @@
+# Linked Rings on a raised hand, a snap, the forge behind
+at workshop
+say time set 14500
+say weather clear
+do land
+wait 7
+do build_workshop
+do rings
+stand Dev -1 0 -0.5 90 3
+stand Mira 3.3 0 8.8 160 15
+camera 0 -2.0 1.65 -2.05 -21 13
+camera 6 -1.85 1.52 -1.75 -21 11
+ready
+wait 8
+use Dev
+wait 1
+do empty_hand
+wait 1
+roll 6
+until 1
+as Dev vectorregnum circle cast
+until 3.4
+as Dev vectorregnum mana refill
+until 3.6
+as Dev vectorregnum circle cast
+until 6
+cut
+wait 1
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 0.7
+still rings

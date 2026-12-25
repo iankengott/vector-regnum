@@ -1,0 +1,22 @@
+# The whole ruin on its hill, with the ritual in the middle
+at ruin
+camera 0 -2.2 13.6 22.5 185 21
+ready
+wait 2
+do build_ruin
+wait 3
+do setup
+say time set 13000
+do ward {who:"Dev",element:"LIGHT"}
+do ward {who:"Mira",element:"NATURE"}
+do staffs
+stand Dev 2.62 5 -2.53 35 24
+stand Mira -1.62 5 3.53 -145 24
+ready
+wait 17
+do floor_page
+wait 2
+do cast {who:"Dev"}
+do cast {who:"Mira"}
+wait 3
+still ruin_on_the_hill

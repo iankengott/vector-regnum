@@ -59,6 +59,8 @@ final class MotionCast implements Energy.MechanicalExchange {
     private double kept = 1;
     private ManaForce manaForce;
     private Motion.Frame initial, current;
+    /** Motion that this cast took away and has not yet turned into heat. */
+    private double braked;
 
     MotionCast(ServerPlayer player, BlockPos focus, BlockPos installation) {
         this.owner = player;
@@ -179,13 +181,21 @@ final class MotionCast implements Energy.MechanicalExchange {
                 double before = current.energy();
                 current = current.push(direction(false), n / 100.0, n);
                 idle += n - Math.clamp(current.energy() - before, 0, n);
+                braked += Math.max(0, before - current.energy());
             }
             case SPIN -> current = current.spin(direction(false), n);
-            case DRAG -> current = current.drag(n);
+            case DRAG -> {
+                double before = current.energy();
+                current = current.drag(n);
+                braked += Math.max(0, before - current.energy());
+            }
             case CAPTURE, DRIVE -> {
                 thermal = true;
                 var result = step.op() == Energy.Op.CAPTURE ? current.capture(n, heat)
                         : current.drive(direction(false), n, heat);
+                // What the store cannot hold rubs off around the body.
+                if (step.op() == Energy.Op.CAPTURE)
+                    braked += Math.max(0, current.energy() - result.frame().energy() - (result.heat() - heat));
                 current = result.frame();
                 return result.heat();
             }
@@ -217,10 +227,28 @@ final class MotionCast implements Energy.MechanicalExchange {
 
     private void accelerate() {
         double before = current.energy();
+        var from = current.velocity();
         Vector3 impulse = localThrust();
         if (impulse.length() > 1e-12) current = current.push(impulse, impulse.length(), budget);
         budget = Math.max(0, budget - Math.max(0, current.energy() - before));
+        braked += Math.min(Math.max(0, before - current.energy()), held(current.mass(), from, current.velocity()));
         ticks--;
+    }
+
+    /**
+     * The most a steady push can brake off in one tick. Gravity speeds a held body up a little between two pushes, and
+     * holding it still does no work, so only the way it really goes counts.
+     */
+    private static double held(double mass, Vector3 before, Vector3 after) {
+        return 32 * mass * before.minus(after).length() * after.length();
+    }
+
+    /** Motion that a push took away is heat where the body is. */
+    private static void rub(LivingEntity body, double lost) {
+        // A body on the ground keeps a little downward speed that never moves it.
+        double resting = body.onGround() ? Math.min(0, BodyMotion.of(body).y) : 0;
+        lost -= Motion.kinetic(mass(body), resting);
+        if (lost > 1e-9) LooseMana.get((ServerLevel) body.level()).rub((ServerLevel) body.level(), body.blockPosition(), lost);
     }
 
     void validate() {
@@ -274,6 +302,9 @@ final class MotionCast implements Energy.MechanicalExchange {
     }
 
     private boolean publishPulse(boolean conversion) {
+        // Before the body moves on, while its old speed can still be read.
+        rub(body, braked);
+        braked = 0;
         boolean bodyMoved = move(body, initial.velocity(), current.velocity(), conversion);
         if (anchored) {
             var reaction = initial.velocity().minus(current.velocity()).scaled(initial.mass());
@@ -374,7 +405,11 @@ final class MotionCast implements Energy.MechanicalExchange {
         for (int i = 0; i < groups.size(); i++) for (MotionCast cast : groups.get(i)) cast.kept = result.kept().get(i);
         for (int i = 0; i < carried.size(); i++) {
             var cast = carried.get(i);
-            cast.budget = Math.max(0, cast.budget - result.spent().get(i));
+            double spent = Math.min(cast.budget, result.spent().get(i));
+            cast.budget -= spent;
+            // Holding a push off moves nothing, so all of that work comes loose in the middle of the field.
+            var middle = cast.footprint.center();
+            cast.wasted(new Vec3(middle.x(), middle.y(), middle.z()), spent);
         }
     }
 
@@ -402,6 +437,9 @@ final class MotionCast implements Energy.MechanicalExchange {
             return MANA_SPEED * (along == 0 ? force.x() : along == 1 ? force.y() : force.z());
         }
 
+        /** All three axes from one look at the field. */
+        @Override public Vector3 speed(double x, double y, double z) { return flowAt(new Vector3(x, y, z)).scaled(MANA_SPEED); }
+
         @Override public Vector3 center() { return footprint.center(); }
 
         @Override public void spend(double work) {
@@ -426,7 +464,7 @@ final class MotionCast implements Energy.MechanicalExchange {
             return cells;
         }
 
-        double budgetLeft() { return budget; }
+        @Override public double budgetLeft() { return budget; }
 
         ServerPlayer caster() { return owner; }
     }
@@ -526,11 +564,18 @@ final class MotionCast implements Energy.MechanicalExchange {
         }
         Map<UUID, Double> debits = new HashMap<>();
         for (var debit : after.debits()) debits.put(debit.id(), debit.work());
+        double spent = funded.stream().mapToDouble(cast -> Math.min(cast.budget, debits.get(cast.fieldId))).sum();
+        double gained = 16 * before.mass() * (square(after.velocity()) - square(before.velocity()));
+        // Fields that push against each other spend work that moves nobody.
+        double idle = spent <= 0 ? 0 : Math.clamp((spent - gained) / spent, 0, 1);
         for (MotionCast cast : funded) {
             cast.last = cast.world.getGameTime();
-            cast.budget = Math.max(0, cast.budget - debits.get(cast.fieldId));
+            double work = Math.min(cast.budget, debits.get(cast.fieldId));
+            cast.budget -= work;
+            cast.wasted(first.body.getBoundingBox().getCenter(), work * idle);
             cast.ticks--;
         }
+        rub(first.body, Math.min(Math.max(0, -gained), held(before.mass(), before.velocity(), after.velocity())));
         move(first.body, before.velocity(), after.velocity(), false);
         for (int index = 0; index < funded.size(); index++) {
             MotionCast cast = funded.get(index);
@@ -540,6 +585,13 @@ final class MotionCast implements Energy.MechanicalExchange {
                         new Vec3(reaction.x(), reaction.y(), reaction.z()), false);
             }
         }
+    }
+
+    private static double square(Vector3 v) { return v.x() * v.x() + v.y() * v.y() + v.z() * v.z(); }
+
+    /** Work that moved nothing comes loose where it was done. */
+    private void wasted(Vec3 at, double work) {
+        if (paid && work > 1e-9) LooseMana.get(world).letGo(owner, at, work);
     }
 
     private boolean canCounter() {

@@ -13,6 +13,7 @@ import java.util.WeakHashMap;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import net.minecraft.ResourceLocationException;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -52,6 +53,12 @@ public final class ManaGogglesSight {
     private static final int MAX_SNAPSHOTS_PER_TICK = 3;
     private static final int REQUEST_INTERVAL = 10;
     private static final int SAMPLE_INTERVAL = 10;
+    /**
+     * An unchanged frame goes out again once this old, so every second sample. The client drops a frame after 32 of
+     * its own ticks (ClientAmbientManaSight.MAX_AGE). Those follow the clock, so a slow server counts time too.
+     */
+    static final int RESEND_TICKS = 15;
+    static final long RESEND_MILLIS = 750;
     private static final int MAX_DEV_CADENCE_AGE = 2;
     private static final boolean RECORD_DEV_FINE_CADENCE = FMLEnvironment.dist == Dist.DEDICATED_SERVER
             && ReciprocalFineWakeTransport.registrationEnabled();
@@ -94,6 +101,8 @@ public final class ManaGogglesSight {
         ItemStack activationHead;
         ServerGamePacketListenerImpl activationConnection;
         long lastOrdinaryFineQueuedTick = Long.MIN_VALUE;
+        Snapshot sent;
+        long sentTick, sentMillis;
 
         View(ServerPlayer wearer) {
             this.wearer = wearer;
@@ -109,6 +118,13 @@ public final class ManaGogglesSight {
             activationHead=wearer.getItemBySlot(EquipmentSlot.HEAD);
             activationConnection=wearer.connection;
             lastOrdinaryFineQueuedTick=Long.MIN_VALUE;
+            sent=null;
+        }
+
+        /** Whether the wearer still has this very frame and will keep it until the next sample. */
+        boolean has(Snapshot packet, long now) {
+            return sent != null && now - sentTick < RESEND_TICKS && Util.getMillis() - sentMillis < RESEND_MILLIS
+                    && sent.sameOnWire(packet);
         }
     }
 
@@ -138,6 +154,12 @@ public final class ManaGogglesSight {
 
     public record Cell(boolean visible, double density, Vec3 flow) {
         public static final Cell VOID = new Cell(false, 0, Vec3.ZERO);
+        /** The four bytes that travel: density, then the flow. */
+        private int packed() {
+            // Truncate toward zero so a normalized vector never quantizes above unit length.
+            return (int)Math.round(density * 255) << 24 | ((int)(flow.x * 127) & 255) << 16
+                    | ((int)(flow.y * 127) & 255) << 8 | (int)(flow.z * 127) & 255;
+        }
         public Cell {
             if (!Double.isFinite(density) || density < 0 || density > 1 || flow == null
                     || !Double.isFinite(flow.lengthSqr()) || flow.lengthSqr() > 1.000000001
@@ -191,14 +213,22 @@ public final class ManaGogglesSight {
             }
             for (Cell cell : packet.cells) {
                 buf.writeByte(cell.visible ? 1 : 0);
-                if (cell.visible) {
-                    buf.writeByte((int)Math.round(cell.density * 255));
-                    // Truncate toward zero so a normalized vector never quantizes above unit length.
-                    buf.writeByte((int)(cell.flow.x * 127));
-                    buf.writeByte((int)(cell.flow.y * 127));
-                    buf.writeByte((int)(cell.flow.z * 127));
-                }
+                if (cell.visible) buf.writeInt(cell.packed());
             }
+        }
+
+        /** Whether both read the same after the trip, where a change too small for the wire is lost. */
+        boolean sameOnWire(Snapshot other) {
+            if (clear != other.clear || mode != other.mode || !dimension.equals(other.dimension)
+                    || !listener.equals(other.listener) || !origin.equals(other.origin)
+                    || Math.round(look.x * 127) != Math.round(other.look.x * 127)
+                    || Math.round(look.y * 127) != Math.round(other.look.y * 127)
+                    || Math.round(look.z * 127) != Math.round(other.look.z * 127)) return false;
+            for (int i = 0; i < cells.size(); i++) {
+                Cell a = cells.get(i), b = other.cells.get(i);
+                if (a.visible != b.visible || a.visible && a.packed() != b.packed()) return false;
+            }
+            return true;
         }
 
         private static Snapshot decode(RegistryFriendlyByteBuf buf) {
@@ -500,8 +530,13 @@ public final class ManaGogglesSight {
             var cadenceWorld = cadenceActivation == null ? null : player.serverLevel();
             Snapshot packet = sample(player, view.mode);
             if (packet != null) {
+                // The private witness counts every ordinary frame, so there none is left out.
+                if (cadenceActivation == null && view.has(packet, now)) continue;
                 var connection = player.connection;
                 connection.send(packet);
+                view.sent = packet;
+                view.sentTick = now;
+                view.sentMillis = Util.getMillis();
                 // Never reached if the existing ordinary send throws. No second
                 // sample/send, no altered schedule, and no claim of receipt.
                 if (cadenceActivation != null && connection == cadenceConnection && player.serverLevel() == cadenceWorld

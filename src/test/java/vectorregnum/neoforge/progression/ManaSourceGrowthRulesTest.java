@@ -85,6 +85,17 @@ class ManaSourceGrowthRulesTest {
     }
 
     @Test
+    void aStartedChargeKeepsItsManaWhenNeighborsComeAndGo() {
+        var state = new ManaSourceGrowthRules.SourceState(ManaSourceGrowthRules.SourceOrigin.NATURAL, 3, 2, 23_760, 5);
+        var crowded = new ManaSourceGrowthRules.Environment(true, true, 3);
+        var slowed = ManaSourceGrowthRules.retimed(state, 24_000, crowded);
+        assertEquals(299, ManaSourceGrowthRules.mana(slowed, crowded), 1e-9);
+        assertEquals(state, ManaSourceGrowthRules.retimed(slowed, 96_000, HEALTHY));
+        // Worlds that never wrote down the pace keep their progress as it is.
+        assertEquals(state, ManaSourceGrowthRules.retimed(state, 0, crowded));
+    }
+
+    @Test
     void soakedManaIsCountedExactly() {
         for (int competing = 0; competing < 4; competing++) {
             var place = new ManaSourceGrowthRules.Environment(true, true, competing);

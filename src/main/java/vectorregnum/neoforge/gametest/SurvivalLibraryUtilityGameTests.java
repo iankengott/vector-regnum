@@ -316,7 +316,7 @@ public final class SurvivalLibraryUtilityGameTests {
         var trace = PresentationTracePayload.TYPE.id();
         var version = NeoForgeNetworking.PROTOCOL_VERSION;
         ChannelAttributes.setPayloadSetup(connection, new NetworkPayloadSetup(Map.of(ConnectionProtocol.PLAY, Map.of(
-                edit, new NetworkChannel(edit, version), snapshot, new NetworkChannel(snapshot, version),
+                edit, new NetworkChannel(edit, version), snapshot, new NetworkChannel(snapshot, CircleEditorSnapshotPayload.VERSION),
                 trace, new NetworkChannel(trace, "1")))));
         List<PresentationTracePayload> traces = new ArrayList<>();
         new ServerGamePacketListenerImpl(server, connection, p, cookie) {

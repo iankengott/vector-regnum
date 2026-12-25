@@ -39,11 +39,14 @@ public final class SemanticCircleSigils {
             define(SELECT_NEARBY_ENTITIES, number("radius")), define(FILTER_HOSTILE), define(FILTER_LIVING),
             define(FILTER_ORE), define(ELEMENT_FIRE), define(ELEMENT_ICE), define(ELEMENT_ARCANE),
             define(ELEMENT_WATER), define(ELEMENT_EARTH), define(ELEMENT_LIGHTNING), define(ELEMENT_SPACE),
+            define(ELEMENT_AIR), define(ELEMENT_TIME), define(ELEMENT_LIGHT), define(ELEMENT_DARK),
+            define(ELEMENT_NATURE), define(ELEMENT_SOUND), define(ELEMENT_VOID),
             define(SHAPE_PROJECTILE), define(SHAPE_AURA), define(SHAPE_BARRIER),
             define(SET_RADIUS, number("blocks")), define(SET_MAGNITUDE, number("power")),
             define(SET_DURATION, integer("ticks")), define(SET_TARGET_LIMIT, integer("count")),
             define(APPLY_DAMAGE), define(APPLY_EXPLOSION),
             define(APPLY_IMPULSE, text("operand"), text("value")), define(APPLY_SLOW),
+            define(FORCE_ATTENTION, number("range"), number("angle"), number("strength"), integer("ticks")),
             define(APPLY_FEATHERFALL), define(PLACE_LIGHT), define(BREAK_BLOCKS, text("mode")),
             define(TRANSMUTE_BLOCK, text("into")),
             define(CREATE_FORM, text("material"), text("form"), integer("volume"), integer("ticks")),
@@ -292,11 +295,8 @@ public final class SemanticCircleSigils {
         }
 
         private static boolean isSpatialAcquisitionOrModifier(SemanticOpcode opcode) {
-            return switch (opcode) {
-                case ORIGIN_SELF, LOOK_VECTOR, RAYCAST_BLOCK, ELEMENT_FIRE, ELEMENT_ICE, ELEMENT_ARCANE,
-                        ELEMENT_WATER, ELEMENT_EARTH, ELEMENT_LIGHTNING, ELEMENT_SPACE -> true;
-                default -> false;
-            };
+            return opcode == ORIGIN_SELF || opcode == LOOK_VECTOR || opcode == RAYCAST_BLOCK
+                    || opcode.name().startsWith("ELEMENT_");
         }
 
         private static void fail(String message) { throw new IllegalArgumentException(message); }

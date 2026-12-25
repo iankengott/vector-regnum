@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -48,12 +49,38 @@ public final class FieldSight {
     private static final int MAX_VIEWERS = 64;
     private static final int MAX_TOGGLE_ACTORS = 1024;
     private static final int CADENCE = 5;
+    /**
+     * Unchanged fields go out again once this old. The client drops them after 15 of its own ticks
+     * (WorldTraceRenderPolicy.FIELD_TTL). Those follow the clock, so a slow server counts time too.
+     */
+    static final int RESEND_TICKS = 10;
+    static final long RESEND_MILLIS = 350;
     private static final int TOGGLE_COOLDOWN = 10;
     private static final double RANGE = 24;
-    private static final Map<UUID, ResourceKey<Level>> VIEWERS = new LinkedHashMap<>();
+    private static final Map<UUID, View> VIEWERS = new LinkedHashMap<>();
     private static final Map<UUID, Long> LAST_REQUEST = new LinkedHashMap<>();
 
     private FieldSight() {}
+
+    static final class View {
+        private final ResourceKey<Level> dimension;
+        private List<FieldView> sent;
+        private long sentTick, sentMillis;
+
+        View(ResourceKey<Level> dimension) { this.dimension = dimension; }
+
+        /** Whether the viewer still shows exactly this. An empty view has nothing that could expire. */
+        boolean has(List<FieldView> fields, long tick, long millis) {
+            return fields.equals(sent) && (fields.isEmpty()
+                    || tick - sentTick < RESEND_TICKS && millis - sentMillis < RESEND_MILLIS);
+        }
+
+        void sent(List<FieldView> fields, long tick, long millis) {
+            sent = fields;
+            sentTick = tick;
+            sentMillis = millis;
+        }
+    }
 
     public static void register(PayloadRegistrar registrar) {
         registrar.playToServer(Toggle.TYPE, Toggle.CODEC, (ignored, context) -> {
@@ -108,7 +135,7 @@ public final class FieldSight {
         } else if (VIEWERS.size() >= MAX_VIEWERS) {
             notice(player, "busy");
         } else {
-            VIEWERS.put(id, player.serverLevel().dimension());
+            VIEWERS.put(id, new View(player.serverLevel().dimension()));
             notice(player, "on");
         }
     }
@@ -118,17 +145,21 @@ public final class FieldSight {
         var server = event.getServer();
         long tick = server.overworld().getGameTime();
         if (tick % CADENCE != 0) return;
-        Iterator<Map.Entry<UUID, ResourceKey<Level>>> iterator = VIEWERS.entrySet().iterator();
+        Iterator<Map.Entry<UUID, View>> iterator = VIEWERS.entrySet().iterator();
         while (iterator.hasNext()) {
             var entry = iterator.next();
             var player = server.getPlayerList().getPlayer(entry.getKey());
-            if (!ready(player) || !player.serverLevel().dimension().equals(entry.getValue())
+            if (!ready(player) || !player.serverLevel().dimension().equals(entry.getValue().dimension)
                     || !hasSkill(player) || !player.connection.hasChannel(Snapshot.TYPE)) {
                 iterator.remove();
                 if (player != null && player.connection.hasChannel(Snapshot.TYPE)) send(player, List.of());
                 continue;
             }
-            send(player, visible(player));
+            var fields = visible(player);
+            long millis = Util.getMillis();
+            if (entry.getValue().has(fields, tick, millis)) continue;
+            send(player, fields);
+            entry.getValue().sent(fields, tick, millis);
         }
     }
 
@@ -238,6 +269,9 @@ public final class FieldSight {
         if (!"1".equals(System.getenv("VECTOR_REGNUM_VISUAL_CHECK")) || !ready(player)
                 || !player.connection.hasChannel(Snapshot.TYPE) || fields.size() > MAX_FIELDS) return;
         send(player, fields);
+        // It took the place of the real view, which has to come again.
+        var view = VIEWERS.get(player.getUUID());
+        if (view != null) view.sent = null;
     }
 
     private static void notice(ServerPlayer player, String suffix) {

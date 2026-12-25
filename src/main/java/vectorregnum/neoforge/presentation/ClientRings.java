@@ -72,7 +72,7 @@ final class ClientRings {
             ring.seed = (sent.id() % 9973) * .618034 % 1;
             RINGS.put(sent.id(), ring);
         }
-        long time = level.getGameTime();
+        long time = ClientClock.now();
         // The clock of the client may be a tick off. Only a real renewal starts it again.
         if (ring.sent == null || ring.ended >= 0 || sent.age() < ring.sent.age()) ring.began = time - sent.age();
         ring.ended = sent.over() ? time : -1;
@@ -97,7 +97,7 @@ final class ClientRings {
         if (RINGS.isEmpty()) return;
         var client = Minecraft.getInstance();
         if (client.level != level) { clear(); return; }
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         var settings = ClientPresentationRuntime.accessibility();
         boolean still = settings.reducedMotion();
         double bright = settings.photosensitive() ? .7 : 1;

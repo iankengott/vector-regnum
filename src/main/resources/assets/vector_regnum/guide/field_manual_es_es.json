@@ -12,7 +12,7 @@
         {
           "id": "survival_path",
           "title": "De cero maná a un primer hechizo",
-          "body": "Comienzas con 0 maná y 0 capacidad. Encuentra una fuente natural bajo tierra entre Y -56 y 20, o fabrica y coloca una fuente con la receta enlazada. Las fuentes son inmóviles: no intentes minarlas para obtener fragmentos. Fabrica un fragmento de capacidad con un fragmento de amatista, lapislázuli y polvo de piedra luminosa. Usa el fragmento de capacidad en una fuente y después usa esa fuente con la mano vacía para extraer maná. Acércate para obtener más maná. Prueba /vectorregnum circle vm_starter y luego /vectorregnum circle cast para lanzar el diseño inicial editable. Los avances de fuente, capacidad, y extracción registran acciones del servidor realizadas con éxito. El Tomo de Sigilos inicial es otra opción para tu primer hechizo. La pestaña de avances es una guía, no una prueba de dominio de todos los hechizos o rituales. Si quieres practicar con un ejercicio, empieza de forma voluntaria con /vectorregnum lesson begin. Si estás cerca de un bibliotecario, cartógrafo o clérigo, puedes pedir una pista con /vectorregnum lesson ask. También puedes mirar una estantería y usar /vectorregnum lesson inspect. Para aceptar una pista privada de un jugador cercano, usa /vectorregnum lesson listen; /vectorregnum lesson listen stop cancela el permiso. Si te inscribiste, mira a quien aceptó recibir una pista y usa /vectorregnum lesson show. Escuchar no inscribe a nadie. Para el ejercicio de dirección, haz un empuje pagado sobre ti desde el reposo y luego prueba otro eje. Si el hechizo no cambia tu propio movimiento, o es un campo retardado o un pulso de un relé, no cuenta.",
+          "body": "Comienzas con 0 maná y 0 capacidad. Encuentra una fuente natural bajo tierra entre Y -56 y 20, o fabrica y coloca una fuente con la receta enlazada. Una fuente fabricada empieza vacía y se llena despacio, así que de una natural se puede extraer antes. Las fuentes son inmóviles: no intentes minarlas para obtener fragmentos. Fabrica un fragmento de capacidad con un fragmento de amatista, lapislázuli y polvo de piedra luminosa. Si no tienes piedra luminosa, pon un lingote de hierro en su lugar. Así haces un Fragmento de hierro. Funciona igual, pero solo añade 75, la cuarta parte, y el maná que guardas en ese espacio se escapa más deprisa. Necesitas dos o más para tu primer hechizo. Usa el fragmento de capacidad en una fuente y después usa esa fuente con la mano vacía para extraer maná. Acércate para obtener más maná. Prueba /vectorregnum circle vm_starter y luego /vectorregnum circle cast para lanzar el diseño inicial editable. Los avances de fuente, capacidad, y extracción registran acciones del servidor realizadas con éxito. El Tomo de sigilos inicial es otra opción para tu primer hechizo. La pestaña de avances es una guía, no una prueba de dominio de todos los hechizos o rituales. Si quieres practicar con un ejercicio, empieza de forma voluntaria con /vectorregnum lesson begin. Si estás cerca de un bibliotecario, cartógrafo o clérigo, puedes pedir una pista con /vectorregnum lesson ask. También puedes mirar una estantería y usar /vectorregnum lesson inspect. Para aceptar una pista privada de un jugador cercano, usa /vectorregnum lesson listen; /vectorregnum lesson listen stop cancela el permiso. Si te inscribiste, mira a quien aceptó recibir una pista y usa /vectorregnum lesson show. Escuchar no inscribe a nadie. Para el ejercicio de dirección, haz un empuje pagado sobre ti desde el reposo y luego prueba otro eje. Si el hechizo no cambia tu propio movimiento, o es un campo retardado o un pulso de un relé, no cuenta.",
           "required_unlocks": [],
           "elements": [
             {
@@ -161,7 +161,7 @@
         {
           "id": "quick_cast",
           "title": "Tu primer lanzamiento",
-          "body": "Construye una fuente de maná y extrae de ella; sostén el Tomo de sigilos de Rayo de fuego, apunta y úsalo. El lanzamiento tiene autoridad del servidor: el servidor resuelve la colisión, el maná, el daño y el resultado final. La primera vez que lanzas eliges cómo, una sola vez y para siempre. Dedos: un chasquido para hechizos pequeños y rápidos, y un anillo ayuda con los mayores. Mano: sirve para casi todo, y unos guantes ayudan. Bastón: tarda en empezar, pero el metal transporta grandes hechizos. Orbe: llénalo antes y su maná sale de golpe. Quien elige bastón u orbe debe fabricarlo antes de poder lanzar a mano, y sostenerlo en cualquiera de las dos manos. Los pergaminos y las tablillas sirven a todos.",
+          "body": "Extrae de una fuente de maná; sostén el Tomo de sigilos de Rayo de fuego, apunta y úsalo. El lanzamiento tiene autoridad del servidor: el servidor resuelve la colisión, el maná, el daño y el resultado final. La primera vez que lanzas eliges cómo, una sola vez y para siempre. Chasquido: para hechizos pequeños y rápidos, y un anillo ayuda con los mayores. Mano abierta: sirve para casi todo, y unos guantes ayudan. Bastón: tarda en empezar, pero el metal transporta grandes hechizos. Orbe: llénalo antes y su maná sale de golpe. Quien elige bastón u orbe debe fabricarlo antes de poder lanzar a mano, y sostenerlo en cualquiera de las dos manos. Los pergaminos, las tablillas y los rituales no exigen bastón ni orbe. /vectorregnum casting muestra cómo lanzas. Si elegiste decidir después, /vectorregnum casting ask vuelve a preguntar; también puedes asignar la tecla Cómo lanzas.\n\nUn lanzamiento grande calienta aquello por donde pasa, así que el siguiente tarda más.",
           "required_unlocks": [],
           "elements": [
             {
@@ -181,19 +181,43 @@
                 "scene": "spell_cast_success",
                 "trace": "actual_vm_events"
               }
+            },
+            {
+              "type": "LINK",
+              "label": "Anillos, guantes, bastones y orbes",
+              "alt": "Anillos, guantes, bastones y orbes",
+              "metadata": {
+                "target": "casting_gear"
+              }
+            }
+          ]
+        },
+        {
+          "id": "casting_gear",
+          "title": "Anillos, guantes, bastones y orbes",
+          "body": "El maná calienta aquello por donde pasa. Cada forma de lanzar tiene algo que ayuda.\n\nChasquido: un Anillo de lanzamiento es un fragmento de amatista sobre una pieza de aleación de hasta dos lingotes. Los Anillos encadenados son cadena, fragmento de amatista y cadena sobre una pieza de tres o cuatro. Más metal transporta más.\n\nMano abierta: los Guantes con hilo son dos hilos de maná sobre dos cueros.\n\nUsa un anillo o unos guantes para ponértelos. /vectorregnum casting take_off los quita.\n\nBastón: dos palos en diagonal, rematados con lapislázuli, vidrio tintado naranja o un bloque de musgo, forman un bastón sencillo de madera. Una pieza de aleación en ese lugar forma un Bastón de aleación, que transporta mucho más.\n\nOrbe: cuatro bloques de vidrio alrededor de un fragmento de cristal de maná. Guarda 400 de maná. Mantén usar para llenarlo desde ti, o úsalo en un cristal con carga. Agáchate y mantén usar para recuperar el maná. Pierde un poco.\n\nLos sombreros, túnicas, faldones y botas de mago se cosen con lana. Son solo estéticos.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Sobre las piezas de aleación",
+              "alt": "Sobre las piezas de aleación",
+              "metadata": {
+                "target": "alloys"
+              }
             }
           ]
         },
         {
           "id": "persistent_magic",
           "title": "Magia persistente",
-          "body": "Cada efecto continuo recibe un contrato versionado en el registro del servidor con su propietario, hash del programa, dimensión, final natural o fecha límite estricta, mantenimiento prepagado exacto y handles de limpieza acotados. Usa /vectorregnum effect status para inspeccionar tus contratos activos. Los efectos cargados concilian las cuotas exactas de mantenimiento. Los jugadores desconectados no pueden mutar el mundo, pero un efecto pagado por la fuente propia de un relé continúa con ese relé; los chunks descargados pausan la conciliación hasta volver a cargarse. La recuperación tras reinicio continúa desde SavedData. Las conclusiones naturales limpian una sola vez. El mantenimiento agotado o la falta de una conclusión se convierte en Wild Magic determinista y acotada, y después limpia el estado en vez de quedar gratis u huérfano.",
+          "body": "Cada efecto continuo recibe un contrato versionado en el registro del servidor con su propietario, hash del programa, dimensión, final natural o fecha límite estricta, mantenimiento prepagado exacto y referencias de limpieza acotadas. Usa /vectorregnum effect status para inspeccionar tus contratos activos. Los efectos cargados concilian las cuotas exactas de mantenimiento. Los jugadores desconectados no pueden mutar el mundo, pero un efecto pagado por la fuente propia de un relé continúa con ese relé; los chunks descargados pausan la conciliación hasta volver a cargarse. La recuperación tras reinicio continúa desde los datos guardados. Las conclusiones naturales limpian una sola vez. El mantenimiento agotado o la falta de una conclusión se convierte en Magia Salvaje determinista y acotada, y después limpia el estado en vez de quedar gratis u huérfano.",
           "required_unlocks": [],
           "elements": [
             {
               "type": "DIAGRAM",
               "label": "Ciclo de vida de un efecto duradero",
-              "alt": "Un lanzamiento transfiere el mantenimiento prepagado a un registro versionado, concilia mientras está cargado y llega a una limpieza natural o a un colapso acotado de Wild Magic.",
+              "alt": "Un lanzamiento transfiere el mantenimiento prepagado a un registro versionado, concilia mientras está cargado y llega a una limpieza natural o a un colapso acotado de Magia Salvaje.",
               "metadata": {
                 "diagram": "persistent_effect_lifecycle",
                 "stages": "quote,prepay,register,reconcile,conclude_or_collapse,cleanup",
@@ -205,7 +229,7 @@
             {
               "type": "EXAMPLE",
               "label": "Inspecciona tus efectos",
-              "alt": "El comando de estado de efectos muestra el ID corto de cada contrato, su estado, el número de handles, los ticks restantes y el saldo de mantenimiento.",
+              "alt": "El comando de estado de efectos muestra el ID corto de cada contrato, su estado, el número de referencias, los ticks restantes y el saldo de mantenimiento.",
               "metadata": {
                 "example": "persistent_effect_status",
                 "command": "/vectorregnum effect status"
@@ -240,7 +264,7 @@
         {
           "id": "mana_sources",
           "title": "Fuentes de cristal finitas",
-          "body": "Comienzas con cero maná y cero capacidad. Fabrica una fuente y fragmentos. Cada fragmento que usas en una fuente añade 300 de capacidad, sin límite. Pero el maná apretado brilla y calienta. Por encima de unos miles se te escapa deprisa, y cerca de 7000 te quema si no estás en el agua. Las fuentes construidas contienen ocho cargas finitas. Los cristales naturales enterrados maduran y se recargan solo cuando están cargados y sostenidos por geología conductora; las fuentes naturales cercanas se ralentizan entre sí. Para extraer de un cristal, sintonizarlo o usar en él un fragmento de capacidad, el cristal debe estar en un chunk cargado, a tu alcance y fuera de la protección del punto de aparición. La extracción remota sintonizada no exige tener el cristal al alcance, pero la fuente debe seguir en un chunk cargado de tu dimensión. El maná que no te llega no se destruye: queda en el aire por el camino, o calienta la fuente si está sintonizada con otro elemento. Un salto que se queda corto deja el maná sobrante donde aterrizas, y un salto bloqueado después de empezar derrama todo su maná donde estás. El maná suelto aumenta la densidad de la zona y se extiende poco a poco. Agáchate dentro para recogerlo en tu capacidad libre.",
+          "body": "Comienzas con cero maná y cero capacidad. Fabrica una fuente y fragmentos. Cada fragmento que usas en una fuente añade 300 de capacidad, sin límite. Un Fragmento de hierro, hecho con un lingote de hierro en vez de polvo de piedra luminosa, añade 75. El hierro guarda mal el maná, así que cuanta más capacidad venga del hierro, más deprisa se escapa tu maná. Pero el maná apretado brilla y calienta. Por encima de unos miles se te escapa deprisa, y cerca de 7000 te quema si no estás en el agua. Una fuente fabricada empieza vacía. Guarda hasta ocho cargas de 100 de maná y cada extracción toma una. Se llena despacio desde la línea ley, solo mientras está en un chunk cargado y toca piedra, pizarra profunda, toba o calcita. Los cristales naturales enterrados se llenan igual y además crecen. Las fuentes cercanas se ralentizan entre sí. Para extraer de un cristal, sintonizarlo o usar en él un fragmento de capacidad, el cristal debe estar en un chunk cargado, a tu alcance y fuera de la protección del punto de aparición. La extracción remota sintonizada no exige tener el cristal al alcance, pero la fuente debe seguir en un chunk cargado de tu dimensión. El maná que no te llega no se destruye: queda en el aire por el camino, o calienta la fuente si está sintonizada con otro elemento. Un salto que se queda corto deja el maná sobrante donde aterrizas, y un salto bloqueado después de empezar derrama todo su maná donde estás. El maná suelto aumenta la densidad de la zona y se extiende poco a poco. Agáchate dentro para recogerlo en tu capacidad libre.",
           "required_unlocks": [],
           "elements": [
             {
@@ -292,13 +316,21 @@
               "metadata": {
                 "target": "mana_infrastructure"
               }
+            },
+            {
+              "type": "LINK",
+              "label": "Maná suelto y calor",
+              "alt": "Maná suelto y calor",
+              "metadata": {
+                "target": "mana_around_you"
+              }
             }
           ]
         },
         {
           "id": "mana_infrastructure",
           "title": "Almacenamiento y conductos",
-          "body": "Enruta una fuente cargada a través de un nivel de conducto compatible hasta un almacenamiento persistente. Los viales de cristal contienen 200 μ mediante conductos de cristal en bruto (8 bloques, 25 μ/tick, 80 % de eficiencia). Las celdas rúnicas contienen 1.000 μ mediante conductos rúnicos (24 bloques, 100 μ/tick, 95 %). Las bóvedas resonantes contienen 8.000 μ mediante conductos resonantes (64 bloques, 400 μ/tick, sin pérdidas). Esas son las tasas de un cristal lleno; uno casi vacío empuja más despacio. El maná que se pierde por el camino calienta los conductos. Usa agachado un fragmento de amatista en uno para leer su calor. Usa un almacén para ver su estado; úsalo agachado para extraer hasta 100 μ. Para consultar, extraer o sintonizar, el almacén debe estar en un chunk cargado, a tu alcance y fuera de la protección del punto de aparición. Una reclamación no bloquea un almacén. Para resintonizarlo debe estar vacío e inactivo. Extrae un almacén con una herramienta adecuada para llevarte su maná; si se rompe de otra forma, se derrama. Los viales y las celdas rúnicas intercambian lentamente maná con el maná suelto de su entorno, colocados o en el inventario. Las bóvedas están selladas. Una señal de redstone cierra un conducto y lo apaga. Para mejorar un almacén debe estar vacío. El maná suelto deriva con las corrientes que muestran las gafas, y algunos bloques lo retienen mejor que otros. Una corriente se desvía ante lo que no puede cruzar. Los cultivos usan el maná suelto para crecer. Esto no cambia la transferencia pasiva de los conductos ni la señal del comparador. Usa un medidor de maná en el aire. La primera lectura muestra tu maná y tu capacidad. Vuelve a usar el mismo medidor en la misma dimensión antes de que pasen más de 1.200 ticks para ver el cambio, los ticks transcurridos y la tasa neta media en μ por segundo de juego. Dos lecturas en el mismo tick solo muestran el cambio, sin tasa. Si pasa más tiempo, cambias de dimensión o vuelves a conectarte, comienza una nueva lectura. Intercambiar el medidor no comparte las lecturas. Usa el medidor en un almacén visible, autorizado y a tu alcance para obtener una lectura aparte, sin extraer maná ni siquiera al agacharte. Vuelve a medir el mismo almacén con el mismo medidor para ver el cambio neto y la tasa media entre 1 y 1.200 ticks. En el mismo tick solo se muestra el cambio. Si se deniega una lectura o pruebas otro bloque, empieza otra comparación. Esto no mide el caudal de los conductos. Usa una lente de resonancia sobre una superficie a tu alcance. Compara la facilidad con la que distintos bloques conducen el calor y si la luz los atraviesa, se refleja o se detiene. Prueba con cristal, cobre y otro metal, uno al lado del otro. La lente lee una sola cara visible y no modifica nada. Apunta a la superficie real de un panel de cristal seco: el transparente transmite, el de color filtra y un panel anegado bloquea. Un rayo puede pasar al lado de un panel seco sin tocarlo; prueba ambas direcciones. Para comparar lecturas en el tiempo, mira un bloque de cobre o una muestra colocada directamente encima y usa /vectorregnum experiment mark. Vuelve a mirar la misma cara del mismo bloque antes de que pasen 1.200 ticks y usa /vectorregnum experiment compare. Muestra el cambio neto de calor y las unidades de calor por segundo de juego, o solo el cambio si ambas lecturas ocurrieron en el mismo tick. Usa /vectorregnum experiment clear para borrar tu lectura inicial. Usa un taumómetro en el aire para comprobar si hay actividad visible de campos cercanos. No indica dónde está ni qué la produjo.\n\nOpcional: fabrica gafas de maná y colócalas en la ranura de la cabeza. No dan armadura ni visión nocturna. Pulsa G para activar o desactivar la vista y Mayús + G para cambiar el nivel de detalle mientras esté activa. El nivel se guarda, pero la vista no se activa al volver a equiparlas ni al reconectarte. Bajo muestra la región en todas direcciones, Medio toma muestras hacia delante y Fino sigue tu mirada de cerca. Medio y Fino pueden reflejar la carga de fuentes de cristal visibles y autorizadas. El porcentaje de densidad no indica cuánto maná hay almacenado; líneas separadas indican la dirección del flujo. Las gafas solo sirven para observar y no sustituyen la visión de campos aprendida (J). En primera persona aparecen unas marcas tenues en las esquinas solo cuando la vista está activa. Pon Oscuridad / niebla en 0 para ocultarlas. Movimiento reducido y Modo fotosensible mantienen las marcas estáticas.",
+          "body": "Enruta una fuente cargada a través de un nivel de conducto compatible hasta un almacenamiento persistente. Los viales de cristal contienen 200 μ mediante conductos de cristal en bruto (8 bloques, 25 μ/tick, 80 % de eficiencia). Las celdas rúnicas contienen 1.000 μ mediante conductos rúnicos (24 bloques, 100 μ/tick, 95 %). Las bóvedas resonantes contienen 8.000 μ mediante conductos resonantes (64 bloques, 400 μ/tick, sin pérdidas). Esas son las tasas de un cristal lleno; uno casi vacío empuja más despacio. El maná que se pierde por el camino calienta los conductos. Usa agachado un fragmento de amatista en uno para leer su calor. Usa un almacén para ver su estado; úsalo agachado para extraer hasta 100 μ. Si tu canal no coincide con el almacén, recibes menos y el resto se pierde, así que sintoniza antes. Los conductos solo llevan maná de un lugar más lleno a otro más vacío. Para consultar, extraer o sintonizar, el almacén debe estar en un chunk cargado, a tu alcance y fuera de la protección del punto de aparición. Una reclamación no bloquea un almacén. Para resintonizarlo debe estar vacío e inactivo. Extrae un almacén con una herramienta adecuada para llevarte su maná; si se rompe de otra forma, se derrama. Los viales y las celdas rúnicas intercambian lentamente maná con el maná suelto de su entorno, colocados o en el inventario. Las bóvedas están selladas. Una señal de redstone cierra un conducto y lo apaga. Para mejorar un almacén debe estar vacío. El maná suelto deriva con las corrientes que muestran las gafas, y algunos bloques lo retienen mejor que otros. Una corriente se desvía ante lo que no puede cruzar. Los cultivos usan el maná suelto para crecer. Esto no cambia la transferencia pasiva de los conductos ni la señal del comparador. Usa un medidor de maná en el aire. La primera lectura muestra tu maná y tu capacidad. Vuelve a usar el mismo medidor en la misma dimensión antes de que pasen más de 1.200 ticks para ver el cambio, los ticks transcurridos y la tasa neta media en μ por segundo de juego. Dos lecturas en el mismo tick solo muestran el cambio, sin tasa. Si pasa más tiempo, cambias de dimensión o vuelves a conectarte, comienza una nueva lectura. Intercambiar el medidor no comparte las lecturas. Usa el medidor en un almacén visible, autorizado y a tu alcance para obtener una lectura aparte, sin extraer maná ni siquiera al agacharte. Vuelve a medir el mismo almacén con el mismo medidor para ver el cambio neto y la tasa media entre 1 y 1.200 ticks. En el mismo tick solo se muestra el cambio. Si se deniega una lectura o pruebas otro bloque, empieza otra comparación. Esto no mide el caudal de los conductos. Usa una lente de resonancia sobre una superficie a tu alcance. Compara la facilidad con la que distintos bloques conducen el calor y si la luz los atraviesa, se refleja o se detiene. Prueba con cristal, cobre y otro metal, uno al lado del otro. La lente lee una sola cara visible y no modifica nada. Apunta a la superficie real de un panel de cristal seco: el transparente transmite, el de color filtra y un panel anegado bloquea. Un rayo puede pasar al lado de un panel seco sin tocarlo; prueba ambas direcciones. Para comparar lecturas en el tiempo, mira un bloque de cobre o una muestra colocada directamente encima y usa /vectorregnum experiment mark. Vuelve a mirar la misma cara del mismo bloque antes de que pasen 1.200 ticks y usa /vectorregnum experiment compare. Muestra el cambio neto de calor y las unidades de calor por segundo de juego, o solo el cambio si ambas lecturas ocurrieron en el mismo tick. Usa /vectorregnum experiment clear para borrar tu lectura inicial. Usa un taumómetro en el aire para comprobar si hay actividad visible de campos cercanos. No indica dónde está ni qué la produjo.\n\nOpcional: fabrica gafas de maná y colócalas en la ranura de la cabeza. No dan armadura ni visión nocturna. Pulsa G para activar o desactivar la vista y Mayús + G para cambiar el nivel de detalle mientras esté activa. El nivel se guarda, pero la vista no se activa al volver a equiparlas ni al reconectarte. Bajo muestra la región en todas direcciones, Medio toma muestras hacia delante y Fino sigue tu mirada de cerca. Medio y Fino pueden reflejar la carga de fuentes de cristal visibles y autorizadas. El porcentaje de densidad no indica cuánto maná hay almacenado; líneas separadas indican la dirección del flujo. Las gafas solo sirven para observar y no sustituyen la visión de campos aprendida (J). En primera persona aparecen unas marcas tenues en las esquinas solo cuando la vista está activa. Pon Oscuridad / niebla en 0 para ocultarlas. Movimiento reducido y Modo fotosensible mantienen las marcas estáticas.",
           "required_unlocks": [],
           "elements": [
             {
@@ -395,9 +427,57 @@
           ]
         },
         {
+          "id": "mana_around_you",
+          "title": "Maná suelto y calor",
+          "body": "El maná derramado queda donde cayó y se extiende despacio. Agáchate dentro para recogerlo. El maná muy denso brilla, calienta y apaga otras luces. Un tirón fuerte puede dejar un anillo tan frío que congela el agua.\n\nEl maná que guardas sale de ti como luz y calor, más deprisa cuanto más tengas. Por debajo de 2000 apenas lo notas. Con 5000 brillas y pierdes unos 54 por minuto. Cerca de 7000 te quema si no estás en el agua. Nada sale mientras estás desconectado.\n\nLas corrientes naturales fuertes pueden calentar el suelo que cruzan. Usa agachado un fragmento de amatista en el suelo para leerlo, o busca un vapor tenue.\n\nEl agua y la lluvia enfrían los bloques calientes. La lana, el heno y la nieve compactada retienen el calor.\n\nLos muros de obsidiana cierran el paso al maná, hasta un límite. Pasado este, el exceso se filtra y luego el muro vuelve a cerrarse. Mucho más allá, el muro se agrieta. Los muros más gruesos, o con forro de diamante o netherita, aguantan más. Una lente de resonancia lee el límite y la carga de un muro.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Fuentes de cristal finitas",
+              "alt": "Fuentes de cristal finitas",
+              "metadata": {
+                "target": "mana_sources"
+              }
+            }
+          ]
+        },
+        {
+          "id": "alloys",
+          "title": "Metal caliente y aleaciones",
+          "body": "El cobre, el oro, el hierro y la netherita pueden fundirse juntos. Suelta de dos a dieciséis lingotes sobre un bloque y calienta ese bloque con tu propio hechizo. Con calor suficiente, forman una sola pieza.\n\nEl agua templa la pieza y la deja dura y quebradiza. Enfriada despacio al aire, se abre al maná. Sostén una lente de resonancia en la otra mano y usa la pieza para leerla.\n\nAgáchate y mantén usar para verter tu propio maná. Mantén usar sin agacharte para recuperar maná. Caliéntala mientras esté llena y se hace a ti: se abre a ti y se resiste a otros. Calentada en maná denso, teje parte en su grano y mejora.\n\nUn martillo trabaja una pieza que reposa sobre un bloque. El metal caliente se ordena y toma maná antes. El metal frío se vuelve más duro y quebradizo. El trabajo da hambre. Quien pueda construir allí puede golpear tu pieza, y arruinarla.\n\nMartillo de herrero: una pieza sobre dos palos. Bastón de aleación: una pieza y dos palos en diagonal. Mazo de goliat: una pieza de ocho lingotes o más sobre dos palos, con cuero a los lados del de arriba. Frena a quien mida menos de tres bloques.\n\nMartillo de tallador de runas: lingote de oro, fragmento de amatista y lingote de hierro en fila, sobre dos palos. Fundir una herramienta de aleación devuelve la pieza.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Anillos, guantes, bastones y orbes",
+              "alt": "Anillos, guantes, bastones y orbes",
+              "metadata": {
+                "target": "casting_gear"
+              }
+            }
+          ]
+        },
+        {
+          "id": "strain_current_time",
+          "title": "Tensión, corriente y tiempo",
+          "body": "El agua agrieta la piedra muy caliente. Los golpes fuertes y un exceso enorme de maná tras un muro también agrietan los bloques. Las grietas se suman hasta que el bloque se rompe. El metal se repara cuando está casi a punto de fundirse. Presionar aplica trabajo directamente al bloque al que apuntas.\n\nLa corriente eléctrica va a la tierra por todos los caminos a la vez, y la mayor parte toma el más fácil. El cobre y el oro la llevan mejor, y después el hierro. El agua la lleva a todos los que están en ella. Una línea de cobre hasta tierra húmeda se lleva la mayor parte. El vidrio, la lana y la madera seca no la dejan pasar. Lo que toma un bloque lo calienta, y una lámpara de redstone en el camino se enciende.\n\nCorriente convierte maná en electricidad en un bloque sólido. Dinamo usa en su lugar el calor de un bloque caliente. Los rayos, los tuyos o los de una tormenta, siguen las mismas reglas.\n\nAnclar, Radio de campo, Ritmo y Durar, en ese orden, crean un lugar con su propio ritmo del tiempo. Lo que hay dentro conserva su velocidad y su fuerza, solo recibe más o menos instantes. Un horno allí funde más rápido y gasta su combustible en la misma medida. Los campos grandes y los ritmos extremos cuestan mucho más. Quédate a menos de 24 bloques, o terminará.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Maná suelto y calor",
+              "alt": "Maná suelto y calor",
+              "metadata": {
+                "target": "mana_around_you"
+              }
+            }
+          ]
+        },
+        {
           "id": "mana_quote",
           "title": "Cómo leer una cotización de maná",
-          "body": "Antes de ejecutar, el compilador cotiza la base, el trabajo físico, el rango al cuadrado, la duración, la rareza, la memoria, la percepción y el trabajo repetido de control de flujo. Un Ponder llena cada segmento usando el desglose real de ManaCostModel del Program.",
+          "body": "Antes de ejecutar, el compilador cotiza la base, el trabajo físico, el rango al cuadrado, la duración, la rareza, la memoria, la percepción y el trabajo repetido de control de flujo. Un Ponder llena cada segmento usando el desglose real del coste de tu programa.\n\nLa energía que entrega un hechizo se paga entera. Un golpe más fuerte, un empujón más rápido, más calor o luz y una barrera más gruesa cuestan más. Los golpes contra varias criaturas comparten su energía. Los reactivos y descuentos pueden abaratar la elaboración, nunca lo que sale de ella.",
           "required_unlocks": [],
           "elements": [
             {
@@ -417,6 +497,14 @@
                 "scene": "mana_breakdown",
                 "trace": "program_mana_cost"
               }
+            },
+            {
+              "type": "LINK",
+              "label": "Barreras, luz y golpes",
+              "alt": "Barreras, luz y golpes",
+              "metadata": {
+                "target": "wards_and_light"
+              }
             }
           ]
         }
@@ -430,7 +518,7 @@
         {
           "id": "circle_order",
           "title": "Construir y compilar",
-          "body": "Usa los comandos de círculo para crear, colocar, parametrizar, quitar, deshacer, mostrar, compilar y lanzar. Pulsa V en un mundo conectado para abrir el editor gráfico respaldado por el servidor; pulsa K para el Ponder más reciente. Ring 0 es el anillo exterior. Slot 0 es el norte. Los diagnósticos exactos conservan esta coordenada física y el puntero de instrucción reducido. Los hechizos dirigidos a bloques se detienen en la primera cara visible y cargada; no atraviesan un bloque más cercano ni una zona sin cargar. El terreno sin cargar detrás de una cara cercana ya encontrada no impide el lanzamiento. VM_CREATE_FORM solo crea formas temporales: usa false en su último parámetro booleano; se rechaza true. VM_SEM_CREATE_FORM siempre es temporal y no tiene ese parámetro. Para comparar la geometría, prueba VM_FIELD_PROFILE después del radio de campo y antes del empuje o la gravedad final: 1 lineal, 2 cuadrático, 3 uniforme. Mantén el mismo cuerpo y radio. En rutas térmicas, pon VM_CHANNEL_WIDTH 1–8 antes de la primera conducción o bombeo y compara cuánto calor se mueve al dividir la ruta. Usa cada modificador una sola vez y sin condiciones de calor. VM_LINK usa direcciones del mundo: 1 abajo, 2 arriba, 3 norte, 4 sur, 5 oeste, 6 este. La flecha muestra hacia dónde se movió el calor; una flecha más ancha indica más calor neto, no mayor temperatura ni el ancho de canal elegido. Incluso una transferencia diminuta tiene su flecha; si no se mueve calor, no aparece.",
+          "body": "Usa los comandos de círculo para crear, colocar, parametrizar, quitar, deshacer, mostrar, compilar y lanzar. Pulsa V en un mundo conectado para abrir el grimorio; pulsa K para el Ponder más reciente. El anillo 0 es el exterior. El lugar 0 es el norte. Los diagnósticos exactos conservan esta coordenada física y el puntero de instrucción reducido. Los hechizos dirigidos a bloques se detienen en la primera cara visible y cargada; no atraviesan un bloque más cercano ni una zona sin cargar. El terreno sin cargar detrás de una cara cercana ya encontrada no impide el lanzamiento. VM_CREATE_FORM solo crea formas temporales: usa false en su último parámetro booleano; se rechaza true. VM_SEM_CREATE_FORM siempre es temporal y no tiene ese parámetro. Para comparar la geometría, prueba VM_FIELD_PROFILE después del radio de campo y antes del empuje o la gravedad final: 1 lineal, 2 cuadrático, 3 uniforme. Mantén el mismo cuerpo y radio. En rutas térmicas, pon VM_CHANNEL_WIDTH 1–8 antes de la primera conducción o bombeo y compara cuánto calor se mueve al dividir la ruta. Usa cada modificador una sola vez y sin condiciones de calor. VM_LINK usa direcciones del mundo: 1 abajo, 2 arriba, 3 norte, 4 sur, 5 oeste, 6 este. La flecha muestra hacia dónde se movió el calor; una flecha más ancha indica más calor neto, no mayor temperatura ni el ancho de canal elegido. Incluso una transferencia diminuta tiene su flecha; si no se mueve calor, no aparece.\n\nUn hueco en la línea deja escapar maná por ahí. Un borde más ancho transporta más maná en cada tick, así que un círculo pequeño puede tardar más en prepararse. Un lugar puede contener un círculo menor entero, que actúa como si sus pasos estuvieran escritos fuera. Una obra demasiado grande para un círculo puede repartirse entre relés que la van pasando.",
           "required_unlocks": [],
           "elements": [
             {
@@ -445,7 +533,7 @@
             {
               "type": "PONDER",
               "label": "Contempla la compilación",
-              "alt": "Un cursor visita cada PlacedSigil real de executionOrder.",
+              "alt": "Un cursor visita cada sigilo colocado, en el orden real de ejecución.",
               "metadata": {
                 "scene": "circle_compilation",
                 "trace": "circle_compilation"
@@ -463,14 +551,14 @@
         },
         {
           "id": "faults",
-          "title": "Errores y Wild Magic",
-          "body": "Los errores del compilador impiden publicar bytecode inválido. Los errores de ejecución están acotados y conservan su origen. Los fallos de hechizos de compatibilidad pueden detonar internamente, estallar como un elemento sin estructura o convertirse en un lanzamiento violento según el CastResult real.",
+          "title": "Errores y Magia Salvaje",
+          "body": "Los errores del compilador impiden publicar código inválido. Los errores de ejecución están acotados y conservan su origen. Los fallos de hechizos de compatibilidad pueden detonar internamente, estallar como un elemento sin estructura o convertirse en un lanzamiento violento según el resultado real del lanzamiento.",
           "required_unlocks": [],
           "elements": [
             {
               "type": "DIAGRAM",
               "label": "Ruta del error",
-              "alt": "Un error de compilación se detiene antes de ejecutar; un error de ejecución fractura el sigilo activo; un error de compatibilidad puede emitir Wild Magic.",
+              "alt": "Un error de compilación se detiene antes de ejecutar; un error de ejecución fractura el sigilo activo; un error de compatibilidad puede emitir Magia Salvaje.",
               "metadata": {
                 "diagram": "fault_paths",
                 "states": "compile,runtime,wild_magic"
@@ -479,7 +567,7 @@
             {
               "type": "PONDER",
               "label": "Contempla el error real",
-              "alt": "Muestra el diagnóstico, el error VM o la categoría de Wild Magic que lleva el resultado real.",
+              "alt": "Muestra el diagnóstico, el error de la VM o la categoría de Magia Salvaje que lleva el resultado real.",
               "metadata": {
                 "scene": "fault_and_miscast",
                 "trace": "actual_fault_events"
@@ -490,13 +578,13 @@
         {
           "id": "shared_memory_control",
           "title": "Memoria compartida y ramas",
-          "body": "Los programas avanzados pueden guardar variables tipadas, recorrer listas inmutables con un elemento por tick del servidor, probar colisiones acotadas de entidades y puntos, y publicar señales de observador o salida visible para el propietario. Las ramas lógicas FORK comparten la misma pila Push/Pop y el mapa de variables. Avanzan en orden estable de creación en el tick autoritativo del servidor; las operaciones compartidas son atómicas y se registran. JOIN espera a los hijos activos y CANCEL_BRANCH es idempotente. El trabajo, la duración, las ramas activas y totales, los mensajes, los pasos de iterador y la profundidad de pila siguen límites estrictos. El estado de control activo es efímero y nunca continúa después de un reinicio. Ejecuta /vectorregnum vm control_demo para el programa de enseñanza acotado.",
+          "body": "Los programas avanzados pueden guardar variables tipadas, recorrer listas inmutables con un elemento por tick del servidor, probar colisiones acotadas de entidades y puntos, y publicar señales de observador o salida visible para el propietario. Las ramas lógicas FORK comparten la misma pila Push/Pop y el mapa de variables. Avanzan en orden estable de creación en el tick autoritativo del servidor; las operaciones compartidas son atómicas y se registran. JOIN espera a los hijos activos y CANCEL_BRANCH es idempotente. El trabajo, la duración, las ramas activas y totales, los mensajes, los pasos de iterador y la profundidad de pila siguen límites estrictos. El estado de control activo es efímero y nunca continúa después de un reinicio. Un operador puede ejecutar /vectorregnum vm control_demo para mostrar un programa de enseñanza acotado.",
           "required_unlocks": [],
           "elements": [
             {
               "type": "DIAGRAM",
               "label": "Un tick, un orden compartido",
-              "alt": "La ruta principal y las ramas hijas lógicas visitan una pila y un mapa de variables compartidos en orden estable de creación, con límites estrictos alrededor del runtime.",
+              "alt": "La ruta principal y las ramas hijas lógicas visitan una pila y un mapa de variables compartidos en orden estable de creación, con límites estrictos alrededor del entorno de ejecución.",
               "metadata": {
                 "diagram": "shared_memory_branch_order",
                 "scheduler": "server_tick",
@@ -508,7 +596,7 @@
             {
               "type": "PONDER",
               "label": "Contempla el control compartido",
-              "alt": "Sigue en orden determinista los eventos autoritativos de variables, iteradores, colisiones, señales, salidas, fork, join y Push/Pop compartidos.",
+              "alt": "Sigue en orden determinista los eventos autoritativos de variables, iteradores, colisiones, señales, salidas, FORK, JOIN y Push/Pop compartidos.",
               "metadata": {
                 "scene": "shared_memory_control",
                 "trace": "priority_24_authoritative_trace"
@@ -528,7 +616,7 @@
         {
           "id": "recovered_mechanic_security",
           "title": "Mecánicas recuperadas acotadas",
-          "body": "La magia peligrosa recuperada es explícita y acotada. Las señales solo de renderizado nunca conceden brillo ni alteran el mundo. La disrupción exige un hechizo activo, postura agachada, una espada de netherita encantada, línea de visión y una ventana de cuatro bloques. La atención forzada es un efecto breve de ticks del servidor con alcance de 32 bloques, cono de 45 grados, pasos de tres grados y una advertencia de runa visible. Las dimensiones, los chunks cargados, la protección del punto de aparición, el PvP, los equipos y la cantidad de objetivos se comprueban antes de cambiar el juego. Las reclamaciones solo impiden que las criaturas hostiles dañen bloques; no limitan a los jugadores ni sus hechizos. Wild Magic lleva una semilla determinista, un sobre acotado y una fecha límite de limpieza. Los controles de movimiento reducido, fotosensibilidad, densidad, cámara y audio del cliente pueden quitar expresión, pero nunca la señal de verdad.",
+          "body": "La magia peligrosa recuperada es explícita y acotada. Las señales solo de renderizado nunca conceden brillo ni alteran el mundo. La disrupción exige un hechizo activo, postura agachada, una espada de netherita encantada, línea de visión y una ventana de cuatro bloques. La atención forzada es un efecto breve de ticks del servidor con alcance de 32 bloques, cono de 45 grados, pasos de tres grados y una advertencia de runa visible. Las dimensiones, los chunks cargados, la protección del punto de aparición, el PvP, los equipos y la cantidad de objetivos se comprueban antes de cambiar el juego. Las reclamaciones solo impiden que las criaturas hostiles dañen bloques; no limitan a los jugadores ni sus hechizos. La Magia Salvaje lleva una semilla determinista, un sobre acotado y una fecha límite de limpieza. Los controles de movimiento reducido, fotosensibilidad, densidad, cámara y audio del cliente pueden quitar expresión, pero nunca la señal de verdad.",
           "required_unlocks": [],
           "elements": [
             {
@@ -546,7 +634,7 @@
             {
               "type": "PONDER",
               "label": "Contempla el límite de seguridad",
-              "alt": "Sigue una señal solo de renderizado, un rechazo de disrupción, una señal de atención y un sobre determinista de Wild Magic a través de la frontera de política del servidor.",
+              "alt": "Sigue una señal solo de renderizado, un rechazo de disrupción, una señal de atención y un sobre determinista de Magia Salvaje a través de la frontera de política del servidor.",
               "metadata": {
                 "scene": "recovered_mechanic_security",
                 "trace": "priority_26_policy_decisions"
@@ -573,7 +661,7 @@
         {
           "id": "elemental_identity",
           "title": "Elemento natural y sintonía",
-          "body": "Cada personaje lleva exactamente un elemento natural permanente. La sintonía de tu canal es mutable y decide con qué resonancia de fuente puedes extraer con eficiencia; cambiarla nunca cambia tu identidad natural. Un hechizo ajeno a tu naturaleza cuesta hasta cuatro veces más, y lo que sobra vuelve a ti: una parte te calienta, lo que frena tus siguientes hechizos, y el resto queda a tu alrededor como maná suelto. Arcane es maná crudo neutral, Void es raro e Ice es la resonancia fría. Sintoniza fuentes con cristales de prismarina (Water), polvo de blaze (Fire), una pluma (Air), una bola de arcilla (Earth), un lingote de cobre (Lightning), un reloj (Time), una perla de ender (Space), polvo de piedra luminosa (Light), una bolsa de tinta (Dark), semillas de trigo (Nature), una bola de nieve (Ice), un fragmento de eco (Sound), un ojo de ender (Void) o un fragmento de amatista (Arcane).",
+          "body": "Cada personaje lleva exactamente un elemento natural permanente. La sintonía de tu canal es mutable y decide con qué resonancia de fuente puedes extraer con eficiencia; cambiarla nunca cambia tu identidad natural. Un hechizo ajeno a tu naturaleza cuesta hasta cuatro veces más, y lo que sobra vuelve a ti: una parte te calienta, lo que frena tus siguientes hechizos, y el resto queda a tu alrededor como maná suelto. Arcano (Arcane) es maná crudo neutral, Vacío (Void) es raro y Hielo (Ice) es la resonancia fría. Sintoniza fuentes con cristales de prismarina (Agua), polvo de blaze (Fuego), una pluma (Aire), una bola de arcilla (Tierra), un lingote de cobre (Rayo), un reloj (Tiempo), una perla de ender (Espacio), polvo de piedra luminosa (Luz), una bolsa de tinta (Oscuridad), semillas de trigo (Naturaleza), una bola de nieve (Hielo), un fragmento de eco (Sonido), un ojo de ender (Vacío) o un fragmento de amatista (Arcano).",
           "required_unlocks": [],
           "elements": [
             {
@@ -618,7 +706,7 @@
         {
           "id": "spell_media",
           "title": "Pergamino, libro y tablilla",
-          "body": "Elige uno de seis métodos de lanzamiento. BARE no usa medio. RITUAL usa un depósito de ofrendas preparado. ENGRAVING acepta materiales de construcción en un círculo de hechizo anclado. SPELLBOOK es un medio portátil reutilizable. SCROLL se compromete al activarse y se quema tras un lanzamiento exitoso o un error genuino del hechizo. INSTALLED_CIRCLE está anclado y es reutilizable. El éxito y un error genuino/Wild Magic consumen el depósito y el pergamino; los fallos de política, objetivo descargado, tasa, apagado e internos devuelven el depósito o nunca lo retiran. Un salto bloqueado es la excepción: su maná se derrama en el aire a tu alrededor. Los libros y ambas formas ancladas, un círculo grabado y uno instalado, siguen siendo reutilizables. Los materiales de grabado se comprometen al aceptar el vínculo con /vectorregnum circle bind engraving. Las ofrendas en solitario usan el comando ritual del círculo; los rituales cooperativos split y replicate usan la familia de comandos ritual separada. Para estudiar un diseño que alguien compartió contigo, sostén el libro de hechizos o pergamino inscrito en la mano principal, abre el grimorio y elige la cinta que lo copia. Esto reemplaza tu borrador sin lanzar el hechizo ni consumir el objeto. Deshacer recupera tu borrador anterior. Para guardar un diseño y compartirlo, sostén un libro y pluma en blanco, abre tu borrador y usa /vectorregnum journal record. Sostén un diario terminado y usa /vectorregnum journal study para copiar el diseño en tu propio borrador. Sostén un diario válido, firmado o no, en la mano principal y usa /vectorregnum journal inspect [page] para ver hasta ocho sigilos en orden, sin mostrar parámetros ni notas ni cambiar tu borrador. Usa /vectorregnum journal compare [page] para comparar hasta ocho casillas cambiadas a la vez con tu borrador actual. Las adiciones y eliminaciones se cuentan del diario al borrador; no se muestran identificadores ni valores ni se importa nada. Mira un atril cercano que tengas permiso para usar y escribe /vectorregnum journal desk para estudiar el diario firmado del atril, o /vectorregnum journal desk held para estudiar el diario de tu mano principal. Ninguna opción retira el original. Usa un cristal de registro al agacharte para capturar tu último lanzamiento completado. Usa ese cristal marcado sin agacharte para ver tu única grabación privada en esta sesión. Otra captura reemplaza la anterior. Ordenar el inventario conserva la marca, no la grabación: intercambiar el cristal no la comparte y al reconectarte se borra. Usa un prisma elemental en la mano principal para comparar los elementos de tu propio borrador. Si prefieres estudiar un libro de hechizos o pergamino inscrito intacto, sostenlo en la otra mano. El prisma identifica indicios cualitativos sin lanzar hechizos, mostrar costes ni revelar nada que no le hayas ofrecido.",
+          "body": "Elige uno de seis métodos de lanzamiento. BARE no usa medio. RITUAL usa un depósito de ofrendas preparado. ENGRAVING acepta materiales de construcción en un círculo de hechizo anclado. SPELLBOOK es un medio portátil reutilizable. SCROLL se compromete al activarse y se quema tras un lanzamiento exitoso o un error genuino del hechizo. INSTALLED_CIRCLE está anclado y es reutilizable. El éxito y un error genuino/Magia Salvaje consumen el depósito y el pergamino; los fallos de política, objetivo descargado, tasa, apagado e internos devuelven el depósito o nunca lo retiran. Un salto bloqueado es la excepción: su maná se derrama en el aire a tu alrededor. Los libros y ambas formas ancladas, un círculo grabado y uno instalado, siguen siendo reutilizables. Los materiales de grabado se comprometen al aceptar el vínculo con /vectorregnum circle bind engraving. Las ofrendas en solitario usan el comando ritual del círculo; los rituales cooperativos split y replicate usan la familia de comandos ritual separada. Para estudiar un diseño que alguien compartió contigo, sostén el libro de hechizos o pergamino inscrito en la mano principal, abre el grimorio y elige la cinta que lo copia. Esto reemplaza tu borrador sin lanzar el hechizo ni consumir el objeto. Deshacer recupera tu borrador anterior. Para guardar un diseño y compartirlo, sostén un libro y pluma en blanco, abre tu borrador y usa /vectorregnum journal record. Sostén un diario terminado y usa /vectorregnum journal study para copiar el diseño en tu propio borrador. Sostén un diario válido, firmado o no, en la mano principal y usa /vectorregnum journal inspect [page] para ver hasta ocho sigilos en orden, sin mostrar parámetros ni notas ni cambiar tu borrador. Usa /vectorregnum journal compare [page] para comparar hasta ocho casillas cambiadas a la vez con tu borrador actual. Las adiciones y eliminaciones se cuentan del diario al borrador; no se muestran identificadores ni valores ni se importa nada. Mira un atril cercano que tengas permiso para usar y escribe /vectorregnum journal desk para estudiar el diario firmado del atril, o /vectorregnum journal desk held para estudiar el diario de tu mano principal. Ninguna opción retira el original. Usa un cristal de registro al agacharte para capturar tu último lanzamiento completado. Usa ese cristal marcado sin agacharte para ver tu única grabación privada en esta sesión. Otra captura reemplaza la anterior. Ordenar el inventario conserva la marca, no la grabación: intercambiar el cristal no la comparte y al reconectarte se borra. Usa un prisma elemental en la mano principal para comparar los elementos de tu propio borrador. Si prefieres estudiar un libro de hechizos o pergamino inscrito intacto, sostenlo en la otra mano. El prisma identifica indicios cualitativos sin lanzar hechizos, mostrar costes ni revelar nada que no le hayas ofrecido.",
           "required_unlocks": [],
           "elements": [
             {
@@ -731,7 +819,7 @@
         {
           "id": "resource_escrow",
           "title": "Cotizaciones, reactivos y depósito",
-          "body": "El compilador muestra la cotización sin descuento, cada contribución de reactivo, los descuentos solicitados y aplicados, el recorte y la cotización final acotada antes de aprobar. Prepara reactivos de descuento con /vectorregnum reagents stage mana|casting_time|upkeep|instability <count>. Prepara el cuarzo aparte con /vectorregnum reagents stage offering <count>; quartz=ritual_offering y no concede descuento. Usa /vectorregnum reagents clear para quitar ambos depósitos. Las correspondencias de descuento son amethyst_shard=mana, sugar=casting_time (tiempo de lanzamiento), glowstone_dust=upkeep y fermented_spider_eye=instability. Los métodos son BARE, RITUAL, ENGRAVING, SPELLBOOK, SCROLL e INSTALLED_CIRCLE. Usa /vectorregnum circle quote <method> para calcular el coste de tu borrador para un solo lanzador, por ejemplo /vectorregnum circle quote spellbook, /vectorregnum circle quote scroll o /vectorregnum circle quote installed_circle. La consulta no vincula el diseño, no gasta recursos ni autoriza el lanzamiento. Para un ritual en solitario, prepara la ofrenda y usa /vectorregnum circle quote ritual y /vectorregnum circle ritual. Vincula materiales de construcción aceptados con /vectorregnum circle bind engraving. El depósito reserva recursos antes de ejecutar. El éxito y el error genuino/Wild Magic consumen el depósito y el pergamino. Los fallos de política, objetivo descargado, tasa, apagado, ciclo de vida del propietario e internos lo devuelven o nunca lo retiran. Si el servidor falla durante un lanzamiento, al volver a entrar recuperas lo reservado. En cambio, un salto bloqueado después de empezar derrama su maná a tu alrededor. Un SPELLBOOK y ambas formas ancladas siguen siendo reutilizables. La aprobación cooperativa transfiere el compromiso acotado exacto de cada participante a un depósito ritual separado y con checksum.",
+          "body": "El compilador muestra la cotización sin descuento, cada contribución de reactivo, los descuentos solicitados y aplicados, el recorte y la cotización final acotada antes de aprobar. Prepara reactivos de descuento con /vectorregnum reagents stage mana|casting_time|upkeep|instability <count>. Prepara el cuarzo aparte con /vectorregnum reagents stage offering <count>; quartz=ritual_offering y no concede descuento. Usa /vectorregnum reagents clear para quitar ambos depósitos. Las correspondencias de descuento son amethyst_shard=mana, sugar=casting_time (tiempo de lanzamiento), glowstone_dust=upkeep y fermented_spider_eye=instability. Los métodos son BARE, RITUAL, ENGRAVING, SPELLBOOK, SCROLL e INSTALLED_CIRCLE. Usa /vectorregnum circle quote <method> para calcular el coste de tu borrador para un solo lanzador, por ejemplo /vectorregnum circle quote spellbook, /vectorregnum circle quote scroll o /vectorregnum circle quote installed_circle. La consulta no vincula el diseño, no gasta recursos ni autoriza el lanzamiento. Para un ritual en solitario, prepara la ofrenda y usa /vectorregnum circle quote ritual y /vectorregnum circle ritual. Vincula materiales de construcción aceptados con /vectorregnum circle bind engraving. El depósito reserva recursos antes de ejecutar. El éxito y el error genuino/Magia Salvaje consumen el depósito y el pergamino. Un hechizo que se interrumpe conserva lo que ya había hecho. El maná que no pudo usar se derrama a tu alrededor, donde puedes recogerlo. Los fallos de política, objetivo descargado, tasa, apagado, ciclo de vida del propietario e internos lo devuelven o nunca lo retiran. Si el servidor falla durante un lanzamiento, al volver a entrar recuperas lo reservado. En cambio, un salto bloqueado después de empezar derrama su maná a tu alrededor. Un SPELLBOOK y ambas formas ancladas siguen siendo reutilizables. La aprobación cooperativa transfiere el compromiso acotado exacto de cada participante a un depósito ritual separado y con suma de comprobación.",
           "required_unlocks": [],
           "elements": [
             {
@@ -770,7 +858,7 @@
         {
           "id": "cooperative_rituals",
           "title": "Rituales cooperativos",
-          "body": "Un líder crea SPLIT o REPLICATE desde un círculo compilado congelado con /vectorregnum ritual create <mode> <max_mana> <max_reagents> <max_upkeep>. Invita a cada participante nombrado con /vectorregnum ritual invite <id> <player> <max_mana> <max_reagents> <max_upkeep>. Esos valores son el compromiso máximo exacto de ese participante solo para este ritual. Cada participante prepara su carga tipada exacta y ejecuta explícitamente /vectorregnum ritual approve <id>. El estado muestra el ID corto, el modo, el estado, los términos y la reserva. Nada comienza hasta que todos aprueben. SPLIT combina el depósito aprobado en una ejecución. REPLICATE lanza una copia acotada por participante en orden estable. SPLIT también puede pagar calor, luz, movimiento o un salto. El líder apunta y es el único que viaja. Si algo bloquea la llegada tras el inicio, el maná de todos se derrama alrededor del líder y lo demás se devuelve. REPLICATE rechaza esos círculos, porque el calor de una copia no podría recuperarse si otra fallara. La aprobación tiene checksum y tolera reintentos. Un rechazo previo al inicio, desconexión, caducidad, fallo de política, lanzamiento inválido o desajuste tras reinicio cancela y devuelve cada reserva exactamente una vez. Usa /vectorregnum ritual decline|cancel|start <id> y /vectorregnum ritual status.",
+          "body": "Un líder crea SPLIT o REPLICATE desde un círculo compilado congelado con /vectorregnum ritual create <mode> <max_mana> <max_reagents> <max_upkeep>. Invita a cada participante nombrado con /vectorregnum ritual invite <id> <player> <max_mana> <max_reagents> <max_upkeep>. Esos valores son el compromiso máximo exacto de ese participante solo para este ritual. Cada participante prepara su carga tipada exacta y ejecuta explícitamente /vectorregnum ritual approve <id>. El estado muestra el ID corto, el modo, el estado, los términos y la reserva. Nada comienza hasta que todos aprueben. SPLIT combina el depósito aprobado en una ejecución. REPLICATE lanza una copia acotada por participante en orden estable. SPLIT también puede pagar calor, luz, movimiento o un salto. El líder apunta y es el único que viaja. Si algo bloquea la llegada tras el inicio, el maná de todos se derrama alrededor del líder y lo demás se devuelve. REPLICATE rechaza esos círculos, porque el calor de una copia no podría recuperarse si otra fallara. La aprobación tiene suma de comprobación y tolera reintentos. Un rechazo previo al inicio, desconexión, caducidad, fallo de política, lanzamiento inválido o desajuste tras reinicio cancela y devuelve cada reserva exactamente una vez. Usa /vectorregnum ritual decline|cancel|start <id> y /vectorregnum ritual status.",
           "required_unlocks": [],
           "elements": [
             {
@@ -827,7 +915,7 @@
         {
           "id": "movement_school",
           "title": "Tejido del movimiento",
-          "body": "Los programas de movimiento usan puntos, vectores, entidades y duraciones tipados, además de efectos del mundo validados. Acelerar un cuerpo cuesta la energía que gana, un maná por unidad, y los cuerpos más pesados necesitan más. Frenarlo es gratis. El primer número de un sello de fuerza es la energía que puede gastar, y la pagas entera. Vector Step y Kinetic Ward son los primeros ejemplos VM activos; Teleport añade un parpadeo validado por el servidor hasta la cara segura de un bloque visible.",
+          "body": "Los programas de movimiento usan puntos, vectores, entidades y duraciones tipados, además de efectos del mundo validados. Acelerar un cuerpo cuesta la energía que gana, un maná por unidad, y los cuerpos más pesados necesitan más. Frenarlo sigue siendo barato. Cuando una fuerza gasta su energía, termina. Ninguna fuerza acelera un cuerpo más allá de 3,8 bloques por tick. El primer número de un sigilo de fuerza es la energía que puede gastar, y la pagas entera. Vector Step y Kinetic Ward son los primeros ejemplos VM activos; Teleport añade un parpadeo validado por el servidor hasta la cara segura de un bloque visible.",
           "required_unlocks": [],
           "elements": [
             {
@@ -862,7 +950,7 @@
         {
           "id": "five_spell_expansion",
           "title": "Cinco programas nuevos",
-          "body": "La biblioteca contiene ahora 20 programas con autoridad del servidor. Fireball provoca un impacto acotado que no rompe bloques, Storm Arc golpea como máximo a seis hostiles cercanos, Tidal Prison ralentiza como máximo a seis hostiles durante seis segundos, Stone Aegis levanta una barrera propia de ocho segundos y Teleport parpadea hasta la cara de un bloque cargado sin colisión. Para lanzar un ejemplo de la biblioteca, crea su diseño o cópialo de un libro de hechizos o pergamino compartido. Usa /vectorregnum circle compile y /vectorregnum circle quote bare para revisar tu borrador. /vectorregnum library cast solo acepta el diseño correspondiente. Usa /vectorregnum circle cast para tus propias variantes.",
+          "body": "La biblioteca contiene ahora 20 programas con autoridad del servidor. Fireball provoca un impacto acotado que no rompe bloques, Storm Arc golpea como máximo a seis hostiles cercanos, Tidal Prison ralentiza como máximo a seis hostiles durante seis segundos, Stone Aegis levanta una barrera propia de ocho segundos y Teleport parpadea hasta la cara de un bloque cargado sin colisión. Para lanzar un ejemplo de la biblioteca, crea su diseño o cópialo de un libro de hechizos o pergamino compartido. Las bibliotecas antiguas, los templos y algunas casas de aldea guardan pergaminos escritos. Usa /vectorregnum circle compile y /vectorregnum circle quote bare para revisar tu borrador. /vectorregnum library cast solo acepta el diseño correspondiente. Usa /vectorregnum circle cast para tus propias variantes.\n\nLife Sense y Ore Resonance marcan con un contorno lo que encuentran durante cinco segundos. El mineral se ve a través de la piedra.",
           "required_unlocks": [],
           "elements": [
             {
@@ -880,6 +968,22 @@
               "type": "LINK",
               "label": "Revisar las cotizaciones de maná",
               "alt": "Vuelve a la explicación de la cotización de maná.",
+              "metadata": {
+                "target": "mana_quote"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wards_and_light",
+          "title": "Barreras, luz y golpes",
+          "body": "Una barrera guarda la potencia que escribes en ella. Unos 2,56 de maná detienen un punto de daño. Sin potencia escrita detiene poco. Se apaga, adelgaza y se llena de agujeros al gastarse. Lo que ningún golpe usó se derrama como maná suelto.\n\nLa luz cuesta el maná que desprende. Mage Light tiene una potencia: 1 es una lámpara completa a 2 de maná por segundo. Menos es más tenue y barato.\n\nEl fuego, el agua, el hielo, la tierra, el aire y la naturaleza lanzados tardan en llegar y se pueden esquivar. Un fallo no se devuelve. La luz, el rayo y el maná crudo golpean al instante.\n\nLos elementos se distinguen por su física. La piedra y el agua empujan. El fuego sigue ardiendo. El hielo quieto ralentiza. El rayo se debilita con la distancia. El sonido se dispersa.\n\nUn campo puede empujar contra el campo de otra persona, mientras dure.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Cómo leer una cotización de maná",
+              "alt": "Cómo leer una cotización de maná",
               "metadata": {
                 "target": "mana_quote"
               }

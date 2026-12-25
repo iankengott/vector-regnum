@@ -10,10 +10,13 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Persistent tick progress for a natural mana-crystal source. */
 public final class ManaCrystalNodeBlockEntity extends BlockEntity {
     private static final String RECHARGE_PROGRESS = "recharge_progress_ticks";
+    private static final String RECHARGE_INTERVAL = "recharge_interval_ticks";
     private static final String GROWTH_PROGRESS = "growth_progress_ticks";
 
     private int rechargeProgressTicks;
     private int growthProgressTicks;
+    /** Ticks a whole charge took when the progress was last counted. Zero where nobody counted it yet. */
+    private int rechargeInterval;
     /** Looked at every minute. Crystals from older worlds were looked at once a day. */
     private boolean watched;
 
@@ -37,6 +40,13 @@ public final class ManaCrystalNodeBlockEntity extends BlockEntity {
         watched = true;
         setChanged();
     }
+
+    void setProgress(ManaSourceGrowthRules.SourceState state, int interval) {
+        rechargeInterval = interval;
+        setProgress(state);
+    }
+
+    int rechargeInterval() { return rechargeInterval; }
 
     boolean watched() { return watched; }
 
@@ -63,6 +73,7 @@ public final class ManaCrystalNodeBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         rechargeProgressTicks = clampProgress(tag.getInt(RECHARGE_PROGRESS));
         growthProgressTicks = clampProgress(tag.getInt(GROWTH_PROGRESS));
+        rechargeInterval = Math.max(0, tag.getInt(RECHARGE_INTERVAL));
         watched = tag.getBoolean("watched");
     }
 
@@ -73,6 +84,7 @@ public final class ManaCrystalNodeBlockEntity extends BlockEntity {
         if (rechargeProgressTicks > 0) {
             tag.putInt(RECHARGE_PROGRESS, rechargeProgressTicks);
         }
+        if (rechargeInterval > 0) tag.putInt(RECHARGE_INTERVAL, rechargeInterval);
         if (growthProgressTicks > 0) {
             tag.putInt(GROWTH_PROGRESS, growthProgressTicks);
         }

@@ -25,6 +25,7 @@ import vectorregnum.core.circle.CirclePersistence;
 import vectorregnum.core.circle.MagicCircle;
 import vectorregnum.core.circle.Vm2CircleCompiler;
 import vectorregnum.neoforge.CircleAuthoringService;
+import vectorregnum.neoforge.PlayerText;
 import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.SpellCasters;
 import vectorregnum.neoforge.progression.ManaAffinity;
@@ -384,7 +385,7 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
     }
 
     public static Component privateDiagnostics() {
-        return Component.literal("Automation relay diagnostics are private").withStyle(ChatFormatting.GRAY);
+        return Component.translatable("message.vector_regnum.automation.private").withStyle(ChatFormatting.GRAY);
     }
 
     /** Authenticate the actual reader, before an inspect request resolves any world position. */
@@ -410,13 +411,12 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
         boolean emptyIntroduction = owner == null && lastData.isEmpty();
         if (!(controller || emptyIntroduction) || !isCurrentBlockEntity()
                 || !SpellSecurityPolicy.canModifyBlock(player, worldPosition, getBlockState())) return false;
-        String status = configured()
-                ? String.format(Locale.ROOT, "%s • %s threshold %d • cooldown %dt • input %d • %d/%d successful",
-                        lastOutcome, rule.mode().name().toLowerCase(Locale.ROOT), rule.threshold(),
-                        rule.cooldownTicks(), lastBridgePower, successfulActivations, acceptedActivations)
-                : "unprogrammed — use /vectorregnum automation program <x> <y> <z>";
-        player.sendSystemMessage(Component.literal("Automation relay: " + status)
-                .withStyle(ChatFormatting.AQUA), false);
+        var status = configured()
+                ? Component.translatable("message.vector_regnum.automation.status", PlayerText.of(lastOutcome), rule.mode().name().toLowerCase(Locale.ROOT),
+                        rule.threshold(), rule.cooldownTicks(), lastBridgePower, successfulActivations,
+                        acceptedActivations)
+                : Component.translatable("message.vector_regnum.automation.unprogrammed");
+        player.sendSystemMessage(status.withStyle(ChatFormatting.AQUA), false);
         if (supply != null) {
             player.sendSystemMessage(Component.translatable("message.vector_regnum.relay_status_supply",
                     supply.toShortString(), String.format(Locale.ROOT, "%.1f", heldMana()))
@@ -430,7 +430,7 @@ public final class AutomationRelayBlockEntity extends BlockEntity {
                             spellLink.pos().toShortString()).withStyle(ChatFormatting.GRAY), false);
         }
         if (!lastData.isEmpty()) {
-            player.sendSystemMessage(Component.literal("Last bridge frame: " + lastData)
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.automation.last_frame", String.valueOf(lastData))
                     .withStyle(ChatFormatting.GRAY), false);
         }
         return true;

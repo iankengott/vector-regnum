@@ -1,0 +1,41 @@
+# The same mana goes into both dams. The plain wall cracks and one block gives way. The lined wall holds.
+at storm
+ready
+# New land needs a moment, and nothing can be built before it is there
+wait 6
+do build_all
+do evening
+do dress
+stand Dev 3.6 0 19.8 52 -14
+camera 0 -7.6 4.2 8.6 -40 3.7
+camera 5 -4.6 3 15.6 -39 -0
+camera 9.5 -3.3 2.8 18.4 -42.4 -0.9
+# The ground remembers for ten seconds how open it was before the walls stood
+wait 14
+do pour
+do pour
+do pour
+do pour
+do pour
+roll 9.5
+until 1
+do pour
+until 2
+do pour
+until 3
+do pour
+until 4
+do pour
+until 5
+do pour
+until 6
+do pour
+until 7
+do pour
+until 8
+do pour
+cut
+# "Test passed" where a block has given way
+say execute unless block {x-1} {y+3} {z+23} minecraft:obsidian
+say execute unless block {x} {y+2} {z+23} minecraft:obsidian
+say save-all flush

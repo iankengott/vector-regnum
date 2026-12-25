@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:glass_blocks",
+      "required": false
+    },
+    {
+      "id": "#c:glass_panes",
+      "required": false
+    },
+    "#minecraft:impermeable",
+    "minecraft:glass_pane",
+    "minecraft:barrier"
+  ]
+}

@@ -83,6 +83,9 @@ public final class SemanticSpellExecutor {
             this.outcome = outcome;
         }
 
+        /** The reason in the reader's language. {@link #getMessage} stays English for logs. */
+        public Component component() { return PlayerText.of(getMessage()); }
+
         public ResourceEscrow.Outcome outcome() {
             return outcome;
         }
@@ -125,10 +128,10 @@ public final class SemanticSpellExecutor {
                 case ENERGY -> {
                     if (++operations > Energy.MAX_STEPS) return false;
                     var op = Energy.Step.read(step).op();
-                    if (op == Energy.Op.BEAM) beams++;
+                    if (op == Energy.Op.BEAM || op == Energy.Op.PRESS) beams++;
                     effect |= switch (op) {
                         case HEAT, PUMP, CONDUCT, INSULATE, RADIATE, LIFT, FORCE, DRAG, SPIN,
-                                CAPTURE, DRIVE, THRUST, GRAVITY, BEAM -> true;
+                                CAPTURE, DRIVE, THRUST, GRAVITY, BEAM, PRESS, CURRENT, DYNAMO -> true;
                         default -> false;
                     };
                 }
@@ -196,7 +199,7 @@ public final class SemanticSpellExecutor {
 
     public static boolean preflight(ServerPlayer player, List<SemanticInstruction> steps) {
         if (!matureCropScansWithinBound(steps)) {
-            player.sendSystemMessage(Component.literal("Mature-crop scan is too large")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.cast.crop_scan")
                     .withStyle(ChatFormatting.YELLOW), true);
             throw new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED,
                     "mature-crop scan exceeded its bounded work limit");
@@ -227,7 +230,7 @@ public final class SemanticSpellExecutor {
                 || has(steps, SemanticOpcode.TRANSMUTE_BLOCK)
                 || has(steps, SemanticOpcode.TELEPORT_CASTER);
         if (needsBlock && blockHit(player, SEMANTIC_RAYCAST_RANGE).isEmpty()) {
-            player.sendSystemMessage(Component.literal("Spell needs a visible block target")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.cast.need_block")
                     .withStyle(ChatFormatting.YELLOW), true);
             return false;
         }
@@ -238,7 +241,7 @@ public final class SemanticSpellExecutor {
         if (needsHostile) {
             double radius = operand(steps, SemanticOpcode.SELECT_NEARBY_ENTITIES, "radius", 24);
             if (hostiles(player, radius, 1).isEmpty()) {
-                player.sendSystemMessage(Component.literal("Spell found no hostile target")
+                player.sendSystemMessage(Component.translatable("message.vector_regnum.cast.no_hostile")
                         .withStyle(ChatFormatting.YELLOW), true);
                 return false;
             }
@@ -248,7 +251,7 @@ public final class SemanticSpellExecutor {
                     || has(steps, SemanticOpcode.APPLY_EXPLOSION))
                 && !has(steps, SemanticOpcode.SELECT_NEARBY_ENTITIES)
                 && entityHit(player, SEMANTIC_RAYCAST_RANGE).isEmpty()) {
-            player.sendSystemMessage(Component.literal("Spell needs a visible entity target")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.cast.need_entity")
                     .withStyle(ChatFormatting.YELLOW), true);
             return false;
         }
@@ -315,7 +318,11 @@ public final class SemanticSpellExecutor {
         private int absorbed;
         /** Light that loose mana on its way took up. */
         private List<Optics.Dimmed> dimmed = List.of();
+        private int faded;
+        private Vec3 fadedAt;
         private final List<Energy.Step> energy = new ArrayList<>();
+        /** The current that ends the energy steps, if there is one. */
+        private Energy.Step discharge;
 
         private State(ServerPlayer player, boolean force,
                 PersistentEffectService.Batch persistentEffects) {
@@ -429,7 +436,7 @@ public final class SemanticSpellExecutor {
                     if (landing.body() == null || !(landing.body().getEntity() instanceof LivingEntity target) || !SpellSecurityPolicy.canAffectEntity(player, target)) return false;
                     var struck = new ImpactMeasurement(measured ? SettledCastPresentation.captureDirected(player, landing.body(), landing.at(), cue, 0) : null);
                     struck.measure(target, () -> SpellStrikes.deliver(player, target, kind,
-                            Strike.bolt(kind, power, energy, 0, SpellStrikes.body(target)), landing.normal().scale(-1)));
+                            grounded(target, kind, Strike.bolt(kind, power, energy, 0, SpellStrikes.body(target))), landing.normal().scale(-1)));
                     return struck.publish();
                 });
                 return;
@@ -444,7 +451,7 @@ public final class SemanticSpellExecutor {
                 var body = SpellStrikes.body(target);
                 double distance = SpellStrikes.distance(player, target);
                 var hit = directed ? Strike.bolt(kind, power, energy, distance, body) : Strike.place(kind, power, energy * share, share, distance, body);
-                witness.measure(target, () -> SpellStrikes.deliver(player, target, kind, hit, target.getBoundingBox().getCenter().subtract(player.getBoundingBox().getCenter())));
+                witness.measure(target, () -> SpellStrikes.deliver(player, target, kind, grounded(target, kind, hit), target.getBoundingBox().getCenter().subtract(player.getBoundingBox().getCenter())));
             }
             witness.stage();
         }
@@ -534,7 +541,7 @@ public final class SemanticSpellExecutor {
                 var target = permitted.get(i);
                 var struck = Strike.blast(kind, magnitude, energy * shares[i], shares[i], boundedRadius, SpellStrikes.body(target));
                 var push = target.getBoundingBox().getCenter().subtract(center);
-                witness.measure(target, () -> SpellStrikes.deliver(player, target, kind, struck, push.lengthSqr() < 1e-3 ? way : push));
+                witness.measure(target, () -> SpellStrikes.deliver(player, target, kind, grounded(target, kind, struck), push.lengthSqr() < 1e-3 ? way : push));
             }
             if (!measured) {
                 ServerTraces.burstAll(world, List.of(center), PresentationParticleStyle.EXPLOSION,
@@ -693,6 +700,8 @@ public final class SemanticSpellExecutor {
             if (!Energy.validField(energy) || !Energy.validEmptyField(energy)) rejectPolicy("Invalid anchored field geometry");
             if (!Energy.validWidth(energy)) rejectPolicy("Invalid thermal channel width");
             if (!Energy.validExposedLink(energy)) rejectPolicy("Invalid exposed thermal route");
+            if (!Energy.validDischarge(energy)) rejectPolicy("Current or Dynamo must be the last energy step, without a condition");
+            if (!energy.isEmpty() && energy.getLast().op().discharge()) discharge = energy.removeLast();
             if (energy.size() == 1 && energy.getFirst().op() == Energy.Op.BEAM) {
                 var storage = ThermalStorage.get(world);
                 long now = world.getGameTime();
@@ -725,7 +734,21 @@ public final class SemanticSpellExecutor {
                         || !canModify(anchor, installed)) rejectPolicy("Installation removed or protected");
                 block = new BlockHitResult(Vec3.atBottomCenterOf(anchor), Direction.UP, anchor.below(), false);
             }
-            boolean thermal = energy.stream().anyMatch(step -> step.op().thermal());
+            if (energy.size() == 1 && energy.getFirst().op() == Energy.Op.PRESS) {
+                if (block == null) rejectUnloaded("Energy needs a visible surface");
+                BlockPos pos = block.getBlockPos();
+                var at = block.getLocation();
+                var state = thermalTarget(pos);
+                int work = energy.getFirst().amount();
+                settleEnergy(() -> {
+                    if (thermalTarget(pos) != state) rejectPolicy("The pressed block changed before settlement");
+                }, () -> {
+                    var went = BlockStrain.press(player, pos, work);
+                    if (went.left() > 0) unspent(at, went.left());
+                }, anchor);
+                return;
+            }
+            boolean thermal = discharge != null || energy.stream().anyMatch(step -> step.op().thermal());
             boolean needsFocus = thermal || anchor != null || energy.stream().anyMatch(step ->
                     step.op() == Energy.Op.ANCHOR || step.op() == Energy.Op.BODY && step.amount() == 3);
             if (needsFocus && block == null) rejectUnloaded("Energy needs a visible surface");
@@ -734,6 +757,14 @@ public final class SemanticSpellExecutor {
             var ambient = manaCoupled ? AmbientManaWorld.sampleForCast(player, focus, AmbientManaField.Scale.MIDDLE)
                     .orElseThrow(() -> new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED,
                             "Ambient current unavailable at the actual heat focus")) : null;
+            if (vectorregnum.core.physics.LocalTime.timed(energy)) {
+                var field = TimeField.prepare(player, focus, anchor, energy);
+                settleEnergy(field::validate, () -> {
+                    field.publish();
+                    if (persistentEffects != null) persistentEffects.stagePaid(field::paid);
+                }, anchor);
+                return;
+            }
             var motion = new MotionCast(player, focus, anchor);
             if (!thermal) {
                 for (var step : energy) motion.apply(step, Energy.AMBIENT);
@@ -749,6 +780,14 @@ public final class SemanticSpellExecutor {
             var storage = ThermalStorage.get(world);
             long now = world.getGameTime();
             var before = storage.read(focus, a, now);
+            boolean usesNewHeat = discharge != null && discharge.op() == Energy.Op.DYNAMO && storage.arrivedNow(focus, now);
+            if (energy.isEmpty()) {
+                if (usesNewHeat && persistentEffects != null && persistentEffects.waitForHeat()) throw new HeatStillArriving();
+                settleEnergy(() -> {
+                    if (thermalTarget(focus) != a) rejectPolicy("The aimed block changed before settlement");
+                }, () -> discharge(focus), anchor);
+                return;
+            }
             var states = new java.util.LinkedHashMap<BlockPos, BlockState>();
             states.put(focus, a);
             // The coupled trial samples the original paid focus and one receiver.
@@ -763,7 +802,7 @@ public final class SemanticSpellExecutor {
                 if (manaCoupled) coupledInputs.put(pos, cell);
                 return new Energy.Contact(cell, ThermalStorage.material(state));
             }, energy, motion, ambient);
-            boolean passesOnNewHeat = storage.arrivedNow(focus, now) && result.focus().heat() < before.heat()
+            boolean passesOnNewHeat = usesNewHeat || storage.arrivedNow(focus, now) && result.focus().heat() < before.heat()
                     || result.cells().entrySet().stream().anyMatch(entry -> {
                         var link = entry.getKey();
                         BlockPos pos = focus.offset(link.x(), link.y(), link.z());
@@ -846,6 +885,7 @@ public final class SemanticSpellExecutor {
                     persistentEffects.leaveUnconverted(new PersistentEffectService.Batch.Unconverted(
                             block.getLocation(), coupling.residualWaste(), coupling.declaredHeat()));
                 if (result.idle() > 0) unspent(block.getLocation(), result.idle());
+                discharge(focus);
                 if (persistentEffects != null) {
                     boolean transferred = routed && result.flows().values().stream().anyMatch(n -> n != 0);
                     persistentEffects.observeLesson(new TeachingLessons.Evidence(warmed, transferred, false, motionAxis));
@@ -881,6 +921,21 @@ public final class SemanticSpellExecutor {
                             delta, result.upstream(link));
                 });
             });
+        }
+
+        private void discharge(BlockPos focus) {
+            if (discharge == null) return;
+            var flow = discharge.op() == Energy.Op.CURRENT ? ElectricCurrent.current(player, focus, discharge.amount())
+                    : ElectricCurrent.dynamo(player, focus, discharge.amount()).flow();
+            if (flow.left() > 0) unspent(Vec3.atCenterOf(focus), flow.left());
+        }
+
+        /** Lightning goes on through what its target stands in. */
+        private Strike.Hit grounded(LivingEntity target, Element kind, Strike.Hit hit) {
+            if (kind != Element.LIGHTNING) return hit;
+            var on = ElectricCurrent.struck(player, target, hit.harm());
+            if (on.flow().left() > 0) unspent(target.position(), on.flow().left());
+            return new Strike.Hit(on.kept(), hit.lingering(), hit.motion(), hit.lost(), hit.speed());
         }
 
         private void opticalBeam(int budget, BlockPos anchor, ThermalStorage storage, long now) {
@@ -923,8 +978,12 @@ public final class SemanticSpellExecutor {
                     scattered -= absorbed;
                 }
             }
-            if (scattered > 0 && ManaGlowBlock.empty(world.getBlockState(endpoint))) planLight(endpoint, Math.min(120, scattered) * 10);
+            int lamp = scattered > 0 && ManaGlowBlock.empty(world.getBlockState(endpoint)) ? Math.min(120, scattered) : 0;
+            if (lamp > 0) planLight(endpoint, lamp * 10);
             dimmed = trace.dimmed();
+            // What mirrors and glass took, and light that nothing shows, comes loose where the beam ends.
+            faded = budget - absorbed - lamp - dimmed.stream().mapToInt(Optics.Dimmed::units).sum();
+            fadedAt = Vec3.atCenterOf(endpoint);
             opticalVisual = () -> ServerTraces.optical(world, trace);
         }
 
@@ -989,6 +1048,7 @@ public final class SemanticSpellExecutor {
                 }
                 write.run();
                 for (var part : dimmed) LooseMana.get(world).lit(new BlockPos(part.at().x(), part.at().y(), part.at().z()), part.units());
+                if (faded > 0) unspent(fadedAt, faded);
                 if (pulseOutlet != null) {
                     try {
                         world.updateNeighborsAt(pulseOutlet, TemporarySpellContent.oracleSignal());
@@ -1095,7 +1155,7 @@ public final class SemanticSpellExecutor {
                 if (!world.hasChunkAt(pos)) continue;
                 BlockState state = world.getBlockState(pos);
                 if (state.isAir() || state.getDestroySpeed(world, pos) < 0 || world.getBlockEntity(pos) != null || !canModify(pos, state)) continue;
-                double bonds = Matter.bonds(state.getDestroySpeed(world, pos));
+                double bonds = BlockStrain.bonds(world, pos, state);
                 if (bonds > left + 1e-6) break;
                 if (!world.destroyBlock(pos, true, player)) continue;
                 left -= bonds;

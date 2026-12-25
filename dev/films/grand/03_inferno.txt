@@ -1,0 +1,44 @@
+# Three casters and one page: a copy for each of them, all three written at once at a quarter of the speed. Kai has the nature of fire
+at ruin
+camera 0 46 10 5 98 9
+camera 2.5 45 9.4 1 91 8
+camera 5.2 45.5 10.4 0 90 10
+camera 8 47.5 12.5 -1 89 14
+ready
+wait 2
+say tick rate 20
+do build_ruin
+wait 3
+do setup
+do third
+do clean
+say time set 13000
+do terrace
+do slope
+wait 1
+do meadow
+wait 1
+room Dev 11
+room Mira 11
+room Kai 11
+do inferno {who:"Kai"}
+do thick_staff {who:"Dev"}
+do thick_staff {who:"Mira"}
+do thick_staff {who:"Kai"}
+do meadow
+as Kai vectorregnum circle compile
+as Kai vectorregnum circle quote bare
+ritual Kai 5000 Dev Mira
+ready
+wait 16
+say tick rate 5
+wait .6
+roll 24
+until .4
+as Kai vectorregnum ritual start {ritual}
+until 10
+say tick rate 20
+until 12.6
+say tick rate 5
+cut
+say tick rate 20

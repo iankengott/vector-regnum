@@ -1,0 +1,203 @@
+# Dev holds 11,000 mana, which shines and warms the body until it is full of heat. The river takes that heat.
+# A hot body gives off no steam. The steam comes from the copper stones, which Dev heats first and the river cools.
+at storm
+ready
+# New land needs a moment, and nothing can be built before it is there
+wait 6
+do build_all
+do river_night
+do dress
+as Dev vectorregnum casting forget
+as Dev vectorregnum casting choose staff
+stand Dev 0.5 0 3.5 0 8
+as Dev vectorregnum mana refill
+camera 0 -5.2 0.85 2.7 -129.7 6.5
+camera 9 -3.7 0.65 1 -126.6 5.1
+wait 6
+# Room for more mana: one shard at a time. This does nothing once there is enough
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shard
+use Dev
+wait .3
+do shards_done
+do staff
+as Dev vectorregnum circle new storm_heat
+as Dev vectorregnum circle size 1 8
+as Dev vectorregnum circle place 0 0 VM_HEAT
+as Dev vectorregnum circle parameter 0 0 256
+as Dev vectorregnum circle place 0 1 EXECUTE
+wait 1
+# Three casts on each dry stone. Meanwhile the body gets hot
+stand Dev 1.5 0 2.5 -172.9 11.5
+wait .4
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.4
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.4
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.4
+stand Dev 1.5 0 2.5 -153.4 13.7
+wait .4
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.4
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.4
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.4
+stand Dev 1.5 0 2.5 -180 28.7
+wait .4
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.4
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.4
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.4
+# Four on the sunken one. It boils the water above it ten and fifteen seconds after the first
+stand Dev 1.5 0 2.5 153.4 30.6
+wait .4
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.6
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.6
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.6
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 1.8
+# How much more heat the hands take, in the chat log of Dev: 0 for a body full of heat, 6 for a cool one
+as Dev vectorregnum casting forget
+as Dev vectorregnum casting choose hand
+as Dev vectorregnum casting
+as Dev vectorregnum mana refill
+say data get entity Dev "neoforge:attachments"."vector_regnum:mana"
+stand Dev 0.5 -1 -3.5 62 12
+wait .7
+roll 9
+until 5
+as Dev vectorregnum casting
+cut
+as Dev vectorregnum casting
+still river-steam-1
+wait .7
+still river-steam-2
+wait .7
+still river-steam-3
+wait .7
+still river-steam-4
+say save-all flush

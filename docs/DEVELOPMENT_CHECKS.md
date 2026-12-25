@@ -97,8 +97,8 @@ inspection. Step 3 applies only after Ian explicitly approves a NixOS gate.
   of losing the block or the item spills the stock. An upgrade needs an empty
   store.
 - Loose mana moves only through loaded cubes, and through a sealed wall only
-  past its strength (`ManaSeam`). Seepage never breaks a block, leaves nothing in
-  the wall and stops at the strength. One-block detail and cubes use one law.
+  past its strength (`ManaSeam`). Seepage leaves nothing in the wall and stops at
+  the strength. Only `BlockStrain` cracks a block, and the load pays for every bond. One-block detail and cubes use one law.
   Instruments and loose mana read the same diverted current. Diverting it
   never creates or removes flow.
 - A solid block's openness to mana follows its material and heat, for the cubes,
@@ -195,6 +195,10 @@ inspection. Step 3 applies only after Ian explicitly approves a NixOS gate.
 - Presentation consumes compact authoritative events and is strictly cosmetic.
   LOD or accessibility settings may remove expressive layers but never the
   mechanics-derived truth telegraph or alter a gameplay outcome.
+- Whatever is only drawn or heard on the client takes its age from `ClientClock`, never from the game time. A slow
+  server sets the game time back, and a flash with an age below zero blinds. `dev/films/lag` shows that case.
+- Nothing may change the brightness of the whole picture. Veil's `core/bloom` with an empty bloom buffer adds the picture to
+  itself, so do not use it. Shaders with Iris hide such a fault, so look at bright spells with Veil and without Iris too.
 - Veil is optional client presentation infrastructure only. It must never be
   required for dedicated-server startup, authoritative gameplay, or mandatory
   truth telegraphs; the built-in renderer and accessible low-LOD path remain

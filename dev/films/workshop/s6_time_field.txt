@@ -1,0 +1,31 @@
+# The same lumps and furnaces, once inside a field at a quarter of the speed and once outside
+at workshop
+say time set 14500
+say weather clear
+do land
+wait 7
+do build_workshop
+do build_clock
+stand Dev -2.5 0 1.9 180 11
+stand Mira 4.5 0 1.6 165 5
+camera 0 1.4 2.1 -12.2 0 1
+camera 8 0.8 1.95 -11.7 0 1
+ready
+wait 9
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 2.5
+do clocks
+wait 0.5
+roll 8
+until 0.3
+do drop_a
+until 3
+do drop_b
+until 5.7
+do drop_c
+until 8
+cut
+do drop_a
+wait 0.6
+still time_field

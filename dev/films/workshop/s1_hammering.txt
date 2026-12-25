@@ -1,0 +1,50 @@
+# Two smiths, one hot lump. Sparks and glow come from the hammer and the metal.
+at workshop
+say time set 14500
+say weather clear
+do land
+wait 7
+do build_workshop
+do hammers
+stand Dev -5.88 0 5.5 -90 24
+stand Mira -3.12 0 5.5 90 24
+camera 0 -4.9 1.75 2.3 -7 4
+camera 6.5 -4.3 1.55 2.75 4 5
+ready
+wait 9
+do hot
+wait 0.4
+roll 6.5
+until 0.3
+use Dev
+until 0.8
+use Mira
+until 1.3
+use Dev
+until 1.8
+use Mira
+until 2.3
+use Dev
+until 2.8
+use Mira
+until 3.3
+use Dev
+until 3.8
+use Mira
+until 4.3
+use Dev
+until 4.8
+use Mira
+until 5.3
+use Dev
+until 5.8
+use Mira
+until 6.5
+cut
+do hot
+wait 0.4
+use Dev
+wait 0.5
+use Mira
+wait 0.1
+still hammering

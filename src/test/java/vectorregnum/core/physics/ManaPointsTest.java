@@ -257,7 +257,7 @@ class ManaPointsTest {
             if (shared == null) continue;
             body = shared.velocity();
             lost += shared.pushed().x();
-            world.fine.stir(x, 12, 12, shared.pushed(), shared.heat());
+            world.fine.stir(x, 12, 12, shared.pushed());
         }
         double gained = world.fine.motion().x() - still.x() + world.fine.givenUp().x() - before;
         double wake = world.fine.flow(12, 12, 12).x();
@@ -268,6 +268,40 @@ class ManaPointsTest {
         world.run(3, pull(2));
         assertTrue(world.fine.flow(12, 12, 12).x() < .2 * wake, "and settles again");
         assertTrue(world.fine.whole());
+    }
+
+    /** What a body gains from moving mana comes out of the heat that the field's work left there, and only once. */
+    @Test
+    void bodiesTakeTheirMotionFromTheWorkThatWasPaid() {
+        var world = new World(true, 3, 200, OPEN);
+        assertTrue(world.fine.cover(world.cells));
+        double before = world.fine.trade(new Cell(1, 1, 1), 1e9);
+        world.run(5, pull(2));
+        double left = world.fine.trade(new Cell(1, 1, 1), 1e9);
+        double heat = 1e9 - left;
+        assertTrue(before == 1e9 && heat > 0, "the pull left heat: " + heat);
+        assertEquals(3, world.fine.trade(new Cell(1, 1, 1), 3), 1e-9, "and all of it is spent");
+        assertEquals(0, world.fine.trade(new Cell(1, 1, 1), -5), 1e-9);
+        assertEquals(1, world.fine.trade(new Cell(1, 1, 1), 6), 1e-6, "a slowed body leaves its motion as heat");
+    }
+
+    /** A field with next to nothing left cannot heat the mana with work that nobody paid for. */
+    @Test
+    void workBeyondTheBudgetLeavesNoHeat() {
+        double[] left = {.5}, asked = {0};
+        var world = new World(true, 3, 200, OPEN);
+        var strong = pull(2);
+        var poor = new FineMana.Force() {
+            @Override public double speed(double x, double y, double z, int axis) { return strong.speed(x, y, z, axis); }
+            @Override public Vector3 center() { return strong.center(); }
+            @Override public double budgetLeft() { return left[0]; }
+            @Override public void spend(double work) { asked[0] += work; left[0] = Math.max(0, left[0] - work); }
+        };
+        world.run(5, poor);
+        double heat = 0;
+        for (var cell : world.fine.cells()) heat += 1e9 - world.fine.trade(cell, 1e9);
+        assertTrue(asked[0] > 1, "it asked for more than it had: " + asked[0]);
+        assertEquals(.5, heat, 1e-5);
     }
 
     /** Something takes mana between a step and the glow of the same tick. */
@@ -294,7 +328,7 @@ class ManaPointsTest {
         var world = new World(true, 3, 2000, tank(x -> x == 12, 0));
         world.run(1, force((x, y, z, axis) -> 0));
         double before = world.fine.givenUp().x();
-        world.fine.stir(12, 11, 11, new Vector3(5, 0, 0), 0);
+        world.fine.stir(12, 11, 11, new Vector3(5, 0, 0));
         assertTrue(Math.abs(world.fine.motion().x() + world.fine.givenUp().x() - before - 5) < .01);
         world.run(1);
     }

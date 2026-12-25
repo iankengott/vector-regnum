@@ -2,6 +2,7 @@ package vectorregnum.neoforge.editor;
 
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.network.chat.Component;
 import vectorregnum.core.circle.CircleValue;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.core.physics.FieldGeometry;
@@ -28,13 +29,20 @@ final class CircleEditorPhysicsPreview {
             return kind == Kind.CHANNEL && step >= 1 && step <= value;
         }
 
-        String profileName() {
+        Component profileName() {
             return switch (value) {
-                case 1 -> "Linear";
-                case 2 -> "Quadratic";
-                case 3 -> "Uniform";
-                default -> "Not set";
+                case 1 -> words("field.linear", "Linear");
+                case 2 -> words("field.quadratic", "Quadratic");
+                case 3 -> words("field.uniform", "Uniform");
+                default -> words("field.unset", "Not set");
             };
+        }
+
+        /** The first line of the drawn box. */
+        Component heading() {
+            if (kind == Kind.FIELD) return words("field.heading", "Falloff: %s", profileName());
+            return set() ? words("channel.heading", "Channel width %s", value)
+                    : words("channel.heading_unset", "Width: not set");
         }
 
         List<Integer> profileSamples() {
@@ -47,17 +55,25 @@ final class CircleEditorPhysicsPreview {
             };
         }
 
-        String narration() {
+        Component narration() {
             if (kind == Kind.CHANNEL) {
-                return set() ? "Width " + value + ". At most " + maxTransfer()
-                        + " heat units per cast, shared across branches. Capacity, not measured flow."
-                        : "Width is not set. Without Channel Width, capacity comes from the materials.";
+                return set() ? words("channel.narration",
+                        "Width %s. At most %s heat units per cast, shared across branches. Capacity, not measured flow.",
+                        value, maxTransfer())
+                        : words("channel.narration_unset",
+                                "Width is not set. Without Channel Width, capacity comes from the materials.");
             }
             var samples = profileSamples();
-            return samples.isEmpty() ? "Profile is not set. Without Field Profile, falloff is linear."
-                    : profileName() + ". Center " + samples.get(0) + " percent, halfway " + samples.get(1)
-                            + " percent, rim " + samples.get(2) + " percent.";
+            return samples.isEmpty() ? words("field.narration_unset",
+                    "Profile is not set. Without Field Profile, falloff is linear.")
+                    : words("field.narration", "%s. Center %s percent, halfway %s percent, rim %s percent.",
+                            profileName(), samples.get(0), samples.get(1), samples.get(2));
         }
+    }
+
+    /** A line of the preview box. The English fallback serves wherever the mod's language files aren't loaded. */
+    static Component words(String key, String english, Object... args) {
+        return Component.translatableWithFallback("screen.vector_regnum.grimoire.preview." + key, english, args);
     }
 
     private static final List<Integer> LINEAR = samples(FieldGeometry.Falloff.LINEAR);

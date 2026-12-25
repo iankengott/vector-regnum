@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import vectorregnum.core.vm2.Vector3;
@@ -31,6 +32,8 @@ public final class LooseManaPockets {
     private static final long LOCAL_SQUARED = 8 * 8;
     /** Most pockets one step folds to let mana flow into empty cubes at the limit. */
     private static final int FOLDS_PER_STEP = 16;
+    /** Most pockets one step folds because one-block detail left more than the limit behind. */
+    private static final int TRIMS_PER_STEP = 32;
 
     /** What the mana moves through. */
     public interface Medium {
@@ -70,7 +73,13 @@ public final class LooseManaPockets {
         }
     }
 
+    private record Thin(long stock, Cell cell) {}
+
     private final Map<Cell, Long> pockets = new HashMap<>();
+    /** Pockets of at least {@link #LEVEL}. An old world has thousands of thinner ones and few of these. */
+    private final TreeSet<Cell> dense = new TreeSet<>(Cell.ORDER);
+    /** The others, thinnest first. Null until a full world first needs room, since most never do. */
+    private TreeSet<Thin> thin;
 
     public static long quanta(double mana) {
         if (!Double.isFinite(mana) || mana < 0) throw new IllegalArgumentException("Loose mana must be finite and positive");
@@ -83,6 +92,8 @@ public final class LooseManaPockets {
     public long at(Cell cell) { return pockets.getOrDefault(cell, 0L); }
     public long total() { return pockets.values().stream().mapToLong(Long::longValue).sum(); }
     public Map<Cell, Long> view() { return Collections.unmodifiableMap(pockets); }
+    /** The cubes with at least {@link #LEVEL} now, in order. Taking mana does not disturb the list. */
+    public List<Cell> dense() { return List.copyOf(dense); }
 
     /**
      * At the pocket limit the thinnest pocket elsewhere joins its nearest neighbour, so a new spill
@@ -92,22 +103,72 @@ public final class LooseManaPockets {
         if (quanta < 0) throw new IllegalArgumentException("Cannot add negative mana");
         if (quanta == 0) return;
         if (!pockets.containsKey(cell) && pockets.size() >= MAX_POCKETS) fold(thinnest(cell, Set.of()));
-        pockets.merge(cell, quanta, Math::addExact);
+        set(cell, Math.addExact(at(cell), quanta));
     }
 
-    /** The thinnest pocket away from a place, or anywhere when all of them are close to it. */
-    private Cell thinnest(Cell place, Set<Cell> busy) {
-        var order = Map.Entry.<Cell, Long>comparingByValue().thenComparing(Map.Entry.comparingByKey(Cell.ORDER));
-        var idle = pockets.entrySet().stream().filter(p -> !busy.contains(p.getKey())).toList();
-        return idle.stream().filter(p -> p.getKey().distanceSquared(place) > LOCAL_SQUARED).min(order)
-                .or(() -> idle.stream().min(order)).map(Map.Entry::getKey).orElse(null);
+    /**
+     * One-block detail may enter any empty cube, so it can leave more pockets than the limit. The thinnest outside it
+     * join their nearest neighbours, a few in each step. Returns how many did.
+     */
+    public int trim(Set<Cell> detailed) {
+        int folds = 0;
+        while (folds < TRIMS_PER_STEP && pockets.size() > MAX_POCKETS) {
+            Cell thin = thinnest(null, detailed);
+            if (thin == null) break;
+            fold(thin);
+            folds++;
+        }
+        return folds;
+    }
+
+    /** The thinnest pocket away from a place, or anywhere when there is no place or all of them are close to it. */
+    Cell thinnest(Cell place, Set<Cell> busy) {
+        if (thin == null) {
+            thin = new TreeSet<>(Comparator.comparingLong(Thin::stock).thenComparing(Thin::cell, Cell.ORDER));
+            pockets.forEach((cell, stock) -> { if (stock < LEVEL) thin.add(new Thin(stock, cell)); });
+        }
+        for (var next : thin) if ((place == null || next.cell.distanceSquared(place) > LOCAL_SQUARED) && !busy.contains(next.cell)) return next.cell;
+        // Only dense pockets are left elsewhere, or none.
+        Cell far = null, any = null;
+        long least = 0, leastAny = 0;
+        for (var pocket : pockets.entrySet()) {
+            Cell cell = pocket.getKey();
+            long stock = pocket.getValue();
+            if (busy.contains(cell)) continue;
+            if (any == null || stock < leastAny || stock == leastAny && Cell.ORDER.compare(cell, any) < 0) {
+                any = cell;
+                leastAny = stock;
+            }
+            if (place == null || cell.distanceSquared(place) <= LOCAL_SQUARED) continue;
+            if (far == null || stock < least || stock == least && Cell.ORDER.compare(cell, far) < 0) {
+                far = cell;
+                least = stock;
+            }
+        }
+        return far == null ? any : far;
     }
 
     private void fold(Cell thinnest) {
-        long quanta = pockets.remove(thinnest);
-        Cell nearest = pockets.keySet().stream().min(Comparator.comparingLong(thinnest::distanceSquared)
-                .thenComparing(Cell.ORDER)).orElseThrow();
-        pockets.merge(nearest, quanta, Math::addExact);
+        long quanta = at(thinnest);
+        set(thinnest, 0);
+        Cell nearest = nearest(thinnest);
+        set(nearest, Math.addExact(at(nearest), quanta));
+    }
+
+    /** The pocket closest to an empty cube, the first in order among equals. */
+    private Cell nearest(Cell place) {
+        Cell best = null;
+        for (Cell next : place.neighbours())
+            if (pockets.containsKey(next) && (best == null || Cell.ORDER.compare(next, best) < 0)) best = next;
+        if (best != null) return best;
+        long least = 0;
+        for (Cell cell : pockets.keySet()) {
+            long distance = cell.distanceSquared(place);
+            if (best != null && (distance > least || distance == least && Cell.ORDER.compare(cell, best) > 0)) continue;
+            best = cell;
+            least = distance;
+        }
+        return best;
     }
 
     /** Removes and returns at most the requested amount. */
@@ -170,6 +231,13 @@ public final class LooseManaPockets {
     void write(Cell cell, long quanta) { set(cell, quanta); }
 
     private void set(Cell cell, long quanta) {
-        if (quanta == 0) pockets.remove(cell); else pockets.put(cell, quanta);
+        Long before = quanta == 0 ? pockets.remove(cell) : pockets.put(cell, quanta);
+        long old = before == null ? 0 : before;
+        if (old == quanta) return;
+        if (quanta >= LEVEL) { if (old < LEVEL) dense.add(cell); }
+        else if (old >= LEVEL) dense.remove(cell);
+        if (thin == null) return;
+        if (old != 0 && old < LEVEL) thin.remove(new Thin(old, cell));
+        if (quanta != 0 && quanta < LEVEL) thin.add(new Thin(quanta, cell));
     }
 }

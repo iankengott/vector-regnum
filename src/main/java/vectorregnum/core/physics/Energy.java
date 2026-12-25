@@ -152,17 +152,25 @@ public final class Energy {
         PULSE(40, "Let surplus heat drive a redstone signal for up to this many ticks. Place last"),
         COUNTERFIELD(100, "Aim at a nearby support and briefly soften incoming shaped force on yourself. Use alone"),
         EXPOSED_LINK(1, "Lose one heat per interior hop after material absorption. Use before one straight transfer"),
-        MANA_COUPLING(1, "Account for ambient current as loss in one paid Heat and direct Conduct route");
+        MANA_COUPLING(1, "Account for ambient current as loss in one paid Heat and direct Conduct route"),
+        PRESS(256, "Press this much work into the aimed block. What it cannot take comes loose"),
+        CURRENT(256, "Send this much mana through the aimed block as electric current, down to the ground. Place last"),
+        DYNAMO(256, "Let up to this much surplus heat drive a current out of the aimed block. Hotter blocks give more for the same heat. Place last"),
+        TEMPO(LocalTime.FASTEST_PERCENT, "After Field Radius, set how fast time runs inside, in percent. 25 is a quarter, 100 is ordinary, 400 is four times"),
+        LAST(LocalTime.MAX_TICKS, "After Tempo, hold it for this many ticks");
+
+        /** Runs through whatever conducts, after everything else. */
+        public boolean discharge() { return this == CURRENT || this == DYNAMO; }
 
         public boolean motion() {
             return switch (this) {
                 case BODY, AXIS, ANCHOR, FORCE, DRAG, SPIN, CAPTURE, DRIVE, THRUST,
-                        GRAVITY, FIELD_RADIUS, FIELD_PROFILE -> true;
+                        GRAVITY, FIELD_RADIUS, FIELD_PROFILE, TEMPO, LAST -> true;
                 default -> false;
             };
         }
         public boolean thermal() {
-            return this != BEAM && this != COUNTERFIELD && (!motion() || this == CAPTURE || this == DRIVE);
+            return this != BEAM && this != PRESS && this != COUNTERFIELD && (!motion() || this == CAPTURE || this == DRIVE);
         }
 
         public final int max;
@@ -172,7 +180,7 @@ public final class Energy {
         /** The energy this operation puts out, in mana. No discount can take the price below it. */
         public double energy(int amount) {
             return switch (this) {
-                case HEAT, FORCE, BEAM -> amount;
+                case HEAT, FORCE, BEAM, PRESS, CURRENT -> amount;
                 case GRAVITY, THRUST -> 3 * amount;
                 case COUNTERFIELD -> 16 + 2 * amount;
                 case PUMP -> pumpWork(amount);
@@ -189,7 +197,7 @@ public final class Energy {
                 case FIELD_RADIUS -> amount * amount;
                 case DRAG, CAPTURE -> Math.ceil(amount / 20.0);
                 case SPAN -> amount - 1;
-                case TURN, COLLIMATE, EXPOSED_LINK, MANA_COUPLING -> 1;
+                case TURN, COLLIMATE, EXPOSED_LINK, MANA_COUPLING, TEMPO, LAST -> 1;
                 default -> energy(amount);
             };
             return new ManaCostModel.Input(0, 0, 0, input / 4, 1, 1, 1);
@@ -209,6 +217,7 @@ public final class Energy {
     /** Check both the authored order and the actual executed path after VM control flow.
      * Shape, anchor and sustain may not be skipped by a thermal conditional. */
     public static boolean validField(List<Step> steps) {
+        if (LocalTime.timed(steps)) return LocalTime.valid(steps);
         if (steps.stream().noneMatch(s -> s.op == Op.FIELD_RADIUS || s.op == Op.FIELD_PROFILE)) return true;
         boolean anchored = false, shaped = false, profiled = false, conditional = false;
         for (int i = 0; i < steps.size(); i++) {
@@ -233,6 +242,13 @@ public final class Energy {
             conditional = op == Op.ABOVE || op == Op.BELOW;
         }
         return false;
+    }
+
+    /** A discharge comes last and unguarded. It runs through the heat the other steps left. */
+    public static boolean validDischarge(List<Step> steps) {
+        for (int i = 0; i < steps.size(); i++) if (steps.get(i).op.discharge())
+            return i == steps.size() - 1 && (i == 0 || steps.get(i - 1).op != Op.ABOVE && steps.get(i - 1).op != Op.BELOW);
+        return true;
     }
 
     /** One aperture limits the focus for this entire execution, not each transfer.

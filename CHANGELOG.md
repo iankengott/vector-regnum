@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+## 0.1.0-beta.1
+
+The first beta. It is alpha 8 with cracking blocks, electric current, fields of time, new shapes for casting gear and
+many fixes.
+
+- With Veil and without Iris, spells near you no longer double the brightness of the whole screen for a moment.
+- In first person your hand turns when you snap your fingers, so you see the snap and not the back of the hand.
+- `/vectorregnum circle quote ritual` without a staged offering tells you what is missing. It ended in an error.
+- Written spell scrolls can be found in village cartographer and temple chests, shipwrecks, stronghold
+  libraries, desert and jungle temples, woodland mansions and ancient cities. Dangerous places hold costlier
+  spells. A found scroll works like any written one, and a pack can change the places and chances.
+- The recipe book now shows the mod's recipes as you find their materials.
+- The Casting Orb leaks at the same pace as a vial, one percent a minute when full. It was six times as fast.
+- The editor has sigils for all 14 elements, and a new Force Attention sigil. It draws the eyes of the
+  nearest player toward you for up to two seconds. PvP and team rules apply. Players who turned
+  camera movement or all motion off keep their view and only see the ring at their feet.
+- Chat and screen messages are translated. Spanish now covers sigil names, rituals,
+  reagents, lessons and Ponder. You can search sigils in Spanish, with or without accents.
+- The Field Manual and Master Book match the current rules, with new pages on casting gear, mana around
+  you, alloys, wards and light. You get the new manual, version 27, when you join.
+- Ready-made test spells (`/vectorregnum cast` and `/vectorregnum vm`) are for operators only. They
+  skipped the circle, and one of them cost nothing.
+- Servers do less work for loose mana, warm ground, idle stores and lasting spells. The mana totals stay exact.
+- Loose mana keeps to its limit of 4,096 places in each dimension. Strong pulls could leave more behind each time.
+- Mana Goggles and spells notice a crystal in a chunk with many chests, furnaces or other machines.
+- A charge that a mana crystal has begun keeps its mana when you place or break another crystal nearby.
+- More of the mana and heat that used to vanish now stays in the world. Light that nothing shows, and the work of
+  fields that push against each other, comes loose. A body that a spell brakes warms the ground around it.
+- Mobs that stand still in dense loose mana no longer make heat out of nothing, and mana that carries something
+  pays for it.
+- New: blocks strain and crack. Water on very hot stone, hard blows and extreme mana pressure leave cracks that add
+  up until the block breaks. Metal heals near its melting point. The new Press sigil puts work into a block.
+- New: electric current. Lightning and the new Current and Dynamo sigils run to the ground through everything that
+  conducts, heat it, harm whoever touches it and light redstone. Water spreads a strike and a copper line draws it
+  away. Thunderstorms follow the same rules. Current and Dynamo count as lightning, Tempo as time.
+- New: Tempo and Last. After Anchor and Field Radius they make a place where time runs from a quarter to four times as
+  fast, for creatures, items, furnaces, plants and players. A ring marks the edge, and a wave runs out to it as fast as
+  time runs inside.
+- New shapes for the Casting Ring, Linked Rings, Threaded Gloves and Casting Orb, in your hand, in frames and on the
+  ground. Worn gloves cover each finger, and their thread shines with the mana that passes through it.
+- New: the Iron Shard. Without glowstone, craft one from an amethyst shard, lapis lazuli and an iron ingot. It adds
+  75 capacity instead of 300, and mana leaks faster from the room it gives.
+- A draw that is more than you have room for now fills you, and the rest comes loose at your feet. It was refused.
+- A spell no longer flashes blinding white when a slow server corrects the clock of your game while you see it.
+
 ## 0.1.0-alpha.8
 
 - Casting moves your fingers. A finger caster snaps the middle finger off the thumb and then

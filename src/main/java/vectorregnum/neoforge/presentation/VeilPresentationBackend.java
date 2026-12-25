@@ -3,7 +3,6 @@ package vectorregnum.neoforge.presentation;
 import foundry.veil.api.client.render.VeilRenderSystem;
 import foundry.veil.api.client.render.light.data.PointLightData;
 import foundry.veil.api.client.render.light.renderer.LightRenderHandle;
-import foundry.veil.api.client.render.post.PostProcessingManager;
 import foundry.veil.api.quasar.particle.ParticleEmitter;
 import foundry.veil.api.quasar.particle.ParticleSystemManager;
 import java.util.HashMap;
@@ -29,7 +28,7 @@ import vectorregnum.neoforge.VectorRegnumMod;
 /**
  * Optional Veil 4.4.1 adapter. When active it owns every Vector-Regnum
  * particle-based animation through capped Quasar motifs (rings, beams, bursts,
- * motes, sparks, smoke), deferred lights, and optional bloom. The mandatory
+ * motes, sparks, smoke) and deferred lights. The mandatory
  * built-in renderer remains the Veil-absent/failure fallback and still draws
  * the enchanting-table truth cue.
  */
@@ -38,14 +37,11 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
     private static final int MAX_EMITTERS = 16;
     /** Still marks hold a few small particles each, so a diagram may have more of them. */
     private static final int MAX_MARKS = 64;
-    private static final ResourceLocation BLOOM = ResourceLocation.fromNamespaceAndPath(
-            "veil", "core/bloom");
     private static final String RING_MARKERS = "invocation_circle|selection_boundary|barrier|aura";
     private static final String BEAM_MARKERS =
             "raycast|projectile|vector_motion|redstone_pulse|trace/beam";
     private final Map<Long, LightRenderHandle<PointLightData>> lights = new HashMap<>();
     private final Map<Long, ParticleEmitter> emitters = new HashMap<>();
-    private final Set<Long> postCues = new HashSet<>();
     private final Set<Long> marks = new HashSet<>();
     private final Set<Long> moving = new HashSet<>();
     private final Map<Long, Vec3> places = new HashMap<>();
@@ -56,7 +52,7 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
         irisCompatibilityMode = ModList.get().isLoaded("iris");
         if (irisCompatibilityMode) {
             VectorRegnumMod.LOGGER.info(
-                    "Veil renderer compatibility mode: Iris detected; deferred lights and bloom disabled");
+                    "Veil renderer compatibility mode: Iris detected; deferred lights disabled");
         }
     }
 
@@ -77,11 +73,6 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
         if (policy.particles() && (still(cue) ? room(marks, MAX_MARKS, cue, this::freeEmitter)
                 : room(moving, MAX_EMITTERS, cue, this::freeEmitter))) {
             addEmitter(cue, accessibility);
-        }
-        if (!irisCompatibilityMode && policy.postProcessing()) {
-            if (postCues.add(cue.cueId()) && postCues.size() == 1) {
-                postManager().add(900, BLOOM);
-            }
         }
     }
 
@@ -111,7 +102,6 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
         marks.remove(cueId);
         moving.remove(cueId);
         places.remove(cueId);
-        if (postCues.remove(cueId) && postCues.isEmpty()) postManager().remove(BLOOM);
     }
 
     /** Drops the farthest cue's part when there are too many, never a nearer one. */
@@ -147,8 +137,6 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
         marks.clear();
         moving.clear();
         places.clear();
-        if (!postCues.isEmpty()) postManager().remove(BLOOM);
-        postCues.clear();
     }
 
     private void addLight(PresentationCueContext cue,
@@ -308,10 +296,6 @@ final class VeilPresentationBackend implements ClientPresentationBackend {
         if (burstFamily) return 40;
         if (style == PresentationParticleStyle.EXPLOSION_EMITTER) return 64;
         return 24;
-    }
-
-    private static PostProcessingManager postManager() {
-        return VeilRenderSystem.renderer().getPostProcessingManager();
     }
 
     private static double parameter(PresentationCueContext cue, String name, double fallback) {

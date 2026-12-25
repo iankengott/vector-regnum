@@ -50,6 +50,14 @@ public final class ManaSourceGrowthRules {
         return state.charges() * MANA_PER_CHARGE + state.rechargeProgressTicks() / (double) ticksPerMana(environment);
     }
 
+    /** The started charge holds the same mana after crystals nearby came or went, so its progress is told anew. */
+    public static SourceState retimed(SourceState state, int interval, Environment environment) {
+        int now = rechargeInterval(environment);
+        if (interval <= 0 || interval == now) return state;
+        return new SourceState(state.origin(), state.growthStage(), state.charges(),
+                (int) ((long) state.rechargeProgressTicks() * now / interval), state.growthProgressTicks());
+    }
+
     public static int ticksPerMana(Environment environment) { return rechargeInterval(environment) / MANA_PER_CHARGE; }
 
     /** The crystal after it took up this much mana from around it. The caller has checked that there is room. */

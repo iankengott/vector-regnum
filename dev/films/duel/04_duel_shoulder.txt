@@ -1,0 +1,25 @@
+# The same over his shoulder: lightning, then fire
+at duel
+camera 0 -0.9 2.1 -8 -5.12 3.15
+camera 6 -0.6 1.8 -7.2 -4.17 2.50
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do gear_duel
+do barrier
+do bolt {who:"Dev",element:"LIGHTNING",power:"3"}
+stand Dev 0.5 0 -5.5 0 2.24
+stand Mira 0.5 0 6.5 -180 2.24
+ready
+wait 16
+do cast {who:"Mira"}
+wait 2.5
+roll 6
+until .5
+do cast {who:"Dev"}
+until 2.6
+do duel_fire
+cut

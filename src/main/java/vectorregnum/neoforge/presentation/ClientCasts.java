@@ -69,7 +69,7 @@ final class ClientCasts {
 
     static void stage(CastStagePayload stage) {
         if (!enter()) return;
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         var cast = CASTS.stream().filter(old -> old.stage.instanceId() == stage.instanceId()).findFirst().orElse(null);
         if (cast == null) {
             if (!NearestFirst.room(CASTS, 2 * MAX_SHOWN, NearestFirst.distance(stage.at()), ClientCasts::distance)) return;
@@ -131,7 +131,7 @@ final class ClientCasts {
         }
         // Too close to the target there is no way to show from the hand.
         if (hand != null && hand.distanceTo(hit.impact()) > .75 * hit.start().distanceTo(hit.impact()) + .4) hand = null;
-        STRIKES.add(new Strike(hit, level.getGameTime(), (hit.instanceId() * 0.618034) % 1, hand,
+        STRIKES.add(new Strike(hit, ClientClock.now(), (hit.instanceId() * 0.618034) % 1, hand,
                 hit.kind() == Kind.LOCAL && ClientLinks.reachedFrom(hit.impact()), ground(hit)));
         return true;
     }
@@ -194,7 +194,7 @@ final class ClientCasts {
     static void collect(List<Shown> shown, Vec3 eye, double partial) {
         if (empty()) return;
         if (Minecraft.getInstance().level != level) { clear(); return; }
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         var settings = ClientPresentationRuntime.accessibility();
         boolean still = settings.reducedMotion();
         double bright = settings.photosensitive() ? .7 : 1;

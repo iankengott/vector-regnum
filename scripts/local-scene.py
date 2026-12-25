@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
-"""Play one scripted scene in a hidden client or two and a server and keep pictures of it.
+"""Play one scripted scene in one to four hidden clients and a server and keep pictures of it.
 
 Only scripts/local-test.sh starts this, inside its memory-limited job and disposable copy on NixOS.
-Each client draws on its own private Xvfb display with a software renderer and no sound output, so nothing
-appears or can be heard on the desktop and no input can reach another window.
+Each client draws on its own private display without sound output, so nothing appears or can be heard on the desktop
+and no input can reach another window. It draws in software, or on the graphics card with VR_SCENE_GPU=1.
 
 A scene is a directory with steps.txt and, optionally, functions/*.mcfunction (namespace "scene").
 Steps, one a line:
   size <w> <h>         only as the first step; 1280 720 without it
-  players 2            only at the top, after size: a second client, Mate, joins after Dev
-  mate <step>          send that step to Mate's screen instead (chat reads Mate's log)
+  players <n>          only at the top, after size: 2 to 4 clients. Mate, Kin and Sage join after Dev, in that order
+  option <key>:<value> only at the top, after players: a line for options.txt, such as option lang:es_es
+  mate <step>          send that step to Mate's screen instead (chat reads Mate's log). The same for kin and sage
+  answer <text>        fail unless the server's answer to the last "server" step holds this text
+  keep <command>       give it to the server and remember the answer
+  same <command>       give it again and fail unless the answer is the remembered one
+  leave <who>          end that client at once, as a crash or a lost connection would
+  rejoin <who>         start it again and wait until it has joined
   run <command>        type a chat command
   now <command>        the same, without the wait of 0.4 s after it
   server <command>     give it to the server's console, and fail unless the server answers. Nothing is typed, so nothing
                        can get lost between two windows. Use @a[name=Dev] where the caster is meant
+  type <text>          type into the open screen
   key <name>           press a key (a letter, Escape, Return, F1, F3, F5)
   hold <name> <s>      hold a key
   down | up <name>     press a key and keep it, or let it go
@@ -21,11 +28,15 @@ Steps, one a line:
   look <dx> <dy>       turn by pixels
   point <x> <y>        move the pointer in an open screen
   wait <s>
+  held <label>         collect all garbage in the client and print the memory it still holds
   shot <name>          save <name>.png
   chat <text>          fail unless this text reached the client log since the last chat step
 """
-import ctypes, glob, hashlib, json, os, re, shutil, socket, struct, subprocess, sys, time, uuid
+import glob, hashlib, json, os, re, shutil, signal, socket, subprocess, sys, time, uuid
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
+from hidden_screen import Libraries, Screen
 
 PORT = 25575
 copy, scene = Path.cwd(), Path(sys.argv[1]).resolve()
@@ -34,16 +45,25 @@ if socket.gethostname() != 'nixos' or not (copy / '.vector-regnum-local-test').i
     raise SystemExit('Start this with: scripts/local-test.sh scene <directory>')
 steps = [l.strip() for l in (scene / 'steps.txt').read_text().splitlines() if l.strip() and not l.startswith('#')]
 WIDTH, HEIGHT = map(int, steps.pop(0).split()[1:]) if steps[0].startswith('size ') else (1280, 720)
-TWO = [s.split() for s in steps[:1]] == [['players', '2']]
-if TWO:
-    steps.pop(0)
-if any(s.split()[0] == 'players' or (s.split()[0] == 'mate' and not TWO) for s in steps):
-    raise SystemExit('"players 2" goes at the top, and "mate" steps need it')
+count = int(steps.pop(0).split()[1]) if steps[0].startswith('players ') else 1
+if not 1 <= count <= 4:
+    raise SystemExit('1 to 4 players')
+chosen = []
+while steps[0].startswith('option '):
+    chosen.append(steps.pop(0).split(maxsplit=1)[1])
+GPU = os.environ.get('VR_SCENE_GPU') == '1'
+NAMES = ['Dev', 'Mate', 'Kin', 'Sage'][:count]
+OTHERS = [n.lower() for n in NAMES[1:]]
+for s in steps:
+    words = s.split()
+    if words[0] in ('players', 'option') or (words[0] in ('mate', 'kin', 'sage') and words[0] not in OTHERS) \
+            or (words[0] in ('leave', 'rejoin') and words[1:] not in [[o] for o in OTHERS]):
+        raise SystemExit(f'"players <n>" and "option" go at the top, and this step needs a player who is not there: {s}')
 work = copy / 'run/scene'
 shutil.rmtree(work, ignore_errors=True)
-server_dir, client_dir, out, frame, mate_dir, mate_frame = (work / n for n in ('server', 'client', 'shots', 'frame', 'client2', 'frame2'))
-client_dirs = [client_dir, mate_dir] if TWO else [client_dir]
-for d in (server_dir, out, frame, *client_dirs, *([mate_frame] if TWO else [])):
+server_dir, out = work / 'server', work / 'shots'
+client_dirs, frames = ([work / f'{kind}{n + 1 if n else ""}' for n in range(count)] for kind in ('client', 'frame'))
+for d in (server_dir, out, *client_dirs, *frames):
     d.mkdir(parents=True)
 for name in ('eula.txt', 'server.properties'):
     shutil.copy(copy / 'dev/hermes' / name, server_dir)
@@ -51,7 +71,7 @@ subprocess.run(['bash', 'scripts/check-dev-server-config.sh', str(server_dir), s
 # Offline UUID as Java's UUID.nameUUIDFromBytes("OfflinePlayer:<name>"). The development client's name is Dev.
 (server_dir / 'ops.json').write_text(json.dumps([
     {'uuid': str(uuid.UUID(bytes=hashlib.md5(f'OfflinePlayer:{name}'.encode()).digest(), version=3)),
-     'name': name, 'level': 4, 'bypassesPlayerLimit': False} for name in (['Dev', 'Mate'] if TWO else ['Dev'])]))
+     'name': name, 'level': 4, 'bypassesPlayerLimit': False} for name in NAMES]))
 pack = server_dir / 'vector-regnum-test/datapacks/scene'
 (pack / 'data/scene').mkdir(parents=True)
 (pack / 'pack.mcmeta').write_text('{"pack":{"pack_format":48,"description":"disposable scene"}}')
@@ -61,7 +81,9 @@ options = '\n'.join([
     'version:3955', 'fullscreen:false', 'guiScale:2', 'pauseOnLostFocus:false',
     'narrator:0', 'tutorialStep:none', 'joinedFirstServer:true', 'onboardAccessibility:false', 'skipMultiplayerWarning:true',
     'renderDistance:6', 'simulationDistance:5', 'maxFps:30', 'graphicsMode:1', 'soundCategory_master:0.0', 'rawMouseInput:false',
-    'bobView:false']) + '\n'
+    'bobView:false', *chosen]) + '\n'
+# The game refuses a file that names an option twice. The scene's own choice counts.
+options = ''.join(f'{k}:{v}\n' for k, v in dict(l.split(':', 1) for l in options.splitlines()).items())
 for d in client_dirs:
     (d / 'options.txt').write_text(options)
     (d / 'config').mkdir()
@@ -101,86 +123,41 @@ def until(what, seconds, test, *alive):
     raise SystemExit(f'timed out waiting for {what}')
 
 env = {k: v for k, v in os.environ.items() if k not in ('DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'PULSE_SERVER')}
-env.update(JAVA_TOOL_OPTIONS='-Xmx2500m', VECTOR_REGNUM_VISUAL_CHECK='0')
+env.update(JAVA_TOOL_OPTIONS='-Xmx2500m' if count < 3 else '-Xmx1500m', VECTOR_REGNUM_VISUAL_CHECK='0')
 gradle = ['./gradlew', '--no-daemon', '-Dorg.gradle.jvmargs=-Xmx700m', '-Pvector_regnum_enable_veil=' + ('false' if os.environ.get('VR_SCENE_VEIL') == '0' else 'true')]
 
-def library(name):
-    for root in ('/run/current-system', '/etc/profiles/per-user/iank'):
-        paths = subprocess.run(['nix-store', '-qR', root], capture_output=True, text=True).stdout.split()
-        for path in paths:
-            for found in glob.glob(f'{path}/lib/{name}'):
-                return ctypes.CDLL(found, mode=ctypes.RTLD_GLOBAL)
-    raise SystemExit(f'{name} is not part of this system')
+def games_in(folder):
+    for link in glob.glob('/proc/[0-9]*/cwd'):
+        try:
+            if os.readlink(link) == str(folder):
+                yield int(link.split('/')[2])
+        except (FileNotFoundError, PermissionError, ProcessLookupError):
+            pass
 
-def screen(frame):
-    """Start a private Xvfb display that keeps its picture in frame."""
-    read, write = os.pipe()
-    started.append(subprocess.Popen(
-        ['Xvfb', '-displayfd', str(write), '-screen', '0', f'{WIDTH}x{HEIGHT}x24', '-nolisten', 'tcp', '-fbdir', str(frame)],
-        pass_fds=[write], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env))
-    os.close(write)
-    number = os.read(read, 16).decode().strip()
-    os.close(read)
-    if not number:
-        raise SystemExit('Xvfb did not start')
-    return f':{number}'
+def held(label, folder):
+    """Collect all garbage in the client, then print what it still holds."""
+    for pid in games_in(folder):
+        if Path(f'/proc/{pid}/comm').read_text().strip() == 'java':
+            subprocess.run(['jcmd', str(pid), 'GC.run'], check=True, stdout=subprocess.DEVNULL)
+            time.sleep(2)
+            info = subprocess.run(['jcmd', str(pid), 'GC.heap_info'], check=True, capture_output=True, text=True).stdout
+            print(f'SCENE held {label} {" ".join(info.split())[:300]}', flush=True)
+            return
+    raise SystemExit('no client to measure')
 
-def controls(x11, xtst, display_name, frame, log):
-    """The window focus and the step player for the client on one display."""
-    display = ctypes.c_void_p(x11.XOpenDisplay(display_name.encode()))
-    if not display.value:
-        raise SystemExit('cannot reach the private display')
+def end_game(folder, launcher):
+    """Kill the game that runs in folder, then wait for the Gradle that started it."""
+    for pid in games_in(folder):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    launcher.wait(40)
+
+def controls(screen, log):
+    """The step player for the client on one screen."""
     seen = 0
-
-    def focus():
-        root, parent, kids, count = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.POINTER(ctypes.c_ulong)(), ctypes.c_uint()
-        x11.XQueryTree(display, ctypes.c_ulong(x11.XDefaultRootWindow(display)), ctypes.byref(root), ctypes.byref(parent),
-                       ctypes.byref(kids), ctypes.byref(count))
-        best, size = None, 0
-        for i in range(count.value):
-            r, x, y, w, h, b, d = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_int(), ctypes.c_uint(), ctypes.c_uint(), ctypes.c_uint(), ctypes.c_uint()
-            x11.XGetGeometry(display, ctypes.c_ulong(kids[i]), *map(ctypes.byref, (r, x, y, w, h, b, d)))
-            if w.value * h.value > size:
-                best, size = kids[i], w.value * h.value
-        if best is None:
-            raise SystemExit('no Minecraft window')
-        x11.XSetInputFocus(display, ctypes.c_ulong(best), 1, 0)
-        x11.XSync(display, 0)
-
-    def press(code, down):
-        xtst.XTestFakeKeyEvent(display, code, down, 0)
-        x11.XFlush(display)
-
-    def key(sym, seconds=.05):
-        code = x11.XKeysymToKeycode(display, sym)
-        if not code:
-            raise SystemExit(f'no key for {sym:#x}')
-        shift = x11.XkbKeycodeToKeysym(display, code, 0, 0) != sym
-        shift_code = x11.XKeysymToKeycode(display, x11.XStringToKeysym(b'Shift_L'))
-        if shift:
-            press(shift_code, 1)
-        press(code, 1)
-        time.sleep(seconds)
-        press(code, 0)
-        if shift:
-            press(shift_code, 0)
-        time.sleep(.02)
-
-    def named(name):
-        return x11.XStringToKeysym(name.encode())
-
-    def button(number):
-        xtst.XTestFakeButtonEvent(display, number, 1, 0); x11.XFlush(display); time.sleep(.1)
-        xtst.XTestFakeButtonEvent(display, number, 0, 0); x11.XFlush(display)
-
-    def shot(name):
-        raw = (frame / 'Xvfb_screen0').read_bytes()
-        head = struct.unpack('>25I', raw[:100])
-        offset, w, h, line, colours = head[0], head[4], head[5], head[12], head[19]
-        start_at = offset + colours * 12
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr0', '-s', f'{line // 4}x{h}', '-i', '-',
-                        '-frames:v', '1', '-pix_fmt', 'rgb24', str(out / f'{name}.png')], input=raw[start_at:start_at + line * h], check=True)
-        print(f'SCENE shot {name}', flush=True)
+    key, named = screen.key, screen.named
 
     def play(verb, rest):
         nonlocal seen
@@ -189,40 +166,34 @@ def controls(x11, xtst, display_name, frame, log):
             for c in rest:
                 key(ord(c), .012)
             time.sleep(.1); key(named('Return')); time.sleep(.4 if verb == 'run' else .05)
+        elif verb == 'type':
+            for c in rest:
+                key(ord(c), .03)
         elif verb == 'key': key(named(rest))
         elif verb == 'hold': name, s = rest.split(); key(named(name), min(10, float(s)))
-        elif verb in ('down', 'up'): press(x11.XKeysymToKeycode(display, named(rest)), verb == 'down')
-        elif verb == 'use': button(3)
-        elif verb == 'attack': button(1)
-        elif verb == 'look':
-            dx, dy = map(int, rest.split())
-            xtst.XTestFakeRelativeMotionEvent(display, dx, dy, 0); x11.XFlush(display)
-        elif verb == 'point':
-            x, y = map(int, rest.split())
-            xtst.XTestFakeMotionEvent(display, -1, x, y, 0); x11.XFlush(display); time.sleep(.3)
-        elif verb == 'wait': time.sleep(min(60, float(rest)))
-        elif verb == 'shot': shot(rest)
+        elif verb in ('down', 'up'): screen.hold(rest, verb == 'down')
+        elif verb == 'use': screen.button(3)
+        elif verb == 'attack': screen.button(1)
+        elif verb == 'look': screen.turn(*map(int, rest.split()))
+        elif verb == 'point': screen.point(*map(int, rest.split())); time.sleep(.3)
+        elif verb == 'wait': time.sleep(min(600, float(rest)))
+        elif verb == 'held': held(rest, log.parent.parent)
+        elif verb == 'shot':
+            screen.shot(out / f'{rest}.png')
+            print(f'SCENE shot {rest}', flush=True)
         elif verb == 'chat':
             text = log.read_text(errors='replace')
             new, seen = text[seen:], len(text)
             if rest not in new:
                 raise SystemExit(f'the client never showed: {rest}')
         else: raise SystemExit(f'unknown step: {verb} {rest}')
-    return focus, play
+    return play
 
 def main():
     # Gradle does not pass the console on by itself.
     console = work / 'console.init.gradle'
     console.write_text("allprojects { tasks.matching { it.name == 'runServer' }.configureEach { standardInput = System.in } }\n")
     server = start('server', [*gradle, '--init-script', str(console), '-Pvector_regnum_server_game_dir=run/scene/server', 'runServer'], env, subprocess.PIPE)
-    x11, xtst = library('libX11.so.6'), library('libXtst.so.6')
-    x11.XOpenDisplay.restype = ctypes.c_void_p
-    x11.XStringToKeysym.restype = ctypes.c_ulong
-    x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
-    x11.XkbKeycodeToKeysym.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int]
-    x11.XkbKeycodeToKeysym.restype = ctypes.c_ulong
-    x11.XDefaultRootWindow.restype = ctypes.c_ulong
-
     def listening():
         rows = subprocess.run(['ss', '-H', '-ltn', f'sport = :{PORT}'], capture_output=True, text=True).stdout
         if not rows.strip():
@@ -237,38 +208,74 @@ def main():
         before = slog.stat().st_size
         server.stdin.write(f'{command}\n'.encode()); server.stdin.flush()
         until(f'the server to answer {command}', 10, lambda: slog.stat().st_size != before, server)
+        time.sleep(.15)
+        with open(slog, 'rb') as f:
+            f.seek(before)
+            text = f.read().decode(errors='replace')
+        # Only the console's own replies: other lines of the log can come in between.
+        entries = re.split(r'^(?=\[)', text, flags=re.M)
+        return '\n'.join(e.split(']: ', 1)[-1].strip() for e in entries if 'MinecraftServer' in e.split(']: ', 1)[0])
     if any(step.startswith('server ') for step in steps):
         time.sleep(1)
         tell('time query day')
 
-    def join(name, folder, frames, *task):
-        display_name, log = screen(frames), folder / 'logs/latest.log'
-        client = start(folder.name, ['steam-run', *gradle, f'-Pvector_regnum_client_game_dir=run/scene/{folder.name}', *task], env | {
-            'DISPLAY': display_name, 'LIBGL_ALWAYS_SOFTWARE': '1', '__GLX_VENDOR_LIBRARY_NAME': 'mesa', 'ALSOFT_DRIVERS': 'null',
-            'XDG_SESSION_TYPE': 'x11'})
-        until(f'{name} to join', 240, lambda: slog.exists() and f'{name} joined the game' in slog.read_text(errors='replace'),
-              *games, client)
-        games.append(client)
+    def join(n):
+        name, folder, frames_dir, log = NAMES[n], client_dirs[n], frames[n], client_dirs[n] / 'logs/latest.log'
+        if n not in displays:
+            displays[n] = Screen(libraries, WIDTH, HEIGHT, frames_dir, env, started, GPU)
+        screen = displays[n]
+        task = ['runClient'] if n == 0 else [f'-Pvector_regnum_client_name={name}', 'runClientMate']
+        joined = f'{name} joined the game'
+        before = slog.read_text(errors='replace').count(joined)
+        client = start(folder.name, ['steam-run', *gradle, f'-Pvector_regnum_client_game_dir=run/scene/{folder.name}', *task], env | screen.env)
+        until(f'{name} to join', 240, lambda: slog.read_text(errors='replace').count(joined) > before,
+              *games.values(), client)
+        games[name.lower()] = client
         time.sleep(8)
         print(f'SCENE player joined: {name}', flush=True)
-        return (log, *controls(x11, xtst, display_name, frames, log))
+        return log, screen.focus, controls(screen, log)
 
-    games = [server]  # the processes that must stay up
-    players = {'': join('Dev', client_dir, frame, 'runClient')}
-    # Only now, so that the second Gradle build configures while the others are already running their games.
-    if TWO:
-        players['mate'] = join('Mate', mate_dir, mate_frame, '-Pvector_regnum_client_name=Mate', 'runClientMate')
+    libraries = Libraries()
+    displays, games = {}, {'server': server}  # games: the processes that must stay up
+    # One after another, so that each Gradle build configures while the others are already running their games.
+    players = {name.lower() if n else '': join(n) for n, name in enumerate(NAMES)}
+    answer, kept = '', {}
     for _, focus, _ in players.values():
         focus()
     for step in steps:
         verb, _, rest = step.partition(' ')
         who = ''
-        if verb == 'mate':
+        if verb in OTHERS:
             who, (verb, _, rest) = verb, rest.partition(' ')
-        if any(p.poll() is not None for p in games):
+        if any(p.poll() is not None for p in games.values()):
             raise SystemExit('the server or a client ended early')
         if verb == 'server':
-            tell(rest)
+            answer = tell(rest)
+            continue
+        if verb == 'answer':
+            print(f'SCENE answer {answer[:300]!r}', flush=True)
+            if rest not in answer:
+                raise SystemExit(f'the server did not answer: {rest}')
+            continue
+        if verb == 'keep':
+            kept[rest] = tell(rest)
+            print(f'SCENE keep {kept[rest][:300]!r}', flush=True)
+            continue
+        if verb == 'same':
+            if (now := tell(rest)) != kept[rest]:
+                raise SystemExit(f'{rest}\n  was {kept[rest]}\n  is  {now}')
+            print(f'SCENE same {rest}', flush=True)
+            continue
+        if verb == 'leave':
+            left = f'{rest.capitalize()} left the game'
+            before = slog.read_text(errors='replace').count(left)
+            end_game(client_dirs[OTHERS.index(rest) + 1], games.pop(rest))
+            until(f'{rest} to leave', 40, lambda: slog.read_text(errors='replace').count(left) > before, *games.values())
+            print(f'SCENE player left: {rest}', flush=True)
+            continue
+        if verb == 'rejoin':
+            players[rest] = join(OTHERS.index(rest) + 1)
+            players[rest][1]()
             continue
         _, _, play = players[who]
         play(verb, rest)

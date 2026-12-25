@@ -1,0 +1,5 @@
+# Two huge circles at the ruin: one caster who lifts a horde, and a ritual of three
+actors Dev Mira Kai
+seed 6
+like ruin
+place ruin 480 97 -992

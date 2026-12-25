@@ -15,7 +15,8 @@ public final class CircleEditorClientNetworking {
 
     /** Registers the server-to-client editor snapshot payload. */
     public static void register(PayloadRegistrar registrar) {
-        registrar.playToClient(CircleEditorSnapshotPayload.TYPE, CircleEditorSnapshotPayload.CODEC,
+        registrar.versioned(CircleEditorSnapshotPayload.VERSION).playToClient(
+                CircleEditorSnapshotPayload.TYPE, CircleEditorSnapshotPayload.CODEC,
                 CircleEditorClientNetworking::handleSnapshot);
     }
 

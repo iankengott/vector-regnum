@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import net.minecraft.network.chat.Component;
 import vectorregnum.core.circle.CircleCoordinate;
 import vectorregnum.core.circle.CircleValue;
 import vectorregnum.core.circle.NestedCircle;
@@ -140,20 +141,27 @@ public final class CircleEditorInteraction {
     }
 
     /** What the inspector says about the design drawn at a position, or nothing for other sigils. */
-    static List<String> nestedLines(CircleEditorScreenModel.Slot slot) {
+    static List<Component> nestedLines(CircleEditorScreenModel.Slot slot) {
         if (slot == null || !NestedCircle.TYPE.equals(slot.sigilId()) || slot.parameters().isEmpty()
                 || !(slot.parameters().getFirst() instanceof CircleValue.DesignValue design)) return List.of();
         var inner = design.circle();
-        var lines = new ArrayList<String>();
-        lines.add("Inside: " + inner.name());
+        var lines = new ArrayList<Component>();
+        lines.add(Component.translatableWithFallback("screen.vector_regnum.grimoire.nested.inside", "Inside: %s", inner.name()));
         for (var sigil : inner.executionOrder()) {
             if (sigil.type().equals("EXECUTE")) continue;
-            var line = new StringBuilder("- ").append(sigil.type().startsWith("VM_") ? sigil.type().substring(3) : sigil.type());
-            for (var value : sigil.parameters()) line.append(' ').append(formatParameter(value));
-            lines.add(line.toString());
+            var values = new StringBuilder();
+            for (var value : sigil.parameters()) values.append(' ').append(formatParameter(value));
+            var name = Names.PALETTE.entry(sigil.type()).map(SigilPalette.Entry::shownName)
+                    .orElseGet(() -> Component.literal(sigil.type()));
+            lines.add(Component.literal("- ").append(name).append(values.toString()));
         }
-        lines.add("Shift+click opens it. Undo returns.");
+        lines.add(Component.translatableWithFallback("screen.vector_regnum.grimoire.nested.open",
+                "Shift+click opens it. Undo returns."));
         return List.copyOf(lines);
+    }
+
+    private static final class Names {
+        static final SigilPalette PALETTE = SigilPalette.defaults();
     }
 
     private static CircleEditorScreenModel.Slot slot(CircleEditorScreenModel model,

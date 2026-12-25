@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "mod_id": "vector_regnum",
-  "version": "0.1.0-alpha.8",
+  "version": "0.1.0-beta.1",
   "components": {
     "code": {
       "origin": "mixed",

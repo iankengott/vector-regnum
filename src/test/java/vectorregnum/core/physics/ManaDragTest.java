@@ -10,7 +10,7 @@ class ManaDragTest {
 
     private static double speed(double mana, double height) {
         var carried = ManaDrag.carry(mana, WIND, REST, .25, height);
-        return carried == null ? 0 : carried.velocity().x();
+        return carried == null ? 0 : carried.x();
     }
 
     @Test void denserManaCarriesMoreButNeverFasterThanItself() {
@@ -19,7 +19,7 @@ class ManaDragTest {
         var v = REST;
         for (int i = 0; i < 500; i++) {
             var next = ManaDrag.carry(8, WIND, v, .25, .25);
-            if (next != null) v = next.velocity();
+            if (next != null) v = next;
         }
         assertTrue(v.x() > .099 && v.x() <= .1);
     }
@@ -34,16 +34,16 @@ class ManaDragTest {
         assertNull(ManaDrag.carry(0, WIND, REST, .25, .25));
     }
 
-    @Test void onlyMotionGivenCostsMana() {
+    @Test void motionCostsWhatItIsWorthAndGivesItBack() {
         var pushed = ManaDrag.carry(8, WIND, REST, .25, .25);
-        double mass = .25 * .25 * .25 / .648, v = pushed.velocity().x();
-        assertEquals(16 * mass * v * v, pushed.mana(), 1e-12);
+        double mass = .25 * .25 * .25 / .648;
+        assertEquals(16 * mass * pushed.x() * pushed.x(), ManaDrag.work(REST, pushed, .25, .25), 1e-12);
         var slowed = ManaDrag.carry(8, REST, WIND, .25, .25);
-        assertTrue(slowed.velocity().x() < .1);
-        assertEquals(0, slowed.mana());
+        assertTrue(slowed.x() < .1);
+        assertEquals(-16 * mass * (.01 - slowed.x() * slowed.x()), ManaDrag.work(WIND, slowed, .25, .25), 1e-12);
     }
 
-    /** Where mana has motion of its own, both sides trade it and what is rubbed away is heat. */
+    /** Where mana has motion of its own, both sides trade it and neither gains more than the other gives. */
     @Test void bothSidesFeelTheDrag() {
         for (double mana : new double[] {.5, 8, 300}) for (double width : new double[] {.25, .5, 2}) for (double speed : new double[] {-3, 0, .1, 3}) {
             var flow = new Vector3(.05, 0, -.02);
@@ -57,8 +57,7 @@ class ManaDragTest {
             assertEquals(0, gained.plus(pushed).length(), 1e-12);
             var after = flow.plus(pushed.scaled(1 / mass));
             double energy = 16 * (body * square(before) + mass * square(flow)), left = 16 * (body * square(shared.velocity()) + mass * square(after));
-            assertEquals(energy, left + shared.heat(), 1e-9 * Math.max(1, energy));
-            assertTrue(shared.heat() >= 0);
+            assertTrue(left <= energy + 1e-9 * Math.max(1, energy));
             // They never pass each other.
             assertTrue((before.x() - flow.x()) * (shared.velocity().x() - after.x()) >= -1e-12);
         }

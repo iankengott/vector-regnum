@@ -21,6 +21,7 @@ gradle    copy, then run Gradle there
 run       run a command there without copying first
 
 VR_LOCAL_MEMORY_GB   limit for the whole job, Java children included (default 8)
+VR_SCENE_GPU=1       draw on the graphics card instead of in software. VR_SCENE_CARD picks one, as DRI_PRIME does
 VR_LOCAL_HEADROOM_GB memory that must stay free for the desktop (default 6)
 USAGE
 }
@@ -70,7 +71,7 @@ job() {
         --working-directory="$copy" \
         -p MemoryMax="${limit}G" -p MemorySwapMax=0 -p OOMPolicy=kill -p OOMScoreAdjust=800 \
         -p CPUWeight=20 -p IOWeight=20 -p Nice=10 -p TasksMax=2000 -p RuntimeMaxSec="${VR_LOCAL_SECONDS:-1800}" \
-        --setenv=PATH="$java_home/bin:/run/current-system/sw/bin:/etc/profiles/per-user/iank/bin" --setenv=JAVA_HOME="$java_home" --setenv=VECTOR_REGNUM_VISUAL_CHECK=0 --setenv=VR_SCENE_VEIL="${VR_SCENE_VEIL:-1}" --setenv=VR_SCENE_EXTRAS="${VR_SCENE_EXTRAS:-}" \
+        --setenv=PATH="$java_home/bin:/run/current-system/sw/bin:/etc/profiles/per-user/iank/bin" --setenv=JAVA_HOME="$java_home" --setenv=VECTOR_REGNUM_VISUAL_CHECK=0 --setenv=VR_SCENE_VEIL="${VR_SCENE_VEIL:-1}" --setenv=VR_SCENE_EXTRAS="${VR_SCENE_EXTRAS:-}" --setenv=VR_SCENE_GPU="${VR_SCENE_GPU:-0}" ${VR_SCENE_CARD:+--setenv=DRI_PRIME="$VR_SCENE_CARD"} \
         --setenv=JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=40 \
         "$@" &
     local waiting=$! lowest=$now peak=0 used code=0

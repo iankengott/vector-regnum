@@ -17,6 +17,8 @@ import vectorregnum.core.circle.CircleCoordinate;
 import vectorregnum.core.circle.CircleValue;
 import vectorregnum.core.circle.MagicCircle;
 import vectorregnum.core.circle.PlacedSigil;
+import vectorregnum.core.physics.Energy;
+import vectorregnum.core.physics.Motion;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ManaDrawRules;
 import vectorregnum.neoforge.progression.ManaReservoirBlockEntity;
@@ -91,6 +93,67 @@ public final class EnergyBooksGameTests {
         } finally {
             if (!ready) cleanup.run();
         }
+    }
+
+    /** A lamp in the open shows 120 of a beam at most. The rest of the light used to vanish. */
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "energy_books_beam")
+    public void lightThatNothingShowsComesLoose(GameTestHelper test) {
+        var caster = SpellLinkGameTests.join(test, STAND);
+        var player = caster.player();
+        var cleanup = SpellLinkGameTests.cleanup(test, List.of(caster), List.of());
+        boolean ready = false;
+        try {
+            var loose = LooseMana.get(test.getLevel());
+            loose.emptyForTesting();
+            ManaData.setForTesting(player, 2_000, 2_000);
+            player.setXRot(-90);
+            player.setYHeadRot(0);
+            double before = loose.accounted();
+            price(caster, sigil(0, "VM_BEAM", 200), sigil(1, "EXECUTE"));
+            test.assertTrue(CircleAuthoringService.cast(player), "it is admitted");
+            SpellLinkGameTests.after(test, 120, cleanup, () -> {
+                double paid = 2_000 - ManaData.available(player), spilled = loose.accounted() - before;
+                VectorRegnumMod.LOGGER.info(String.format(Locale.ROOT, "BOOKS beam paid=%.2f spilled=%.2f", paid, spilled));
+                test.assertTrue(paid >= 200 && Math.abs(spilled - 80) < .01, "80 of 200 come loose: " + spilled);
+            });
+            ready = true;
+        } finally {
+            if (!ready) cleanup.run();
+        }
+    }
+
+    /** A spell that stops a body leaves the motion as heat in the ground, whichever way it brakes. */
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "energy_books_brake")
+    public void motionThatIsBrakedAwayWarmsTheGround(GameTestHelper test) {
+        var caster = SpellLinkGameTests.join(test, STAND);
+        var player = caster.player();
+        var cleanup = SpellLinkGameTests.cleanup(test, List.of(caster), List.of());
+        try {
+            var world = test.getLevel();
+            var ground = player.blockPosition().below();
+            var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+            var steps = List.of(new Energy.Step(Energy.Op.DRAG, 100), new Energy.Step(Energy.Op.DRAG, 50), new Energy.Step(Energy.Op.FORCE, 50));
+            for (var step : steps) {
+                world.setBlockAndUpdate(ground, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                world.setBlockAndUpdate(ground, stone);
+                BodyMotion.set(player, new net.minecraft.world.phys.Vec3(2, 0, 0));
+                double mass = SpellStrikes.mass(player), had = Motion.kinetic(mass, 2);
+                var store = ThermalStorage.get(world);
+                int cold = store.read(ground, stone, world.getGameTime()).heat();
+                var motion = new MotionCast(player, null, null);
+                // West, against the way the body goes.
+                motion.apply(new Energy.Step(Energy.Op.AXIS, 5), Energy.AMBIENT);
+                motion.apply(step, Energy.AMBIENT);
+                motion.publish();
+                double left = Motion.kinetic(mass, BodyMotion.of(player).length());
+                double warmed = store.read(ground, stone, world.getGameTime()).heat() - cold;
+                VectorRegnumMod.LOGGER.info(String.format(Locale.ROOT, "BOOKS brake %s had=%.2f left=%.2f warmed=%.2f", step, had, left, warmed));
+                test.assertTrue(had - left > 10 && Math.abs(had - left - warmed) <= 1, step + " left " + warmed + " of " + (had - left));
+            }
+        } finally {
+            cleanup.run();
+        }
+        test.succeed();
     }
 
     /** Touching a store obeys the same law as drawing from it over a distance. */

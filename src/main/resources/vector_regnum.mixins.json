@@ -2,6 +2,6 @@
   "required": false,
   "package": "vectorregnum.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["GlowstoneLightMixin"],
+  "mixins": ["GlowstoneLightMixin", "BlockEntityTimeMixin", "GrowthTimeMixin"],
   "client": ["CastingPoseMixin", "CastingHandMixin", "WornConduitMixin"]
 }

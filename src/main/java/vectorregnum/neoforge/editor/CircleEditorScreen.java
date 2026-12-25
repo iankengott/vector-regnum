@@ -13,6 +13,8 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import vectorregnum.neoforge.PlayerText;
 import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
 import vectorregnum.core.circle.CircleCoordinate;
@@ -50,9 +52,9 @@ public final class CircleEditorScreen extends Screen {
     /** One line, field or drawing of the notes. */
     private record Note(int height, FormattedCharSequence text, int color, int field) {}
 
-    /** Answers that only confirm what the page already shows. */
-    private static final Set<String> QUIET = Set.of("Ready", "Circle loaded from the server", "Sigil placed",
-            "Sigil moved with its parameters", "Sigil removed", "Parameters updated", "Undo applied", "Renamed");
+    /** Reports that only confirm what the page already shows. */
+    private static final Set<String> QUIET = Set.of("loaded", "placed", "moved", "removed", "parameters_updated",
+            "undone", "renamed");
     private static final int LINE_HEIGHT = 10, SIZE_BUTTON = 11, SIZE_WIDTH = 76;
     private static final int COVER = 0xff3a2519;
 
@@ -61,7 +63,7 @@ public final class CircleEditorScreen extends Screen {
     /** Places on the page where the line stops, and marks with an error. Found once for each edit. */
     private Set<CircleCoordinate> breaks = Set.of(), wrong = Set.of();
     private CircleEditorSnapshotPayload.Price price;
-    private String anchorDescription;
+    private Component anchorDescription;
     private boolean bindable;
     private String message = "";
     private long messageUntil;
@@ -100,11 +102,17 @@ public final class CircleEditorScreen extends Screen {
         bindable = payload.bindable();
         anchorDescription = payload.anchorDescription();
         price = payload.price();
-        if (!QUIET.contains(payload.status())) say(payload.status());
+        if (!quiet(payload.status())) say(payload.status().getString());
         var circle = controller.snapshot(480, 270).circle();
         if (chosen != null && (chosen.ring() >= circle.ringCount() || chosen.clockwiseSlot() >= circle.slotsPerRing())) chosen = null;
         refresh();
         if (name != null && !name.isFocused()) name.setValue(model.circle().name());
+    }
+
+    private static boolean quiet(Component status) {
+        String prefix = "message.vector_regnum.editor.status.";
+        return status.getContents() instanceof TranslatableContents text && text.getKey().startsWith(prefix)
+                && QUIET.contains(text.getKey().substring(prefix.length()));
     }
 
     private void refresh() {
@@ -135,7 +143,7 @@ public final class CircleEditorScreen extends Screen {
         ui = GrimoireLayout.of(width, height);
         search = new InkField(font, ui.list().x(), ui.left().y() + 6, ui.list().width(), tr("search"), null, output -> {
             var first = query.isBlank() || entries().isEmpty() ? null : entries().getFirst();
-            output.add(NarratedElementType.TITLE, tr("narrate.search", query, query.isBlank() ? "" : entries().isEmpty() ? tr("none") : tr("narrate.first", first.label())));
+            output.add(NarratedElementType.TITLE, tr("narrate.search", query, query.isBlank() ? "" : entries().isEmpty() ? tr("none") : tr("narrate.first", first.shownName())));
         });
         search.setMaxLength(96);
         search.setValue(query);
@@ -178,7 +186,7 @@ public final class CircleEditorScreen extends Screen {
         y = tool(x, y, "undo", 0xff5b4636, () -> false, () -> send(new CircleEditorRequest.Undo()));
         y = tool(x, y, "blank", 0xff5b4636, () -> false, () -> { chosen = null; send(new CircleEditorRequest.Blank()); });
         y = tool(x, y, "copy", 0xff5b4636, () -> false, () -> send(new CircleEditorRequest.CopyHeld())) + gap;
-        y = tool(x, y, "anchor", 0xff2f5d6b, () -> !anchorDescription.isBlank(), () -> send(new CircleEditorRequest.CaptureFaceAnchor()));
+        y = tool(x, y, "anchor", 0xff2f5d6b, () -> !anchorDescription.getString().isBlank(), () -> send(new CircleEditorRequest.CaptureFaceAnchor()));
         y = tool(x, y, "unanchor", 0xff2f5d6b, () -> false, () -> send(new CircleEditorRequest.ClearAnchor()));
         y = tool(x, y, "preview", 0xff2f5d6b, () -> bindable, () -> send(new CircleEditorRequest.Compile())) + gap;
         y = tool(x, y, "scroll", 0xff67437a, () -> false, () -> send(new CircleEditorRequest.Bind(SpellMedium.SCROLL)));
@@ -273,8 +281,8 @@ public final class CircleEditorScreen extends Screen {
     }
 
     private static String label(SigilPalette.Entry entry, int index) {
-        return oneField(entry) ? entry.parameters().stream().map(SigilPalette.ParameterSpec::name).reduce((a, b) -> a + " " + b).orElse("")
-                : entry.parameters().get(index).name().replace('_', ' ');
+        return oneField(entry) ? entry.parameters().stream().map(spec -> spec.shownName().getString()).reduce((a, b) -> a + " " + b).orElse("")
+                : entry.parameters().get(index).shownName().getString();
     }
 
     private static String hint(SigilPalette.Entry entry, int index) {
@@ -325,7 +333,7 @@ public final class CircleEditorScreen extends Screen {
             dispatch(new CircleEditorRequest.UpdateParameters(chosen, tokens));
             return true;
         } catch (IllegalArgumentException refused) {
-            say(refused.getMessage() == null ? tr("refused").getString() : refused.getMessage());
+            say(refused.getMessage() == null ? tr("refused").getString() : PlayerText.of(refused.getMessage()).getString());
             return false;
         }
     }
@@ -408,7 +416,7 @@ public final class CircleEditorScreen extends Screen {
         try {
             controller.handle(request, 480, 270);
         } catch (RuntimeException refused) {
-            say(String.valueOf(refused.getMessage()));
+            say(PlayerText.of(String.valueOf(refused.getMessage())).getString());
         }
         refresh();
         if (!(request instanceof CircleEditorRequest.Select)) CircleEditorClientNetworking.send(request);
@@ -707,9 +715,10 @@ public final class CircleEditorScreen extends Screen {
     // ---- The left page
 
     private List<SigilPalette.Entry> entries() {
-        // What this page can use comes first.
+        // What this page can use comes first, but a sigil that is asked for by name comes before one that mentions it.
         String kind = pageKind();
-        return model.palette().stream().filter(chapter::holds).sorted(java.util.Comparator.comparingInt(entry -> entry.fits(kind) ? 0 : 1)).toList();
+        return model.palette().stream().filter(chapter::holds).sorted(java.util.Comparator.comparingInt(
+                entry -> (query.isBlank() || entry.named(query) ? 0 : 2) + (entry.fits(kind) ? 0 : 1))).toList();
     }
 
     /** Any sigil that decides which others can stand beside it, or null on a page that is still open. */
@@ -763,7 +772,7 @@ public final class CircleEditorScreen extends Screen {
         for (int i = 0; i < shown.size(); i++) {
             int y = box.y() + i * GrimoireLayout.ROW + 3;
             boolean meaning = shown.get(i).id().startsWith("VM_SEM_");
-            context.drawString(font, font.plainSubstrByWidth(shown.get(i).label(), box.width() - (meaning ? 24 : 15)), box.x() + 14, y, shown.get(i).fits(kind) ? INK : FAINT, false);
+            context.drawString(font, font.plainSubstrByWidth(shown.get(i).shownName().getString(), box.width() - (meaning ? 24 : 15)), box.x() + 14, y, shown.get(i).fits(kind) ? INK : FAINT, false);
             // Its twin works on the stack. This one belongs to circles that say what they mean.
             if (meaning) context.drawString(font, "~", box.right() - 8, y, FAINT, false);
         }
@@ -787,7 +796,7 @@ public final class CircleEditorScreen extends Screen {
         var notes = new ArrayList<Note>();
         boolean withFields = shown == null && slot != null;
         if (entry != null) {
-            notes.add(new Note(13, Component.literal(font.plainSubstrByWidth(entry.label(), box.width() - 16))
+            notes.add(new Note(13, Component.literal(font.plainSubstrByWidth(entry.shownName().getString(), box.width() - 16))
                     .withStyle(style -> style.withBold(true)).getVisualOrderText(), INK, -2));
             faults(slot).forEach((fault, error) -> text(notes, fault, error ? RED : GOLD));
             if (withFields) for (int i = 0; i < fields.size(); i++) notes.add(new Note(GrimoireLayout.FIELD, null, INK, i));
@@ -795,8 +804,8 @@ public final class CircleEditorScreen extends Screen {
             for (var line : nested) text(notes, line, INK);
             if (preview != null) notes.add(new Note(CircleEditorPhysicsPreview.HEIGHT + 2, null, INK, -3));
             if (shown != null && !entry.fits(pageKind())) text(notes, tr("other_kind"), GOLD);
-            if (nested.isEmpty()) text(notes, entry.description(), INK);
-            for (var spec : entry.parameters()) text(notes, spec.name().replace('_', ' ') + ": " + spec.hint(), FAINT);
+            if (nested.isEmpty()) text(notes, entry.shownDescription(), INK);
+            for (var spec : entry.parameters()) text(notes, Component.empty().append(spec.shownName()).append(": ").append(spec.shownHint()), FAINT);
             if (preview != null && preview.kind() == CircleEditorPhysicsPreview.Kind.CHANNEL) text(notes, tr("channel"), FAINT);
         } else if (slot != null) {
             text(notes, slot.sigilId(), INK);
@@ -832,13 +841,13 @@ public final class CircleEditorScreen extends Screen {
     private void pageNotes(List<Note> notes) {
         var circle = model.circle();
         for (var fault : model.diagnostics()) if (fault.location().isEmpty() && !UNFINISHED.contains(fault.code()))
-            text(notes, fault.message(), fault.severity() == CircleDiagnostic.Severity.ERROR ? RED : GOLD);
+            text(notes, PlayerText.of(fault.message()), fault.severity() == CircleDiagnostic.Severity.ERROR ? RED : GOLD);
         if (chosen != null) {
             text(notes, tr("place", chosen.ring() + 1, chosen.clockwiseSlot() + 1), INK);
             text(notes, tr(breaks.contains(chosen) ? "place.break" : "place.empty"), breaks.contains(chosen) ? WATER : FAINT);
         } else text(notes, tr("page", count("sigils", circle.sigils().size()), count("rings", circle.ringCount()), count("places", circle.slotsPerRing())), INK);
         if (!breaks.isEmpty() && chosen == null) text(notes, count("breaks", breaks.size()), WATER);
-        if (!anchorDescription.isBlank()) text(notes, tr("anchored", anchorDescription), INK);
+        if (!anchorDescription.getString().isBlank()) text(notes, tr("anchored", anchorDescription), INK);
         if (chosen == null) {
             text(notes, tr("help.draw"), FAINT);
             text(notes, tr("help.page"), FAINT);
@@ -857,7 +866,7 @@ public final class CircleEditorScreen extends Screen {
 
     private void renderPhysics(GuiGraphics context, CircleEditorPhysicsPreview.Preview preview, int x, int y, int width) {
         boolean channel = preview.kind() == CircleEditorPhysicsPreview.Kind.CHANNEL;
-        line(context, channel ? preview.set() ? "Channel width " + preview.value() : "Width: not set" : "Falloff: " + preview.profileName(), x, y, width, GOLD);
+        line(context, preview.heading(), x, y, width, GOLD);
         if (channel) {
             int step = Math.min(11, (width - 2) / CircleEditorPhysicsPreview.CHANNEL_STEPS), axis = y + 18;
             for (int i = 1; i <= CircleEditorPhysicsPreview.CHANNEL_STEPS; i++) {
@@ -865,8 +874,9 @@ public final class CircleEditorScreen extends Screen {
                 context.renderOutline(left, top, step - 1, thick, LINE);
                 if (preview.activeChannelStep(i)) context.fill(left, top, left + step - 1, top + thick, INK);
             }
-            line(context, preview.set() ? "Up to " + preview.maxTransfer() + " heat/cast" : "Default: material", x, y + 25, width, INK);
-            line(context, "Capacity, not flow", x, y + 35, width, FAINT);
+            line(context, preview.set() ? CircleEditorPhysicsPreview.words("channel.most", "Up to %s heat/cast", preview.maxTransfer())
+                    : CircleEditorPhysicsPreview.words("channel.material", "Default: material"), x, y + 25, width, INK);
+            line(context, CircleEditorPhysicsPreview.words("channel.capacity", "Capacity, not flow"), x, y + 35, width, FAINT);
         } else if (preview.set()) {
             var samples = preview.profileSamples();
             int column = Math.min(34, width / 3), bottom = y + 24;
@@ -877,15 +887,15 @@ public final class CircleEditorScreen extends Screen {
                 String percent = samples.get(i) + "%";
                 context.drawString(font, percent, middle - font.width(percent) / 2, y + 25, INK, false);
             }
-            line(context, "Center / Half / Rim", x, y + 35, width, FAINT);
+            line(context, CircleEditorPhysicsPreview.words("field.points", "Center / Half / Rim"), x, y + 35, width, FAINT);
         } else {
-            line(context, "Set mode 1–3", x, y + 13, width, INK);
-            line(context, "Default: linear", x, y + 25, width, FAINT);
+            line(context, CircleEditorPhysicsPreview.words("field.choose", "Set mode 1–3"), x, y + 13, width, INK);
+            line(context, CircleEditorPhysicsPreview.words("field.default", "Default: linear"), x, y + 25, width, FAINT);
         }
     }
 
-    private void line(GuiGraphics context, String text, int x, int y, int width, int color) {
-        context.drawString(font, font.plainSubstrByWidth(text, width), x, y, color, false);
+    private void line(GuiGraphics context, Component text, int x, int y, int width, int color) {
+        context.drawString(font, font.plainSubstrByWidth(text.getString(), width), x, y, color, false);
     }
 
     // ---- The right page
@@ -1071,7 +1081,7 @@ public final class CircleEditorScreen extends Screen {
 
     private static String called(CircleEditorScreenModel.Slot slot) {
         var entry = entry(slot.sigilId());
-        return entry == null ? slot.sigilId() : entry.label();
+        return entry == null ? slot.sigilId() : entry.shownName().getString();
     }
 
     /** A page that hasn't reached its end yet isn't wrong. The foot of the page says what is missing. */
@@ -1092,8 +1102,10 @@ public final class CircleEditorScreen extends Screen {
         var entry = entry(slot.sigilId());
         // Every sigil of another kind makes the same mistake, also inside a nested circle.
         if (fault.code().equals("UNKNOWN_VM_SIGIL") && entry != null) return tr("other_kind").getString();
-        if (entry == null || fault.severity() != CircleDiagnostic.Severity.ERROR || !slot.parameters().isEmpty() || entry.parameters().isEmpty()) return fault.message();
-        return tr("needs", entry.label(), entry.parameters().stream().map(spec -> spec.name().replace('_', ' '))
+        if (entry == null || fault.severity() != CircleDiagnostic.Severity.ERROR || !slot.parameters().isEmpty() || entry.parameters().isEmpty()) {
+            return PlayerText.of(fault.message()).getString();
+        }
+        return tr("needs", entry.shownName(), entry.parameters().stream().map(spec -> spec.shownName().getString())
                 .reduce((a, b) -> a + ", " + b).orElse("")).getString();
     }
 
@@ -1197,11 +1209,11 @@ public final class CircleEditorScreen extends Screen {
         if (entry == null || index >= fields.size()) return;
         var spec = entry.parameters().get(index);
         String value = fields.get(index).getValue();
-        output.add(NarratedElementType.TITLE, Component.literal(CircleEditorParameterFocus.bounded(tr("narrate.field", entry.label(),
+        output.add(NarratedElementType.TITLE, Component.literal(CircleEditorParameterFocus.bounded(tr("narrate.field", entry.shownName(),
                 label(entry, index), index + 1, fields.size(), value.isBlank() ? tr("narrate.no_value") : value).getString())));
         var preview = CircleEditorPhysicsPreview.selected(model);
-        output.add(NarratedElementType.HINT, Component.literal(spec.hint() + "."));
-        output.add(NarratedElementType.USAGE, Component.literal(tr("narrate.field.usage").getString() + (preview == null ? "" : " " + preview.narration())));
+        output.add(NarratedElementType.HINT, Component.empty().append(spec.shownHint()).append("."));
+        output.add(NarratedElementType.USAGE, Component.literal(tr("narrate.field.usage").getString() + (preview == null ? "" : " " + preview.narration().getString())));
     }
 
     // The list and the page draw themselves. Their place is read out like that of any other control.
@@ -1213,7 +1225,7 @@ public final class CircleEditorScreen extends Screen {
         Component label, usage;
         if (area == Area.LIST) {
             var entry = entry(row);
-            label = entry != null ? tr("narrate.row", entry.label(), entry.description()) : tr(entries().isEmpty() ? "none" : "narrate.list");
+            label = entry != null ? tr("narrate.row", entry.shownName(), entry.shownDescription()) : tr(entries().isEmpty() ? "none" : "narrate.list");
             usage = tr("narrate.list.usage");
         } else {
             var slot = chosen == null ? null : slot(chosen);
@@ -1223,7 +1235,7 @@ public final class CircleEditorScreen extends Screen {
                                     : tr(breaks.contains(chosen) ? "narrate.break" : "narrate.empty"))).getString());
             for (var fault : faults(slot).keySet()) text.append(' ').append(fault).append('.');
             if (slot != null && NestedCircle.TYPE.equals(slot.sigilId())) text.append(' ').append(tr("narrate.nested").getString());
-            if (entry(pen) != null) text.append(' ').append(tr("narrate.pen", entry(pen).label()).getString());
+            if (entry(pen) != null) text.append(' ').append(tr("narrate.pen", entry(pen).shownName()).getString());
             label = Component.literal(text.toString());
             usage = tr("narrate.page.usage");
         }

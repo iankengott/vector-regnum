@@ -1,0 +1,27 @@
+# Seven vaults of mana in each cube crack the plain wall about halfway through, and then it stops. The lined wall holds.
+at storm
+ready
+# New land needs a moment, and nothing can be built before it is there
+wait 6
+do build_all
+do evening
+do dress
+stand Dev 3.6 0 19.8 52 -14
+camera 0 -3.4 2.7 17.6 -48 -2.8
+# The ground remembers for ten seconds how open it was before the walls stood
+wait 14
+do pour
+do pour
+do pour
+do pour
+do pour
+do pour
+do pour
+wait 14
+still dam-cracks-beside-lined
+wait 1
+still dam-cracks-beside-lined-2
+# Both blocks still stand
+say execute if block {x-1} {y+3} {z+23} minecraft:obsidian
+say execute if block {x} {y+2} {z+23} minecraft:obsidian
+say save-all flush

@@ -39,6 +39,8 @@ public final class ProgressionContent {
 
     public static final DeferredItem<Item> MANA_CRYSTAL_SHARD = ITEMS.register("mana_crystal_shard",
             () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
+    public static final DeferredItem<Item> IRON_SHARD = ITEMS.register("iron_shard",
+            () -> new Item(new Item.Properties()));
     public static final DeferredItem<ManaThreadItem> MANA_THREAD = ITEMS.register("mana_thread",
             () -> new ManaThreadItem(new Item.Properties().rarity(Rarity.UNCOMMON)));
 
@@ -199,6 +201,7 @@ public final class ProgressionContent {
     private static void addCreativeTabItems(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey().equals(CreativeModeTabs.INGREDIENTS)) {
             event.accept(MANA_CRYSTAL_SHARD);
+            event.accept(IRON_SHARD);
             event.accept(MANA_THREAD);
         } else if (event.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
             event.accept(MANA_CRYSTAL_NODE_ITEM);

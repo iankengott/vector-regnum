@@ -278,7 +278,7 @@ public final class NeoForgeVmService {
         CastAbuseGuard.Admission admission = ABUSE_GUARD.acquire(
                 player.getUUID(), player.serverLevel().getGameTime());
         if (!admission.accepted()) {
-            player.displayClientMessage(Component.literal(admission.message()).withStyle(ChatFormatting.RED), true);
+            player.displayClientMessage(PlayerText.of(admission.message()).copy().withStyle(ChatFormatting.RED), true);
             return false;
         }
         ABUSE_GUARD.release(player.getUUID());
@@ -322,31 +322,31 @@ public final class NeoForgeVmService {
      * Why a circle cannot be paid for together, or null. Heat, light, motion and distance cannot be taken
      * back once made, so they need one execution whose result settles every share at once.
      */
-    static String pooledProblem(Program program, boolean oneExecution) {
+    static Component pooledProblem(Program program, boolean oneExecution) {
         boolean energy = usesEnergy(program);
         long jumps = vectorregnum.core.casting.SpatialCost.jumps(program);
         if ((energy || jumps > 0) && !oneExecution)
-            return "Heat, light, motion and jumps cannot be undone if another copy fails. Use a split ritual.";
-        if (jumps > 1) return "One circle can hold only one jump.";
+            return Component.translatable("message.vector_regnum.cast.pooled_irreversible");
+        if (jumps > 1) return Component.translatable("message.vector_regnum.cast.one_jump");
         return energy ? energyProblem(program, CastingMethod.RITUAL, true) : null;
     }
 
     /** Why an energy circuit cannot be admitted, or null. Checked before anything is reserved. */
-    private static String energyProblem(Program program, CastingMethod method, boolean shared) {
+    private static Component energyProblem(Program program, CastingMethod method, boolean shared) {
         var steps = program.instructions();
         if (Vm2CircleCompiler.manaCouplingIndex(steps) >= 0
                 && (method != CastingMethod.BARE || shared || !Vm2CircleCompiler.validManaCouplingProgram(steps)))
-            return "Mana Coupling needs one newly paid bare Heat, Link and Conduct route.";
+            return Component.translatable("message.vector_regnum.cast.mana_coupling");
         boolean personal = !method.installationRequired() && !shared;
         if (Vm2CircleCompiler.pulseIndex(steps) >= 0 && !(personal && Vm2CircleCompiler.validPulseProgram(steps)))
-            return "Pulse needs one newly paid personal cast with straight-line thermal preparation.";
+            return Component.translatable("message.vector_regnum.cast.pulse");
         if (Vm2CircleCompiler.counterfieldIndex(steps) >= 0
                 && !(personal && Vm2CircleCompiler.validCounterfieldProgram(steps)))
-            return "Counterfield needs one newly paid personal cast without an installation.";
+            return Component.translatable("message.vector_regnum.cast.counterfield");
         if (Vm2CircleCompiler.exposedLinkIndex(steps) >= 0 && !Vm2CircleCompiler.validExposedLinkProgram(steps))
-            return "Exposed Link needs one straight, paid, purely thermal transfer.";
+            return Component.translatable("message.vector_regnum.cast.exposed_link");
         if (GeometryControlFlow.firstUnsafeEdge(steps) >= 0)
-            return "A branch cannot skip or repeat the circle's geometry.";
+            return Component.translatable("message.vector_regnum.cast.geometry_branch");
         // Native physics publishes during VM ticks, before the energy route can
         // validate. Never let an unfunded, invalid or refunded route leave a push.
         boolean eager = steps.stream().anyMatch(i -> switch (i.opcode()) {
@@ -355,7 +355,7 @@ public final class NeoForgeVmService {
         });
         if (eager || !SemanticSpellExecutor.isolatedEnergyPlan(steps.stream()
                 .map(Instruction::semantic).filter(java.util.Objects::nonNull).toList()))
-            return "Use energy Force or Drive inside a circuit, not a separate world mutation.";
+            return Component.translatable("message.vector_regnum.cast.isolated_energy");
         return null;
     }
 
@@ -419,7 +419,7 @@ public final class NeoForgeVmService {
         // data readable, but refuse permanent matter before admission or any debit.
         if (program.instructions().stream().anyMatch(i -> i.semantic() != null
                 && SemanticCreationExecutor.permanentForm(i.semantic()))) {
-            player.displayClientMessage(Component.literal("A mana-only form must be temporary.")
+            player.displayClientMessage(Component.translatable("message.vector_regnum.cast.permanent_form")
                     .withStyle(ChatFormatting.YELLOW), true);
             return false;
         }
@@ -430,10 +430,10 @@ public final class NeoForgeVmService {
         boolean pooled = prepaidReservation != null && prepaidReservation.thermal();
         if (thermal) {
             if (!chargeMana && !pooled) return false;
-            String problem = energyProblem(program, method,
+            Component problem = energyProblem(program, method,
                     installedAuthority != null || prepaidReservation != null || semanticExecutor == null);
             if (problem != null) {
-                player.displayClientMessage(Component.literal(problem).withStyle(ChatFormatting.YELLOW), true);
+                player.displayClientMessage(problem.copy().withStyle(ChatFormatting.YELLOW), true);
                 return false;
             }
         }
@@ -450,12 +450,11 @@ public final class NeoForgeVmService {
                 player.getUUID(), vectorregnum.neoforge.automation.RelayOperator.principal(player),
                 player.serverLevel().getGameTime());
         if (!admission.accepted()) {
-            player.displayClientMessage(Component.literal(admission.message()).withStyle(ChatFormatting.RED), true);
+            player.displayClientMessage(PlayerText.of(admission.message()).copy().withStyle(ChatFormatting.RED), true);
             return false;
         }
         if (chargeMana && ManaData.isChannelLocked(player)) {
-            player.displayClientMessage(Component.literal("Mana channel locked for "
-                            + ManaData.remainingLockTicks(player) + " more ticks")
+            player.displayClientMessage(Component.translatable("message.vector_regnum.channel_locked", ManaData.remainingLockTicks(player))
                     .withStyle(ChatFormatting.RED), true);
             ABUSE_GUARD.release(player.getUUID());
             return false;
@@ -564,8 +563,7 @@ public final class NeoForgeVmService {
                                 currentOwner.serverLevel().getGameTime()
                                         ^ active.owner.getLeastSignificantBits());
                         SpellVisualManager.apply(currentOwner, wild);
-                        currentOwner.sendSystemMessage(Component.literal(
-                                        "Spell disrupted")
+                        currentOwner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.disrupted")
                                 .withStyle(ChatFormatting.LIGHT_PURPLE));
                     }
                     settle(active, cancellation);
@@ -618,8 +616,7 @@ public final class NeoForgeVmService {
                         currentOwner, active.world, result.messages());
                 if (messageOutcome.isPresent()) {
                     ResourceEscrow.Outcome outcome = messageOutcome.orElseThrow();
-                    currentOwner.sendSystemMessage(Component.literal("Cast stopped safely: "
-                                    + outcome.name().toLowerCase(java.util.Locale.ROOT))
+                    currentOwner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.stopped", outcome.name().toLowerCase(java.util.Locale.ROOT))
                             .withStyle(ChatFormatting.YELLOW), true);
                     active.persistentEffects.rollback();
                     settle(active, outcome);
@@ -635,8 +632,7 @@ public final class NeoForgeVmService {
                             currentOwner, active.world, effect);
                     if (rejection.isPresent()) {
                         ResourceEscrow.Outcome outcome = rejection.orElseThrow();
-                        currentOwner.sendSystemMessage(Component.literal("Cast stopped safely: "
-                                        + outcome.name().toLowerCase(java.util.Locale.ROOT))
+                        currentOwner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.stopped", outcome.name().toLowerCase(java.util.Locale.ROOT))
                                 .withStyle(ChatFormatting.YELLOW), true);
                         active.persistentEffects.rollback();
                         settle(active, outcome);
@@ -657,8 +653,7 @@ public final class NeoForgeVmService {
                 } catch (RuntimeException exception) {
                     VectorRegnumMod.LOGGER.error("VM effect adapter failed safely for {}",
                             active.label, exception);
-                    currentOwner.sendSystemMessage(Component.literal(
-                                    "World effect failed safely for " + active.label)
+                    currentOwner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.effect_failed", active.label)
                             .withStyle(ChatFormatting.RED));
                     active.persistentEffects.rollback();
                     settle(active, ResourceEscrow.Outcome.ENGINE_FAILURE);
@@ -678,8 +673,8 @@ public final class NeoForgeVmService {
                         VectorRegnumMod.LOGGER.warn("vm2 {} fault {} at {}:{}: {}", active.label,
                                 fault.code(), fault.source().line(), fault.source().column(), fault.message());
                         if (owner != null) {
-                            owner.sendSystemMessage(Component.literal("VM fault " + fault.code() + " at sigil "
-                                            + fault.source().sourceIndex() + ": " + fault.message())
+                            owner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.vm_fault", String.valueOf(fault.code()),
+                                            fault.source().sourceIndex(), PlayerText.of(String.valueOf(fault.message())))
                                     .withStyle(ChatFormatting.RED));
                         }
                     });
@@ -711,15 +706,14 @@ public final class NeoForgeVmService {
                             active.persistentEffects.rollback();
                             if (!outcome.spillsMana() && (!active.reservation.thermal()
                                     || active.reservation.quote().method() != CastingMethod.INSTALLED_CIRCLE))
-                                owner.sendSystemMessage(Component.literal("Semantic execution stopped safely: "
-                                            + outcome.name().toLowerCase(java.util.Locale.ROOT))
+                                owner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.semantic_stopped", PlayerText.of(outcome.name().toLowerCase(java.util.Locale.ROOT)))
                                     .withStyle(ChatFormatting.YELLOW));
                         } catch (RuntimeException exception) {
                             outcome = ResourceEscrow.Outcome.ENGINE_FAILURE;
                             active.persistentEffects.rollback();
                             VectorRegnumMod.LOGGER.error("Semantic adapter rejected {} after validated VM execution",
                                     active.label, exception);
-                            owner.sendSystemMessage(Component.literal("Semantic execution failed safely for " + active.label)
+                            owner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.semantic_failed", active.label)
                                     .withStyle(ChatFormatting.RED));
                         }
                     }
@@ -769,6 +763,7 @@ public final class NeoForgeVmService {
 
     public static void cancelOwner(UUID owner, String reason) {
         MotionCast.cancel(owner);
+        TimeField.cancel(owner);
         long pending = java.util.stream.Stream.concat(ACTIVE_VMS.stream(), PENDING_VMS.stream())
                 .filter(active -> active.owner.equals(owner)).count();
         CANCELLED_OWNERS.add(owner);
@@ -1015,7 +1010,7 @@ public final class NeoForgeVmService {
                         PresentationElement.ARCANE, MESSAGE_TRACE_RADIUS,
                         MESSAGE_TRACE_INTENSITY, MESSAGE_TRACE_DURATION_TICKS);
             } else if (message instanceof VmMessage.Output output) {
-                owner.sendSystemMessage(Component.literal("Spell output: " + output.text())
+                owner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.output", String.valueOf(output.text()))
                         .withStyle(ChatFormatting.AQUA), false);
                 ServerTraces.burst(world, point, PresentationParticleStyle.END_ROD,
                         PresentationElement.ARCANE, MESSAGE_TRACE_RADIUS,

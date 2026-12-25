@@ -22,14 +22,13 @@ class PresentationEnhancementPolicyTest {
     }
 
     @Test
-    void photosensitiveModeBlocksPostButAllowsBoundedLightAndParticles() {
+    void photosensitiveModeAllowsBoundedLightAndParticles() {
         PresentationModulePlan plan = plan(List.of(PresentationModuleKind.PARTICLE,
                 PresentationModuleKind.DEFERRED_LIGHT, PresentationModuleKind.POST_PROCESS));
         PresentationEnhancementPolicy policy = PresentationEnhancementPolicy.select(plan,
                 PresentationLod.NEAR, settings(PresentationQuality.FULL, false, true));
         assertTrue(policy.particles());
         assertTrue(policy.deferredLights());
-        assertFalse(policy.postProcessing());
     }
 
     @Test
@@ -53,16 +52,12 @@ class PresentationEnhancementPolicyTest {
         }
     }
 
+    /** Veil's bloom without anything drawn in it adds the whole picture to itself, which flashes the screen. */
     @Test
-    void screenLayersRequireNearLodAndNonzeroFlashIntensity() {
-        PresentationModulePlan plan = plan(List.of(PresentationModuleKind.POST_PROCESS));
-        assertFalse(PresentationEnhancementPolicy.select(plan, PresentationLod.MID,
-                PresentationAccessibility.DEFAULT).postProcessing());
-        PresentationAccessibility noFlash = new PresentationAccessibility(
-                PresentationQuality.FULL, 1.0, 1.0, 0.0, 0.35, 0.35, 1.0,
-                false, false);
-        assertFalse(PresentationEnhancementPolicy.select(plan, PresentationLod.NEAR,
-                noFlash).postProcessing());
+    void screenLayersAskForNoOptionalFeature() {
+        assertEquals(PresentationEnhancementPolicy.DISABLED, PresentationEnhancementPolicy.select(
+                plan(List.of(PresentationModuleKind.POST_PROCESS, PresentationModuleKind.FRAMEBUFFER)),
+                PresentationLod.NEAR, PresentationAccessibility.DEFAULT));
     }
 
     private static PresentationModulePlan plan(List<PresentationModuleKind> modules) {

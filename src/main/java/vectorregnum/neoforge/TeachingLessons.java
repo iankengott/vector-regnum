@@ -79,7 +79,7 @@ public final class TeachingLessons {
                         .executes(context -> showToLearner(context.getSource().getPlayerOrException())));
         var teach = Commands.literal("teach").executes(context -> {
             var player = context.getSource().getPlayerOrException();
-            player.sendSystemMessage(Component.literal("Choose a completed lesson to copy as a clue for a friend."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.choose"));
             return 1;
         });
         for (Lesson value : Lesson.values()) {
@@ -101,11 +101,7 @@ public final class TeachingLessons {
     private static int show(ServerPlayer player) {
         var state = read(player);
         if (!state.getBoolean("enrolled")) {
-            player.sendSystemMessage(Component.literal(
-                    "Field lessons are optional and free. Start with /vectorregnum lesson begin, "
-                            + "ask a nearby librarian, cartographer, or cleric with /vectorregnum lesson ask, "
-                            + "or look at a library bookshelf and use /vectorregnum lesson inspect. "
-                            + "Use /vectorregnum lesson listen to receive one clue from a nearby player."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.intro"));
             return 1;
         }
         int complete = 0;
@@ -124,19 +120,17 @@ public final class TeachingLessons {
         if (proved == Lesson.values().length) {
             player.sendSystemMessage(Component.translatable("lesson.vector_regnum.fieldwork.report_prompt"));
         }
-        player.sendSystemMessage(Component.literal("Field lessons: " + complete + "/" + Lesson.values().length)
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.progress", complete, Lesson.values().length)
                 .withStyle(ChatFormatting.AQUA));
         if (next == null) {
-            player.sendSystemMessage(Component.literal(
-                    "Invent a different application, then write what another player should hold constant."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.invent"));
         } else {
             int shownCount = count(complete == Lesson.values().length ? verified : state, next);
-            player.sendSystemMessage(Component.literal(next.title + " (" + shownCount + "/2): " + next.clue));
-            player.sendSystemMessage(Component.literal("To share this clue, ask a learner to run "
-                    + "/vectorregnum lesson listen. Look at them and use /vectorregnum lesson show."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.current", next.titleText(), shownCount, next.clueText()));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.share"));
         }
         if (complete > 0) {
-            var completed = Component.literal("Copy a teaching clue: ");
+            var completed = Component.translatable("message.vector_regnum.lesson.copy_menu");
             boolean first = true;
             for (Lesson lesson : Lesson.values()) {
                 if (count(state, lesson) != 2) continue;
@@ -155,11 +149,10 @@ public final class TeachingLessons {
     private static int ask(ServerPlayer player) {
         Villager mentor = aimedMentor(player);
         if (mentor == null) {
-            player.sendSystemMessage(Component.literal("Look at a nearby librarian, cartographer, or cleric "
-                    + "you can see and approach, then try /vectorregnum lesson ask."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.no_mentor"));
             return 0;
         }
-        return giveClue(player, "Village mentor", "heard_clues");
+        return giveClue(player, Component.translatable("message.vector_regnum.lesson.source.mentor"), "heard_clues");
     }
 
     private static boolean fieldworker(ServerPlayer player) {
@@ -212,11 +205,10 @@ public final class TeachingLessons {
         BlockState target = ray == null || ray.hit().getType() != HitResult.Type.BLOCK
                 ? null : permittedSurface(player, ray.hit().getBlockPos());
         if (!clueShelf(target)) {
-            player.sendSystemMessage(Component.literal("Look at a nearby library bookshelf or a chiseled "
-                    + "bookshelf that holds a book, then try /vectorregnum lesson inspect."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.no_shelf"));
             return 0;
         }
-        return giveClue(player, "Library margin", "found_clues");
+        return giveClue(player, Component.translatable("message.vector_regnum.lesson.source.library"), "found_clues");
     }
 
     private static int listen(ServerPlayer player) {
@@ -224,18 +216,17 @@ public final class TeachingLessons {
         long now = clock(player);
         LISTENERS.entrySet().removeIf(entry -> !listening(entry.getKey(), entry.getValue(), now));
         if (!LISTENERS.containsKey(player) && LISTENERS.size() >= MAX_LIVE_LISTENERS) {
-            player.sendSystemMessage(Component.literal("Teaching is busy. Try listening again shortly."), true);
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.busy"), true);
             return 0;
         }
         LISTENERS.put(player, new Consent(player.serverLevel().dimension(), now + CONSENT_TICKS));
-        player.sendSystemMessage(Component.literal("Listening for one nearby field clue for 30 seconds. "
-                + "Use /vectorregnum lesson listen stop to cancel."), true);
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.listening"), true);
         return 1;
     }
 
     private static int stopListening(ServerPlayer player) {
         LISTENERS.remove(player);
-        player.sendSystemMessage(Component.literal("Not listening for player lesson clues."), true);
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.not_listening"), true);
         return 1;
     }
 
@@ -244,7 +235,7 @@ public final class TeachingLessons {
         var study = read(teacher);
         Lesson lesson = study.getBoolean("enrolled") ? currentLesson(study) : null;
         if (lesson == null) {
-            teacher.sendSystemMessage(Component.literal("Start an optional field lesson to have a current clue to show."), true);
+            teacher.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.start_first"), true);
             return 0;
         }
         long now = clock(teacher);
@@ -255,8 +246,7 @@ public final class TeachingLessons {
         if (learner == null || !listening(learner, LISTENERS.get(learner), now)
                 || permittedSurface(teacher, learner.blockPosition()) == null
                 || permittedSurface(learner, learner.blockPosition()) == null) {
-            teacher.sendSystemMessage(Component.literal("No visible listener. "
-                    + "Your learner can opt in with /vectorregnum lesson listen."), true);
+            teacher.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.no_listener"), true);
             return 0;
         }
 
@@ -264,8 +254,8 @@ public final class TeachingLessons {
         // instructional prose, without identity, coordinates, draft, or earned progress.
         LISTENERS.remove(learner);
         LAST_SHOWN.put(teacher, now);
-        learner.sendSystemMessage(Component.literal("Fieldwork clue: " + lesson.clue + " " + lesson.question));
-        teacher.sendSystemMessage(Component.literal("Shared one fieldwork clue privately."), true);
+        learner.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.fieldwork_clue", lesson.clueText(), lesson.questionText()));
+        teacher.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.shared"), true);
         return 1;
     }
 
@@ -295,13 +285,11 @@ public final class TeachingLessons {
                         .stream().anyMatch(state::getValue));
     }
 
-    private static int giveClue(ServerPlayer player, String source, String key) {
+    private static int giveClue(ServerPlayer player, Component source, String key) {
         CompoundTag state = read(player);
         Lesson next = currentLesson(state);
         if (next == null) {
-            player.sendSystemMessage(Component.literal(
-                    source + ": Try a different application. Write your assumptions in a book "
-                            + "so your apprentice can change just one of them."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.different", source));
             return 1;
         }
 
@@ -312,9 +300,9 @@ public final class TeachingLessons {
             state.putInt(key, heard);
             write(player, state);
         }
-        player.sendSystemMessage(Component.literal(source + ": " + next.clue + " " + next.question));
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.labelled", source, next.clueText(), next.questionText()));
         if (!state.getBoolean("enrolled")) {
-            player.sendSystemMessage(Component.literal("[Begin optional field lessons]").withStyle(style -> style
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.begin_button").withStyle(style -> style
                     .withColor(ChatFormatting.AQUA)
                     .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/vectorregnum lesson begin"))));
         }
@@ -410,15 +398,19 @@ public final class TeachingLessons {
 
     private static int teach(ServerPlayer player, Lesson lesson) {
         if (count(read(player), lesson) != 2) {
-            player.sendSystemMessage(Component.literal("Try both versions before copying this teaching clue."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.try_both"));
             return 0;
         }
         // Only this fixed clue is shareable. No names, location or observations are included.
-        String clue = lesson.title + ": " + lesson.clue + " " + lesson.question;
-        player.sendSystemMessage(Component.literal("[Copy clue]").withStyle(style -> style
+        String language = player.clientInformation().language();
+        String key = "message.vector_regnum.lesson." + lesson.key;
+        String clue = PlayerText.in(language, "message.vector_regnum.lesson.clipboard", PlayerText.in(language, key + ".title"),
+                PlayerText.in(language, key + ".clue"), PlayerText.in(language, key + ".question"));
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.lesson.copy_button").withStyle(style -> style
                 .withColor(ChatFormatting.AQUA)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, clue)))
-                .append(Component.literal(" " + clue)));
+                .append(Component.literal(" ").append(Component.translatable("message.vector_regnum.lesson.labelled",
+                        lesson.titleText(), lesson.clueText(), lesson.questionText()))));
         return 1;
     }
 
@@ -563,6 +555,18 @@ public final class TeachingLessons {
             this.title = title;
             this.clue = clue;
             this.question = question;
+        }
+
+        Component titleText() {
+            return Component.translatable("message.vector_regnum.lesson." + key + ".title");
+        }
+
+        Component clueText() {
+            return Component.translatable("message.vector_regnum.lesson." + key + ".clue");
+        }
+
+        Component questionText() {
+            return Component.translatable("message.vector_regnum.lesson." + key + ".question");
         }
     }
 }

@@ -81,17 +81,16 @@ public final class ResearchJournal {
         var original = book.getOrDefault(DataComponents.WRITABLE_BOOK_CONTENT, WritableBookContent.EMPTY);
         if (!book.is(Items.WRITABLE_BOOK) || book.getCount() != 1 || original.pages().stream()
                 .anyMatch(page -> !page.raw().isEmpty() || page.filtered().filter(text -> !text.isEmpty()).isPresent())) {
-            source.sendFailure(Component.literal("Hold one blank Book and Quill to record a journal."));
+            source.sendFailure(Component.translatable("message.vector_regnum.journal.need_blank"));
             return 0;
         }
         var pages = encode(CircleAuthoringService.session(player).current());
         if (pages.isEmpty()) {
-            source.sendFailure(Component.literal("This design is too large to record in a journal."));
+            source.sendFailure(Component.translatable("message.vector_regnum.journal.too_large"));
             return 0;
         }
         book.set(DataComponents.WRITABLE_BOOK_CONTENT, new WritableBookContent(pages));
-        source.sendSuccess(() -> Component.literal(
-                "Design recorded. Open the journal to write your notes on the first page. Leave the design pages intact."), false);
+        source.sendSuccess(() -> Component.translatable("message.vector_regnum.journal.recorded"), false);
         return 1;
     }
 
@@ -99,12 +98,10 @@ public final class ResearchJournal {
         ServerPlayer player = source.getPlayer();
         if (!CircleAuthoringService.mayReplaceDraft(player)) return 0;
         if (!copyFrom(player, player.getMainHandItem())) {
-            source.sendFailure(Component.literal(
-                    "Hold a journal with intact design pages. Your current draft was not changed."));
+            source.sendFailure(Component.translatable("message.vector_regnum.journal.study_refused"));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal(
-                "Design copied into your editor. The journal and your mana are unchanged. Undo restores your previous draft."), false);
+        source.sendSuccess(() -> Component.translatable("message.vector_regnum.journal.studied"), false);
         return 1;
     }
 
@@ -113,7 +110,7 @@ public final class ResearchJournal {
         if (!CircleAuthoringService.mayReplaceDraft(player)) return 0;
         var decoded = decodeBook(player.getMainHandItem(), player.isTextFilteringEnabled());
         if (decoded.isEmpty()) {
-            player.sendSystemMessage(Component.literal("Hold a journal with intact visible design pages."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.journal.need_visible"));
             return 0;
         }
         // Only public sigil identifiers and circle coordinates leave the decoder.
@@ -122,34 +119,30 @@ public final class ResearchJournal {
         var order = design.executionOrder();
         int pages = Math.max(1, (order.size() + PREVIEW_SLOTS - 1) / PREVIEW_SLOTS);
         if (page > pages) {
-            player.sendSystemMessage(Component.literal("This journal preview has " + pages + " page(s)."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.journal.preview_pages", pages));
             return 0;
         }
-        var preview = new StringBuilder("Journal layout (clockwise, page ")
-                .append(page).append('/').append(pages).append(")")
-                .append("\n").append(design.ringCount()).append(" ring(s), ")
-                .append(design.slotsPerRing()).append(" slot(s) per ring");
+        var preview = Component.translatable("message.vector_regnum.journal.layout", page, pages)
+                .append("\n").append(Component.translatable("message.vector_regnum.journal.grid", design.ringCount(), design.slotsPerRing()));
         int start = (page - 1) * PREVIEW_SLOTS;
         int end = Math.min(start + PREVIEW_SLOTS, order.size());
         for (int index = start; index < end; index++) {
             var sigil = order.get(index);
-            String label = PUBLIC_SIGILS.entry(sigil.type()).isPresent() ? sigil.type() : "UNRECOGNIZED";
-            preview.append("\nRing ").append(sigil.coordinate().ring()).append(", slot ")
-                    .append(sigil.coordinate().clockwiseSlot()).append(": ").append(label);
+            Component label = PUBLIC_SIGILS.entry(sigil.type()).isPresent()
+                    ? Component.literal(sigil.type()) : Component.translatable("message.vector_regnum.journal.unrecognized");
+            preview.append("\n").append(Component.translatable("message.vector_regnum.journal.entry",
+                    sigil.coordinate().ring(), sigil.coordinate().clockwiseSlot(), label));
         }
-        if (order.isEmpty()) preview.append("\nNo sigils recorded.");
-        player.sendSystemMessage(Component.literal(preview.toString()));
+        if (order.isEmpty()) preview.append("\n").append(Component.translatable("message.vector_regnum.journal.no_sigils"));
+        player.sendSystemMessage(preview);
         return 1;
     }
 
     private enum Change {
-        ADDED("added"), REMOVED("removed"), SIGIL("sigil changed"),
-        PARAMETERS("parameters changed"), SAME("same");
+        ADDED, REMOVED, SIGIL, PARAMETERS, SAME;
 
-        final String label;
-
-        Change(String label) {
-            this.label = label;
+        Component label() {
+            return Component.translatable("message.vector_regnum.journal.change." + name().toLowerCase(java.util.Locale.ROOT));
         }
     }
 
@@ -160,7 +153,7 @@ public final class ResearchJournal {
         if (!CircleAuthoringService.mayReplaceDraft(player)) return 0;
         var held = decodeBook(player.getMainHandItem(), player.isTextFilteringEnabled());
         if (held.isEmpty()) {
-            player.sendSystemMessage(Component.literal("Hold a journal with intact visible design pages."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.journal.need_visible"));
             return 0;
         }
         var journal = held.orElseThrow();
@@ -185,26 +178,26 @@ public final class ResearchJournal {
 
         int pages = Math.max(1, (changes.size() + PREVIEW_SLOTS - 1) / PREVIEW_SLOTS);
         if (page > pages) {
-            player.sendSystemMessage(Component.literal("This journal comparison has " + pages + " page(s)."));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.journal.comparison_pages", pages));
             return 0;
         }
-        var preview = new StringBuilder("Draft compared with journal (changed slots, page ")
-                .append(page).append('/').append(pages).append(")");
-        preview.append("\n").append(changes.size()).append(" changed slot(s) total");
+        var preview = Component.translatable("message.vector_regnum.journal.compared", page, pages);
+        preview.append("\n").append(Component.translatable("message.vector_regnum.journal.changed_total", changes.size()));
         for (var change : Change.values()) {
-            preview.append(" | ").append(totals.getOrDefault(change, 0)).append(' ').append(change.label);
+            preview.append(" | ").append(Component.translatable("message.vector_regnum.journal.change_total",
+                    totals.getOrDefault(change, 0), change.label()));
         }
         if (journal.ringCount() != draft.ringCount() || journal.slotsPerRing() != draft.slotsPerRing())
-            preview.append("\nGrid sizes differ; matched by ring and slot number.");
+            preview.append("\n").append(Component.translatable("message.vector_regnum.journal.grid_differs"));
         int start = (page - 1) * PREVIEW_SLOTS;
         int end = Math.min(start + PREVIEW_SLOTS, changes.size());
         for (int index = start; index < end; index++) {
             var entry = changes.get(index);
-            preview.append("\nRing ").append(entry.coordinate().ring()).append(", slot ")
-                    .append(entry.coordinate().clockwiseSlot()).append(": ").append(entry.change().label);
+            preview.append("\n").append(Component.translatable("message.vector_regnum.journal.entry",
+                    entry.coordinate().ring(), entry.coordinate().clockwiseSlot(), entry.change().label()));
         }
-        if (changes.isEmpty()) preview.append("\nNo changed occupied slots.");
-        player.sendSystemMessage(Component.literal(preview.toString()));
+        if (changes.isEmpty()) preview.append("\n").append(Component.translatable("message.vector_regnum.journal.no_changes"));
+        player.sendSystemMessage(preview);
         return 1;
     }
 
@@ -219,21 +212,19 @@ public final class ResearchJournal {
         if (!CircleAuthoringService.mayReplaceDraft(player)) return 0;
         var lectern = mayUseDesk(player);
         if (lectern.isEmpty()) {
-            source.sendFailure(Component.literal("Look at a nearby lectern you are allowed to use."));
+            source.sendFailure(Component.translatable("message.vector_regnum.journal.no_lectern"));
             return 0;
         }
         LecternBlockEntity station = lectern.orElseThrow();
         ItemStack book = held ? player.getMainHandItem()
                 : station.getBlockState().getValue(LecternBlock.HAS_BOOK) ? station.getBook() : ItemStack.EMPTY;
         if ((!held && !book.is(Items.WRITTEN_BOOK)) || !copyFrom(player, book)) {
-            source.sendFailure(Component.literal(held
-                    ? "Hold a journal with intact design pages to study at the lectern."
-                    : "The lectern must hold a signed journal with intact design pages."));
+            source.sendFailure(Component.translatable(held ? "message.vector_regnum.journal.need_held"
+                    : "message.vector_regnum.journal.need_signed"));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal(held
-                ? "Held journal copied into your editor. The original is unchanged."
-                : "Lectern journal copied into your editor. The original stays on the lectern."), false);
+        source.sendSuccess(() -> Component.translatable(held ? "message.vector_regnum.journal.copied_held"
+                : "message.vector_regnum.journal.copied_lectern"), false);
         return 1;
     }
 

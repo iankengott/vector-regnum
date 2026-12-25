@@ -388,23 +388,22 @@ public final class PersistentEffectService {
                 "Persistent magic failed its upkeep or conclusion contract",
                 contract.collapseSeed());
         SpellVisualManager.apply(owner, command);
-        owner.sendSystemMessage(Component.literal("WILD MAGIC: persistent effect "
-                        + shortId(contract.effectId()) + " collapsed and cleaned")
+        owner.sendSystemMessage(Component.translatable("message.vector_regnum.effect.collapsed", shortId(contract.effectId()))
                 .withStyle(ChatFormatting.LIGHT_PURPLE), false);
     }
 
     private static void logPayment(ServerLevel level, PersistentEffectContract contract,
             double debit) {
         if (contract == null || debit <= 0.0) return;
-        VectorRegnumMod.LOGGER.info(
+        VectorRegnumMod.LOGGER.debug(
                 "PERSISTENT_UPKEEP_PAID id={} owner={} amount={} remaining={} next={}",
                 contract.effectId(), contract.ownerId(), debit,
                 contract.prepaidUpkeep(), contract.nextUpkeepTick());
         ServerPlayer owner = level.getServer().getPlayerList().getPlayer(contract.ownerId());
         if (owner != null && owner.serverLevel() == level) {
-            owner.displayClientMessage(Component.literal(String.format(Locale.ROOT,
-                            "Effect %s upkeep %.2f μ • %.2f μ escrow left",
-                            shortId(contract.effectId()), debit, contract.prepaidUpkeep()))
+            owner.displayClientMessage(Component.translatable("message.vector_regnum.effect.upkeep_paid", shortId(contract.effectId()),
+                            String.format(Locale.ROOT, "%.2f", debit),
+                            String.format(Locale.ROOT, "%.2f", contract.prepaidUpkeep()))
                     .withStyle(ChatFormatting.AQUA), true);
         }
     }
@@ -793,9 +792,8 @@ public final class PersistentEffectService {
             committed = true;
             committedUpkeep = upkeep;
             close();
-            if (!reservation.thermal()) owner.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                            "Persistent effect %s • endpoint %dt • prepaid upkeep %.2f μ",
-                            shortId(effectId), natural - commitTick, upkeep))
+            if (!reservation.thermal()) owner.sendSystemMessage(Component.translatable("message.vector_regnum.effect.registered", shortId(effectId), natural - commitTick,
+                            String.format(Locale.ROOT, "%.2f", upkeep))
                     .withStyle(ChatFormatting.GOLD), false);
             VectorRegnumMod.LOGGER.info(
                     "PERSISTENT_EFFECT_REGISTERED id={} owner={} handles={} deadline={} upkeep={} program={}",

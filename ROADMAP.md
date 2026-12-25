@@ -13,6 +13,33 @@ The priorities 1–10 milestone is implemented as a playable alpha. A checked it
 means its first coherent end-to-end pass exists; it does not mean final balance,
 art, UX, or production hardening is complete.
 
+## Beta 1 package
+
+Beta 1 is alpha 8 plus [cracking blocks, electric current and fields of time](docs/BETA_PHYSICS.md), the Iron Shard,
+[shapes for the casting gear](docs/ITEM_BLOCK_ART.md#coverage-ledger), every sigil in English and Spanish, and the fixes of
+[Phase 08](#phase-08-readiness-2026-12-24). Ian saw the new trailer on December 25 and said to ship it. The
+[listing](docs/MODRINTH_BETA_DRAFT.md) goes to the unlisted project `P3Kp0yo9`.
+
+- Use `build/releases/0.1.0-beta.1/vector-regnum-0.1.0-beta.1.jar` only. SHA-256
+  `801a42ae258275b7c01a3a73c92839284519611440a2d69e6a5efa2644d0741b`, 6,764,041 bytes. Two separate builds gave the
+  same bytes, and the archive audit found nothing.
+- Filming the trailer led to three changes, so the package was built again. Veil's bloom doubled the brightness of the
+  whole screen while a spell was near and Iris was absent, and is gone. A ritual quote without an offering says so. The
+  hand turns while it snaps, so that its caster sees the fingers.
+- Built on Hermes. That source passed 1,094 Java tests, all 669 GameTests three times in a row, all ten restart checks
+  and the Regnum Progression trial.
+- On Hermes, worlds and players of all eight alphas opened in this exact JAR with their circle, items, crystal and vessel,
+  and cast again. The alpha 8 world also went back to alpha 8 and forward again.
+- On Hermes the current Regnum pack started with this JAR on a server and a full client. A player cast, the server
+  restarted, and the player joined and cast again. That server ran without WorldEdit, which alone takes 4 GB. The
+  pictures of that run show the pause menu, so the look in the pack was only seen with the build before.
+- A spell in view no longer turns the screen white when a lagging server sets the client's clock back. The `lag` reel
+  stalls the server for 3.5 seconds: the build before the fix flashed, beta 1 did not. The alphas still have this bug.
+- [The trailer and gallery](docs/MODRINTH_BETA_DRAFT.md#new-media) were filmed with builds of beta 1. The trailer has at
+  most two brightness jumps in any second, and no picture is brighter than 40 percent of white on average.
+- `out/modrinth/0.1.0-beta.1/` holds a second copy and the listing text.
+- Not run: a real multiplayer save.
+
 ## Alpha 8 package
 
 Alpha 8 is alpha 7 plus [real fingers and two rings](#fingers-and-rings-2026-12-24), spilled mana where a push, a
@@ -835,6 +862,66 @@ acceptance scope.
 37. [x] **Build a new spell maker and editor screen from scratch.** Spells are
     now drawn in [an open grimoire](#priority-37-the-grimoire-2026-12-22).
 
+38. [ ] **Phase 08: beta and full release.** Started December 24. Ian: "well tell opus to get to PHASE 08".
+    The first group is work we can build and check ourselves. The second needs Ian or other
+    people, and nothing in the first group can stand in for it. See the
+    [readiness report](#phase-08-readiness-2026-12-24) for results.
+
+    Engineering gates:
+    - [x] **Feature-complete audit.** Compare priorities 31–37, the [acceptance ledger](docs/NEXT_ROADMAP_GATES.md)
+      and the [energy audit](docs/ENERGY_AUDIT.md) with the code. Close each gap or give a reason to leave it.
+    - [x] **Guides match the game.** Check the Field Manual, Master Book, lessons, and English and Spanish text
+      against the code.
+    - [x] **Current Regnum pack.** Run a copy of today's pack with this build: server start, client join, casting,
+      restart, and no Vector-Regnum errors. Include Create, Veil, Iris, Sodium and the player-model mods.
+    - [x] **September world upgrade.** Passed with the published alpha 8 JAR on Hermes, on a disposable copy.
+    - [x] **Several players at once.** Four real clients on one dedicated server cast, disconnect and return.
+      Shared rituals between people remain in the two-player playtest.
+    - [x] **Sustained server cost.** Ten minutes of each load stayed [inside the limits](#phase-08-readiness-2026-12-24).
+    - [x] **Sustained client cost.** Frame time and garbage collection over [a long busy scene](#phase-08-readiness-2026-12-24).
+      Passed on this PC's graphics card and on its integrated graphics.
+    - [x] **Player documents.** README, INSTALLING, MIGRATION and the scripts guide describe this build only.
+    - [x] **Iron capacity.** A first capacity from [iron](docs/BETA_PHYSICS.md#iron-capacity), before glowstone:
+      a quarter of the room, and it leaks four times as fast.
+    - [x] **Electricity.** One [network law](docs/BETA_PHYSICS.md#electricity) for spells, lightning, wires and water.
+    - [x] **Time.** Fields with [their own rate of time](docs/BETA_PHYSICS.md#time), paid by volume and rate.
+    - [x] **Stress.** Heat, mana pressure and blows [strain and crack blocks](docs/BETA_PHYSICS.md#stress).
+    - [x] **3D models.** [Models for casting gear](docs/ITEM_BLOCK_ART.md#still-needing-a-model) by Opus, as Ian asked: the orb,
+      the gloves, both rings and gloves on the hand. Inspected in game on `nixos`.
+    - [x] **Repeatable package.** Two separate builds of one source give the same JAR.
+    - [x] **Upgrade and downgrade.** Every packaged alpha opens in the new build, and the documents say what
+      happens if a player goes back.
+
+    Human gates, open until the person named has done them:
+    - [ ] **Unaided survival playtest.** A new player, priorities 31–35, with no help.
+    - [ ] **Two-player playtest.** Shared casts, smithing with a giant, teaching and counterspells.
+    - [ ] **Nox playtest.** The priority 35 trial with Origins and Progression.
+    - [ ] **Loudness by ear.** Ian listens to quiet and strong casts.
+    - [ ] **Dedicated graphics card.** A [hidden test scene](#phase-08-readiness-2026-12-24) runs well on a Radeon RX 7700S. Ian
+      still has to play on one, with the pack and shaders.
+    - [ ] **Narrator user.** Someone who relies on narration tries the grimoire.
+    - [ ] **3D art approval.** Ian approves the wizard collection and the casting gear.
+    - [ ] **Public Modrinth release (30a).** Ian approves AI provenance, media and publication.
+    - [ ] **New videos and gallery.** Ian: "Make it so the last thing it does before publishing beta is record new
+      cinematic videos and remove the old images from the gallery and replace them with new ones." This is the last step,
+      on the final beta build, after every engineering gate above. It also closes the cinematic wizard screenshots of 30a.
+      Record with the Evo Era shaders (LOW-ComplementaryUnbound with Euphoria, in Iris) and without the HUD: robes, casting
+      types, fingers and rings, circles, electricity, time, stress, a dusk ritual and light in a ruin. Ian reviews the
+      videos and pictures first. Only then does the Modrinth gallery change. Ask Ian before Astra edits any video.
+      [Recorded](docs/MODRINTH_BETA_DRAFT.md#new-media) on December 25 with the beta JAR. It waits for Ian's review.
+    - [ ] **Emergent things to discover.** Ian: "On the modrinth page, you should list some emergent. Cool things for
+      players to look into." The beta listing gets a short section that hints and does not spoil. Candidates: a rod and a
+      Dynamo in a storm, netherite behind a full pull, water against mana heat and as a conductor, glowstone behind a
+      mana dam, warm ground over hidden ley lines, thermostats, lifts and light beams built from plain steps, alloys and
+      their forging, and spells split over linked scrolls or nested circles. List only what was verified on the beta
+      build. Ian sees [the draft](docs/MODRINTH_BETA_DRAFT.md) together with the new pictures before anything changes on
+      Modrinth.
+    - [ ] **Beta, release candidate and 1.0.** Ian approves each version, commit and upload.
+    - [ ] **Publish Regnum SMP modpack on Modrinth.** Export and upload the
+      Regnum SMP modpack (including Vector-Regnum) on Modrinth from
+      `regnum-smp-modpack` once Vector-Regnum 1.0 and third-party
+      licensing/redistribution checks are approved by Ian.
+
 Across all milestones, treat spectacular procedural visuals as a core requirement.
 The renderer must compose effects for novel player designs from the simulation.
 Illustrations for the admin Master Book are a separate, very low priority follow-up.
@@ -843,6 +930,145 @@ Illustrations for the admin Master Book are a separate, very low priority follow
 and supersedes earlier gameplay plans wherever they conflict. Earlier checked
 milestones describe the alpha as built. The [open acceptance ledger](docs/NEXT_ROADMAP_GATES.md)
 separates current local code, human trials, and publication eligibility.
+
+## Phase 08 readiness (2026-12-24)
+
+Priority 38 holds the gates. Results go here as each one finishes.
+
+**September world (Hermes, published alpha 8 JAR).** The September pack world opened, its player
+joined, and both worked again after a restart. Capacity went from 2,000 to 6,000 once and the
+player data schema from 3 to 4, as intended. Mana fell by 31 seconds of glow each time. The other
+15 saved fields, including inventory and circles, were unchanged.
+
+**Four clients (NixOS, software graphics, alpha 8 code).** Dev, Mate, Kin and Sage cast fire, ice,
+earth and arcane bolts at each other on the same tick. Each paid, each was hurt and each saw the
+others' circles. Kin lost connection in the middle of a cast and came back with the same element,
+capacity, circle and casting choice. A minute of steady casting ran at 20 ticks a second and
+1.5 ms a tick. Pictures are in `visual-evidence/nixos-four-players-20261224/final/`.
+Run it again with `scripts/local-test.sh scene dev/scenes/phase08-four-players`.
+
+**Two clients (NixOS, software graphics).** Force Attention turned the target's view to the caster. With reduced
+motion on, the view stayed and only the ring showed. A barrier kept its 37.5 through a disconnect and ended on
+time. Pictures are in `visual-evidence/nixos-two-players-20261224/final/`.
+
+**Repeatable package (NixOS).** Two builds in separate folders gave the same JAR, SHA-256 `782dfd4c…3c3d`.
+The current candidate is `~/.cache/vector-regnum-candidate/candidate-4.jar`, `42329ea7…c2fe`, built once. It adds the longer search
+for the ground to candidate 3, which the upgrade and pack trials used.
+
+**Full tests (NixOS, frozen copy).** 1,093 Java tests and all 669 GameTests passed on December 24, the GameTests four times in a row.
+All ten restart checks, the trial with the Progression JAR and the package checks passed on the same source.
+
+**Beta laws (NixOS, December 24).** `dev/scenes/phase08-beta-physics` was filmed on the graphics card and inspected.
+Pictures and logs are in `visual-evidence/nixos-beta-physics-20261224/`.
+- **Iron:** the shard gave 75 capacity, and a draw took only what fits.
+- **Stress:** a press of 3 cracked a stone and one of 12 broke it.
+- **Electricity:** current ran along copper to the ground and lit the lamp in the line. In a pond one block deep the husk
+  that was struck lost 50 health and its neighbour 0.03. The rest went into the earth below.
+- **Time:** in a field of four times the rate for 200 ticks a furnace made 7 ingots, and one outside made 4. The
+  difference is the 600 ticks it should be. The rim and a wave at the rate of the time inside show where a field is.
+- `dev/scenes/phase08-discoveries` shows a bolt from a storm running from a rod along copper through a lamp, a hot stone
+  cracking and breaking in water, and a light beam turned by gold. `visual-evidence/nixos-discoveries-20261224/`.
+- Pictures from the hidden graphics card could be old frames until this was fixed that evening. The log lines, saved data
+  and frame times of earlier runs do not depend on pictures.
+
+**Feature audit.** Gaps found and closed since alpha 8: spells that could only be had from an operator, recipes missing
+from the recipe book, test spells open to everyone, seven elements and Force Attention without a sigil, and mana and
+heat that vanished in jams, beams, braking and moving mana ([energy audit](docs/ENERGY_AUDIT.md#jams-beams-and-mana-that-carries-things)).
+A crystal in a chunk with more than 16 chests or machines could go unseen by goggles and spells, now fixed.
+This audit left out electricity, effects on time and new stress laws. Ian then put all three in the beta, with an early
+iron capacity, so they have [gates of their own](docs/BETA_PHYSICS.md).
+
+**Spanish (NixOS).** The editor, search, claims, recipe notice and manual were read in game. Two messages that were still
+English and a player id shown in place of a name were fixed afterwards. Pictures are in `visual-evidence/nixos-spanish-20261224/`.
+Names of damaged scrolls and the sigil ids in the command list of a circle are still English.
+
+**Restarts (NixOS).** All ten restart checks and the trial with the real Progression JAR passed on the same day.
+
+**Packaged trials (NixOS).** Hermes went offline that afternoon, and Ian said "tell opus to do testing on nixos till I get
+home". The client load scene, the alpha chain and the pack trial therefore run here, on a hidden screen that uses the
+graphics card. All three run again on the final beta build.
+
+**Upgrade and downgrade (NixOS, December 24).** A production server and client made a world with each of alphas 2 to 8. The
+candidate of that day, from before iron, electricity, time and stress, opened all seven. Element, circle, written scroll,
+shards, crystal and stored mana came through unchanged. Capacity from alphas 2 to 6 went from 500 to 1,500, as the change to
+300 a shard intends, and only leaks changed the mana held. The alpha 8 world then went back to alpha 8 and forward again
+without a loss. Alpha 8 only noted that it does not know the new recipe advancements. The test spell had no target and was
+refunded. Log and pictures: `visual-evidence/nixos-alpha-chain-20261224/`.
+
+A second run used candidate 3, with iron, electricity, time and stress, and added alpha 1. All eight worlds opened with the
+same results. After every upgrade a paid bolt cost about 105 mana and took 4.7 health from a husk. The way back from alpha 1
+showed what MIGRATION warns of: alpha 6 and older clear the schema mark, so coming forward again tripled capacity to 4,500.
+The worlds held none of the new blocks. Log and pictures: `visual-evidence/nixos-alpha-chain-beta-20261224/`.
+
+**Current Regnum pack (NixOS, December 24, candidate 3).** The pack's server ran alone without the mod, with it, and after a
+restart, at 20 ticks a second each time. Then a client with the pack joined, took five shards, cast a paid bolt at a husk,
+dressed in the robe set, left, and did the same after a restart with the Bliss shaders on. The last picture shows 92 frames
+a second on the Radeon RX 7700S. Neither side logged an error from this mod. The client notes a few shader inputs the
+graphics driver found unused, which is harmless. Two limits of this trial:
+- WorldEdit's block tables take 4.2 GB in this pack. Everything else on the server needs about 1.5 GB. WorldEdit ran in the
+  trials of the server alone, and was left out of the one with a client so both fit in 12 GB.
+- The server had only 2.5 GB there. Its full collections took 1.7 seconds each and show up in the first tick figures.
+
+Log and pictures: `visual-evidence/nixos-pack-beta-20261224/`.
+
+**Limits for the server load test,** written on December 24 before its first run. Each phase takes 600 ticks,
+half a minute of game time, with view distance 7. A whole tick may take 50 ms before the server falls behind.
+- One idle player: half of all ticks under 1 ms, 95 of 100 under 5 ms.
+- 20 idle players: half under 5 ms, 95 of 100 under 15 ms.
+- 100 stores, 100 lasting forces or 4,096 loose mana pockets with 20 players, one load at a time: 95 of 100 under 25 ms.
+- Four strong pulls, and everything at once: 95 of 100 under 50 ms. A single slower tick is allowed, two in a row are not.
+- No mana appears or is lost beyond rounding.
+
+Result (NixOS, ten minutes of game time each, simulated players without clients). Every load stayed inside its limit.
+A few single ticks went over 50 ms, never two in a row and at most two in ten minutes.
+
+| Load | Half of ticks under | 95 of 100 under | Slowest |
+| --- | --- | --- | --- |
+| One idle player | 0.2 ms | 0.7 ms | 7 ms |
+| 20 idle players | 2.4 ms | 3.8 ms | 77 ms |
+| 100 stores | 2.3 ms | 3.6 ms | 42 ms |
+| 100 lasting forces | 3.6 ms | 5.5 ms | 52 ms |
+| 4,096 loose mana pockets | 2.3 ms | 4.0 ms | 48 ms |
+| Four strong pulls | 10.9 ms | 14.6 ms | 58 ms |
+| Everything at once | 12.8 ms | 18.1 ms | 67 ms |
+
+Repeated that evening with the beta laws (NixOS, same length). Every load stayed inside its limit again: 95 of 100 ticks took under
+18.2 ms with everything at once, 15.3 ms with four strong pulls and 4.4 ms with 20 idle players. The slowest single tick was 75 ms.
+That load had no currents, time fields or strained blocks in it, so it gets a phase for them. Its limit was written before its
+first run: 16 time fields at the highest rate with 128 mobs and 128 furnaces, a current through 256 copper blocks and a
+pressed block from each of 20 players once a second, and 16 currents at once every five seconds. 95 of 100 ticks under 25 ms, and
+never two ticks over 50 ms in a row.
+
+The new phase stayed inside its limit: 95 of 100 ticks under 8.2 ms, none over 50 ms. With everything at once, now including
+these laws, 95 of 100 took under 21 ms and two single ticks went over 50 ms. Its first run found a real fault. A discharge
+followed the 256 easiest blocks, and on a large metal roof all of those were metal, so lightning found no ground and did
+nothing. It now looks through 4,096 blocks for the way down before it picks the 256.
+
+- The books balance. What 100 stores lost equals what they leaked, shone and lost in conduits, to the last fraction.
+- Memory after a full collection rose by 63 to 77 MB with 20 players and not with one. A heap listing of a shorter
+  run showed Minecraft's own chunks, which were still loading, and no Vector-Regnum objects.
+- Saving the world for one lasting cast took 2.5 ms at most, so it stays as it is.
+- The long run found two old mistakes, both fixed. One-block detail around strong pulls could leave more than 4,096
+  pockets behind. A crystal's started charge changed its worth when another crystal was placed or broken beside it.
+
+**Limits for the client load test,** written on December 24 before its first run. Hermes (Intel UHD 770) draws
+1920 by 1080 with Veil. `dev/scenes/phase08-client-load` has 64 husks stand still for a minute, seem to cast for
+five minutes, surround the camera for one more, and then stand still again.
+- While they cast: 95 of 100 frames within 33 ms, 99 of 100 within 50 ms, and at most one frame a minute over 100 ms.
+- Garbage collection takes under 1% of the time.
+- After the last minute the client holds no more than 5% more memory than after the first, both measured after a full collection.
+
+Result on the graphics card (NixOS, Radeon RX 7700S, hidden screen, 120 frames a second at most). Inside every limit. In
+each ten seconds of casting, 95 of 100 frames took under 10.2 ms and 99 of 100 under 10.6 ms. No frame took 100 ms after the
+load began. Collection took 0.06% of the time. Used memory went from 464 to 487 MB, 4.9% more. That is close to the limit,
+but all of the rise is short-lived memory from just after the collection: what stays went from 374 to 372 MB. Pictures and
+log are in `visual-evidence/nixos-client-load-20261224/`. This card is much faster than the graphics the limits were written for.
+
+Result on integrated graphics (NixOS, Radeon 780M, the same scene with the beta laws). Inside every limit. 95 of 100 frames took
+under 9.7 ms and 99 of 100 under 10.0 ms while they cast, and none took 100 ms after the load began. Collection took 0.06% of the time,
+and used memory went from 449 to 463 MB, 3.2% more. The scene finished and reported no problem, but its process ended with
+status 1 after that, for a reason not found. Files are in `visual-evidence/nixos-client-load-integrated-20261224/`. Hermes has slower graphics, so
+a run there is still worth having once it is back.
 
 ## Priority 36: enchanted shapes (2026-12-23)
 
@@ -2692,7 +2918,7 @@ decides what each is good at. Shortest cast in seconds, from the law:
 - Staff and orb casters get nothing for free and cannot cast by hand until they hold one. Scrolls and
   tablets work for them. The cosmetic wizard staffs serve as plain wooden ones.
 - New items: Casting Ring, Threaded Gloves and Casting Orb, as flat textures. The worn rings have
-  [shapes since](#fingers-and-rings-2026-12-24). Models for the gloves and the orb wait for Ian.
+  [shapes since](#fingers-and-rings-2026-12-24). All four have [models since](docs/ITEM_BLOCK_ART.md#coverage-ledger).
 - Arm movements in first and third person, with and without Veil. The finger snaps, then points.
 - Jumps by bare hand now take 5 to 11 seconds, because they cost 2,600 to 4,500 mana. That is
   the largest change to old habits and worth a look when Ian plays.
@@ -2719,7 +2945,7 @@ rings, one plain and one like Gortash's, made by Opus and with the pack's hand i
   the same proportions, a joint more, and the colours of the player's skin.
 - The middle finger presses on the thumb, slaps into the palm at the snap, and then the index finger points.
   An open hand spreads, an orb is cupped and a staff is gripped.
-- **Casting Ring:** a plain band with a tiny amethyst, on the index finger. 1 or 2 ingots.
+- **Casting Ring:** a band with a lined channel that leads to its amethyst, on the index finger. 1 or 2 ingots.
 - **Linked Rings:** four crowned rings, a jewel on the back of the hand and a bracelet, joined by chains. 3 or 4
   ingots, two chains and an amethyst shard. An original design. The chains keep their length and sag towards the ground.
 - Both have the colour of their alloy and follow the law that the ring already had, so four ingots carry
@@ -3459,7 +3685,7 @@ rules and never replays missed transport ticks.
 | 2 | Placed devices | Both [replacement trials](#december-21-verification) pass. [Linked relays](#linked-relays) run without their owner, and carved tablets break into damaged items. [Mana thread](#mana-thread) repairs them. Keep the offline pulse cooldown until Ian decides otherwise. |
 | 3 | Archived worlds | The [archive search](#december-21-verification) found only the single-player September archive. A genuine older multiplayer save with known player IDs, claims and devices is needed; record the gap until one exists. Use the [September procedure](scripts/README.md#september-alpha-world-upgrade) only on disposable copies. |
 | 4 | Spatial balance | Boundary JUnit and [wind-up changes](#priority-31-spatial-wind-up-2026-12-20) pass. Unused and blocked jump mana now [spills as loose mana](#ians-decisions-2026-12-22). For any further comparison start with FreshSurvivalFieldworkGameTests and core/casting/SpatialCost.java. Compare just below, exactly at and just above a whole-block boundary. Record ordinary cost, post-modifier surcharge, prepaid upkeep, actual spend and refund. The [one-block comparison](#december-21-verification) covers every natural element. Compare remote supply and distance with the same controls. Do not tune from one scripted character. Three-block jumps and the [last-linked-charge survey](#december-21-verification) cover one element per affinity band. [Multi-charge funding and jumps up to 26 billed blocks](#december-22-verification) are measured. Remote draws keep inverse-square falloff and account for every unit. Aim-dependent reach is Ian's decision. |
-| 5 | Admin reference | Compare MasterBook.java, MasterBookTest.java and EmergentMasterBookCoverageTest.java with actual registries, settings and paid examples. Check operator revocation, narrow screens, query results and long entries. Keep hidden mechanics out of join messages and the public guide. Registry coverage is tested and live client revocation closed an open book on Hermes. Field Manual version 20 does not mention `/vectorregnum devkit`. |
+| 5 | Admin reference | Compare MasterBook.java, MasterBookTest.java and EmergentMasterBookCoverageTest.java with actual registries, settings and paid examples. Check operator revocation, narrow screens, query results and long entries. Keep hidden mechanics out of join messages and the public guide. Registry coverage is tested and live client revocation closed an open book on Hermes. The Field Manual does not mention `/vectorregnum devkit`. |
 | 6 | Unaided play | Give players only the [player sheet](docs/SURVIVAL_TRIAL_PLAYER.md). Use the [moderator protocol](docs/SURVIVAL_TRIAL_MODERATOR.md) privately. Record which clues led to the first successful cast, revision and transfer. Do not count scripted logins as human discovery. |
 
 ### Priorities 32–35 after the first open work
@@ -3485,8 +3711,8 @@ state. Do not combine these results into a claim of playable item recovery.
    carried stores now share the loose-mana account, and so does
    [conversion waste](#conversion-waste).
 3. Conduit flow now follows the source's potential at the
-   [redstone gate](#redstone-gate). Next, extend the same laws
-   to thermal feedback, force and light. [Cost under load](#focusing-loose-mana)
+   [redstone gate](#redstone-gate). The same laws now cover
+   thermal feedback, force and light. [Cost under load](#focusing-loose-mana)
    and the [five devices](#five-devices-from-one-rig) are measured, heat
    [opens and shuts the way for mana](#heat-as-a-valve-for-mana), and a
    [natural current was recorded](#hearing-a-natural-current).
@@ -4282,7 +4508,7 @@ remains part of 35. No release or pack replacement.
 - [x] Partial Spanish localization, alpha release packaging, changelog,
   inspected screenshots and validation clips, migration notes, distributable
   artifacts, and installation docs.
-- [ ] Public progression video and Modrinth publication, priorities 30 and 30a.
+- [ ] Public Modrinth release, priority 30a. The progression video is done (priority 30).
 
 ## Recovered SMP design
 

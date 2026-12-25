@@ -49,7 +49,7 @@ final class ClientBursts {
         if (KNOWN.size() >= MAX_KNOWN) KNOWN.removeFirst();
         KNOWN.addLast(sent.id());
         if (NearestFirst.room(BURSTS, MAX_BURSTS, NearestFirst.distance(sent.at()), old -> NearestFirst.distance(old.sent.at())))
-            BURSTS.add(new Burst(sent, level.getGameTime(), (sent.id() * .618034) % 1));
+            BURSTS.add(new Burst(sent, ClientClock.now(), (sent.id() * .618034) % 1));
     }
 
     /** How long it can be seen, in seconds. */
@@ -79,7 +79,7 @@ final class ClientBursts {
         if (BURSTS.isEmpty()) return;
         var client = Minecraft.getInstance();
         if (client.level != level) { clear(); return; }
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         var settings = ClientPresentationRuntime.accessibility();
         boolean still = settings.reducedMotion();
         double bright = settings.photosensitive() ? .7 : 1;

@@ -87,11 +87,15 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock implements vecto
         double inflow = vectorregnum.neoforge.LooseMana.inflow(level, pos);
         ManaSourceGrowthRules.Environment environment = new ManaSourceGrowthRules.Environment(
                 true, geologicallySupported(level, pos), nearbySources(level, pos), inflow);
-        ManaSourceGrowthRules.SourceState current = crystal.sourceState(state);
+        var kept = crystal.sourceState(state);
+        ManaSourceGrowthRules.SourceState current = ManaSourceGrowthRules.retimed(kept, crystal.rechargeInterval(), environment);
+        // Progress counts whole ticks, so a new pace rounds a little off. The ley line makes up for it.
+        double before = crystal.rechargeInterval() <= 0 ? ManaSourceGrowthRules.mana(current, environment)
+                : kept.charges() * MANA_PER_CHARGE + kept.rechargeProgressTicks() * (double) MANA_PER_CHARGE / crystal.rechargeInterval();
         // Crystals used to be looked at once a day. The first look, on a new or an older one, still stands for a day.
         ManaSourceGrowthRules.SourceState next = ManaSourceGrowthRules.advance(current,
                 environment, crystal.watched() || !state.getValue(NATURAL) ? FEED_INTERVAL : ManaSourceGrowthRules.TICKS_PER_DAY);
-        loose.suppliedByLey(ManaSourceGrowthRules.mana(next, environment) - ManaSourceGrowthRules.mana(current, environment));
+        loose.suppliedByLey(ManaSourceGrowthRules.mana(next, environment) - before);
         // Loose mana seeps in as it does into a vial, whenever there is relatively more of it outside.
         if (environment.geologicallySupported()) {
             var center = Vec3.atCenterOf(pos);
@@ -112,7 +116,7 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock implements vecto
                     .setValue(CHARGE, next.charges()), Block.UPDATE_ALL);
         }
         // The block entity keeps the started charge, also while the vein is unsupported or unloaded.
-        crystal.setProgress(next);
+        crystal.setProgress(next, ManaSourceGrowthRules.rechargeInterval(environment));
         level.scheduleTick(pos, this, FEED_INTERVAL);
     }
 
@@ -149,7 +153,7 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock implements vecto
             BlockPos pos, Player player, net.minecraft.world.InteractionHand hand,
             BlockHitResult hit) {
         if (level.isClientSide()) {
-            return stack.is(ProgressionContent.MANA_CRYSTAL_SHARD.get()) || stack.is(Items.STRING) || AlloyItem.canCharge(stack) || CastingOrbItem.canCharge(stack) || tuningAffinity(stack) != null
+            return capacityShard(stack) || stack.is(Items.STRING) || AlloyItem.canCharge(stack) || CastingOrbItem.canCharge(stack) || tuningAffinity(stack) != null
                     ? ItemInteractionResult.SUCCESS
                     : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -184,7 +188,7 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock implements vecto
         }
 
         ManaAffinity tuning = tuningAffinity(stack);
-        if ((tuning != null || stack.is(ProgressionContent.MANA_CRYSTAL_SHARD.get()))
+        if ((tuning != null || capacityShard(stack))
                 && !ManaDeviceAccess.directNode(serverPlayer, level, pos, state)) {
             return ItemInteractionResult.FAIL;
         }
@@ -200,14 +204,15 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock implements vecto
             if (!player.getAbilities().instabuild) {
                 stack.shrink(1);
             }
-            serverPlayer.sendSystemMessage(Component.literal("Crystal source tuned to "
-                    + tuning.getSerializedName() + " resonance"), true);
+            serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.node.tuned", Component.translatable("message.vector_regnum.element_word." + tuning.getSerializedName())), true);
             return ItemInteractionResult.SUCCESS;
         }
 
-        if (stack.is(ProgressionContent.MANA_CRYSTAL_SHARD.get())) {
-            if (!ProgressionContent.manaBridge().consumeCapacityShard(
-                    serverPlayer, ManaDrawRules.CAPACITY_PER_SHARD)) {
+        if (capacityShard(stack)) {
+            boolean iron = stack.is(ProgressionContent.IRON_SHARD.get());
+            int room = iron ? ManaDrawRules.CAPACITY_PER_IRON_SHARD : ManaDrawRules.CAPACITY_PER_SHARD;
+            var bridge = ProgressionContent.manaBridge();
+            if (!(iron ? bridge.consumeIronShard(serverPlayer, room) : bridge.consumeCapacityShard(serverPlayer, room))) {
                 serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.capacity_full"), true);
                 return ItemInteractionResult.FAIL;
             }
@@ -219,7 +224,7 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock implements vecto
             vectorregnum.neoforge.TutorialProgress.award(serverPlayer,
                     vectorregnum.neoforge.TutorialProgress.Step.CAPACITY);
             serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.capacity_grew",
-                    ManaDrawRules.CAPACITY_PER_SHARD), true);
+                    room), true);
             return ItemInteractionResult.SUCCESS;
         }
 
@@ -246,8 +251,10 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock implements vecto
         ManaAffinity sourceAffinity = state.getValue(AFFINITY);
         ManaAffinity requested = ProgressionContent.manaBridge().requestedAffinity(serverPlayer);
         int offered = ManaDrawRules.offeredMana(MANA_PER_CHARGE, distance, sourceAffinity, requested);
-        if (offered <= 0 || !ProgressionContent.manaBridge().tryAcceptExact(
-                serverPlayer, offered, sourceAffinity, pos)) {
+        // A charge comes out whole. What the body has no room for comes loose at its feet.
+        int accepted = Math.min(offered, ProgressionContent.manaBridge().room(serverPlayer));
+        if (accepted <= 0 || !ProgressionContent.manaBridge().tryAcceptExact(
+                serverPlayer, accepted, sourceAffinity, pos)) {
             serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.no_mana_space"), true);
             return InteractionResult.FAIL;
         }
@@ -256,12 +263,12 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock implements vecto
         level.setBlock(pos, state.setValue(CHARGE, charges - 1), Block.UPDATE_ALL);
         level.updateNeighbourForOutputSignal(pos, this);
         vectorregnum.neoforge.LooseMana.loseDraw(serverPlayer.serverLevel(), pos, serverPlayer.position(), MANA_PER_CHARGE,
-                ManaDrawRules.compatibility(sourceAffinity, requested), distance, offered, offered);
+                ManaDrawRules.compatibility(sourceAffinity, requested), distance, offered, accepted);
         vectorregnum.neoforge.TutorialProgress.award(serverPlayer,
                 vectorregnum.neoforge.TutorialProgress.Step.SOURCE);
         vectorregnum.neoforge.TutorialProgress.award(serverPlayer,
                 vectorregnum.neoforge.TutorialProgress.Step.DRAW);
-        serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.drew_mana", offered), true);
+        serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.drew_mana", accepted), true);
         return InteractionResult.SUCCESS;
     }
 
@@ -273,6 +280,10 @@ public final class ManaCrystalNodeBlock extends BaseEntityBlock implements vecto
     @Override
     protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         return Math.round(state.getValue(CHARGE) * 15.0F / 8.0F);
+    }
+
+    private static boolean capacityShard(ItemStack stack) {
+        return stack.is(ProgressionContent.MANA_CRYSTAL_SHARD.get()) || stack.is(ProgressionContent.IRON_SHARD.get());
     }
 
     private static ManaAffinity tuningAffinity(ItemStack stack) {

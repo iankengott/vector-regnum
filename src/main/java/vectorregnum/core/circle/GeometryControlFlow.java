@@ -25,7 +25,7 @@ public final class GeometryControlFlow {
             before[i + 1] = before[i];
             if (semantic != null && semantic.opcode() == SemanticOpcode.ENERGY) {
                 switch (Energy.Step.read(semantic).op()) {
-                    case CHANNEL_WIDTH, FIELD_RADIUS, FIELD_PROFILE, COLLIMATE -> before[i + 1]++;
+                    case CHANNEL_WIDTH, FIELD_RADIUS, FIELD_PROFILE, COLLIMATE, TEMPO, LAST -> before[i + 1]++;
                     case EXPOSED_LINK, MANA_COUPLING -> { before[i + 1]++; straightOnly = true; }
                     default -> { }
                 }

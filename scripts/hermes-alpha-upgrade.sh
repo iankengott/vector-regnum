@@ -78,7 +78,12 @@ stop_trial() {
         fi
     done
 }
-trap stop_trial EXIT
+# Hermes ends its X server when the last window closes, which can cut off the next
+# client while it starts. Watching the root window keeps one connection open.
+command -v xprop >/dev/null
+DISPLAY=:0 xprop -root -spy _NET_ACTIVE_WINDOW >/dev/null &
+screen_open=$!
+trap 'stop_trial; kill "$screen_open" 2>/dev/null || true' EXIT
 launch() {
     local side=$1 unit=$2
     local runtime=$java limit=8G

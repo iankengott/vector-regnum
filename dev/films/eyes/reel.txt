@@ -1,0 +1,6 @@
+# Through the eyes of a caster, in the valley of the duel
+actors
+seed 6
+eyes 70
+like duel
+place duel 288 65 1484

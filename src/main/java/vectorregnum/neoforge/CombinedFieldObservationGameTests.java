@@ -64,7 +64,7 @@ public final class CombinedFieldObservationGameTests {
     @net.minecraft.gametest.framework.AfterBatch(batch = "combined_field_observation_isolated")
     public static void releaseGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).release(); }
 
-    @GameTest(template = "empty", batch = "combined_field_observation_isolated", timeoutTicks = 112)
+    @GameTest(template = "empty", batch = "combined_field_observation_isolated", timeoutTicks = 122)
     public void negotiatedPaidFieldAndMiddleGogglesCanBeToggledIndependently(GameTestHelper test) {
         var f = new Fixture(test);
         f.guard(() -> {
@@ -100,11 +100,12 @@ public final class CombinedFieldObservationGameTests {
             f.later(74, () -> {
                 f.expectAmbientClear();
                 f.expectField();
-                test.assertTrue(f.viewer.fields().size() > f.sightBefore, "unequipping leaves fresh J frames");
                 f.ambientBefore = f.viewer.ambient().size();
                 f.equip(f.viewer);
             });
             f.later(81, () -> {
+                // An unchanged field comes again only every ten ticks.
+                test.assertTrue(f.viewer.fields().size() > f.sightBefore, "unequipping leaves fresh J frames");
                 test.assertValueEqual(f.viewer.ambient().size(), f.ambientBefore, "rewearing does not opt back in");
                 f.goggles(Action.TOGGLE);
             });
@@ -124,7 +125,7 @@ public final class CombinedFieldObservationGameTests {
                 f.sightBefore = f.viewer.fields().size();
                 f.ambientBefore = f.viewer.ambient().size();
             });
-            f.later(107, () -> {
+            f.later(117, () -> {
                 f.expectAmbient(Mode.FINE);
                 test.assertTrue(f.viewer.ambient().size() > f.ambientBefore, "ambient kept refreshing after J clear");
                 test.assertValueEqual(f.viewer.fields().size(), f.sightBefore, "J stayed off while ambient continued");

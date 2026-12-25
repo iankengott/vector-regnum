@@ -1,0 +1,29 @@
+# The great circle: written, at its fullest, and going off
+at duel
+camera 0 -9.5 4.6 -10.8 -62.27 9.19
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_islet
+do gear_finale
+do great_circle
+stand Dev 0.5 0 -5.5 -69.44 5.25
+stand Mira 0.5 0 14.5 180 0
+ready
+wait 16
+as Dev vectorregnum circle show
+wait 3
+say tick rate 5
+wait .6
+do cast {who:"Dev"}
+wait 5.4
+still final_circle
+wait 1.2
+still final_circle_blast
+wait 0.6
+still final_circle_blast_2
+wait 1
+say tick rate 20

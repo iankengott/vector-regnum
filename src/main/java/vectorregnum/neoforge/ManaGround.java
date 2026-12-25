@@ -1,10 +1,10 @@
 package vectorregnum.neoforge;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.ToDoubleFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -42,7 +42,7 @@ final class ManaGround {
     private static final int REMEMBER_TICKS = 200;
     /** Heat changes faster than blocks do. */
     private static final int REMEMBER_HEATED_TICKS = 40;
-    /** Block readings per step, 512 blocks each. Sections of only air or only stone need none. A step runs once a second. */
+    /** Block readings a second, 512 blocks each. Sections of only air or only stone need none. */
     static final int READINGS = 512;
     private static final int MAX_REMEMBERED = 65_536;
     /** Most solids. Metals and gems differ, so a section that holds one is read block by block. */
@@ -50,11 +50,17 @@ final class ManaGround {
 
     /** Detours are found for a tile of 4x4x4 cubes at a time, looking three cubes further out on every side. */
     private static final int TILE = 4, MARGIN = 3, BOX = TILE + 2 * MARGIN;
-    private static final int MAX_TILES = 128, TILES_PER_STEP = 4;
+    private static final int MAX_TILES = 128, TILES_PER_SECOND = 4;
+    static final int TICKS = 20;
     private static final int RECHECK_TICKS = 100, FORGET_TICKS = 600;
 
     /** The lower of two neighbouring cubes, and the axis that joins them. */
-    private record Way(Cell low, int axis) {
+    record Way(Cell low, int axis) {
+        /** The way through the low face of one cube in a box. */
+        static Way of(Cell corner, int axis, int x, int y, int z) {
+            return new Way(new Cell(corner.x() + x - (axis == 0 ? 1 : 0), corner.y() + y - (axis == 1 ? 1 : 0),
+                    corner.z() + z - (axis == 2 ? 1 : 0)), axis);
+        }
         Cell high() { return new Cell(low.x() + (axis == 0 ? 1 : 0), low.y() + (axis == 1 ? 1 : 0), low.z() + (axis == 2 ? 1 : 0)); }
     }
     private record Reading(double openness, long tick, java.util.List<Line> lines) { }
@@ -72,28 +78,75 @@ final class ManaGround {
         private Faces through, change;
         // How the blocks change what drives the current, whatever each face then lets through.
         private Faces push;
+        // The natural current across each face of the wider box. It never changes.
+        private Faces free;
     }
+
+    /** A walk over every face of a tile's wider box, always in the same order. It can stop anywhere and go on in a later tick. */
+    static final class Scan {
+        private static final int PER_AXIS = (BOX + 1) * BOX * BOX;
+        static final int FACES = 3 * PER_AXIS;
+        private final Cell corner;
+        private final boolean known;
+        final Faces open = new Faces(BOX, BOX, BOX), free;
+        private int next, blocks = 1;
+
+        /** Without the natural currents of an earlier walk, this one works them out. */
+        Scan(Cell corner, Faces free) {
+            this.corner = corner;
+            known = free != null;
+            this.free = known ? free : new Faces(BOX, BOX, BOX);
+        }
+
+        boolean done() { return next == FACES; }
+
+        /** Goes on for so many faces, or until a share is NaN. That face comes first next time. Returns the faces done. */
+        int go(int faces, ToDoubleFunction<Way> share, ToDoubleFunction<Way> natural) {
+            int from = next, to = Math.min(FACES, next + faces);
+            for (; next < to; next++) {
+                int axis = next / PER_AXIS, i = next % PER_AXIS, sx = BOX + (axis == 0 ? 1 : 0), sz = BOX + (axis == 2 ? 1 : 0);
+                int x = i % sx, z = i / sx % sz, y = i / (sx * sz);
+                var way = Way.of(corner, axis, x, y, z);
+                double part = share.applyAsDouble(way);
+                if (Double.isNaN(part)) break;
+                open.set(axis, x, y, z, part);
+                blocks = 31 * blocks + Double.hashCode(part);
+                if (!known) free.set(axis, x, y, z, natural.applyAsDouble(way));
+            }
+            return next - from;
+        }
+    }
+    private record Work(Tile tile, Detour detour, Scan scan, long began) { }
 
     private final Map<Cell, Vector3> currents = new HashMap<>();
     private final Map<Way, Reading> ways = new HashMap<>();
     private final Map<Tile, Detour> detours = new LinkedHashMap<>();
+    /** The detour that is being worked out now. */
+    private Work work;
 
     LooseManaPockets.Medium at(ServerLevel world) { return new Ground(world); }
 
     /** Where cubes have pressed mana through sealed walls since {@link #at}. */
     static java.util.List<FineMana.Seep> seeps(LooseManaPockets.Medium medium) { return ((Ground) medium).seeps; }
 
-    /** Works out the most overdue detours that somebody asked about lately. */
+    /** Works out the most overdue detours that somebody asked about lately, with all that is left of the second's budget. */
     void settle(LooseManaPockets.Medium medium) {
         var ground = (Ground) medium;
-        detours.values().removeIf(d -> ground.now - d.wanted > FORGET_TICKS || ground.now < d.wanted);
-        var due = new ArrayList<Map.Entry<Tile, Detour>>();
-        for (var entry : detours.entrySet())
-            if (entry.getValue().checked == Long.MIN_VALUE || ground.now - entry.getValue().checked >= RECHECK_TICKS) due.add(entry);
-        due.sort(Comparator.comparingLong(entry -> entry.getValue().checked));
-        for (int i = 0; i < Math.min(TILES_PER_STEP, due.size()); i++)
-            // Out of readings. What was read is remembered, so the next step gets further.
-            if (!work(ground, due.get(i).getKey(), due.get(i).getValue())) break;
+        while (work(ground, ground.faces)) { }
+    }
+
+    /**
+     * One tick's part of {@link #settle}, for {@link #TICKS} calls after each {@link #at}. No tick gets more than
+     * twice an even part, however little the ones before it used, and no more than one tile is solved.
+     */
+    void settleABit(LooseManaPockets.Medium medium) {
+        var ground = (Ground) medium;
+        int turns = Math.max(1, ground.turns--);
+        ground.kept = Math.max(0, ground.left - Math.min(Math.ceilDiv(ground.left, turns), 2 * READINGS / TICKS));
+        ground.left -= ground.kept;
+        work(ground, Math.min(Math.ceilDiv(ground.faces, turns), 2 * TILES_PER_SECOND * Scan.FACES / TICKS));
+        ground.left += ground.kept;
+        ground.kept = 0;
     }
 
     /** The same ground block by block, for cubes with one-block detail. The caller checks that the cube is loaded. */
@@ -169,28 +222,37 @@ final class ManaGround {
         return detour;
     }
 
-    private boolean work(Ground ground, Tile tile, Detour detour) {
-        var corner = tile.corner();
-        var open = new Faces(BOX, BOX, BOX);
-        int blocks = 1;
-        for (int axis = 0; axis < 3; axis++)
-            for (int y = 0; y < BOX + (axis == 1 ? 1 : 0); y++)
-                for (int z = 0; z < BOX + (axis == 2 ? 1 : 0); z++)
-                    for (int x = 0; x < BOX + (axis == 0 ? 1 : 0); x++) {
-                        double share = ground.read(way(corner, axis, x, y, z));
-                        if (Double.isNaN(share)) return false;
-                        open.set(axis, x, y, z, share);
-                        blocks = 31 * blocks + Double.hashCode(share);
-                    }
-        detour.checked = ground.now;
-        if (detour.change != null && blocks == detour.blocks) return true;
-        detour.blocks = blocks;
-        var free = new Faces(BOX, BOX, BOX);
-        for (int axis = 0; axis < 3; axis++)
-            for (int y = 0; y < BOX + (axis == 1 ? 1 : 0); y++)
-                for (int z = 0; z < BOX + (axis == 2 ? 1 : 0); z++)
-                    for (int x = 0; x < BOX + (axis == 0 ? 1 : 0); x++)
-                        free.set(axis, x, y, z, along(AmbientManaWorld.regionalCurrent(ground.world, face(way(corner, axis, x, y, z))), axis));
+    /** Goes on with one detour for so many faces. False when it is not finished, or when none is due. */
+    private boolean work(Ground ground, int faces) {
+        long now = ground.now();
+        detours.values().removeIf(d -> now - d.wanted > FORGET_TICKS || now < d.wanted);
+        if (work == null || detours.get(work.tile) != work.detour) work = due(now);
+        if (work == null) return false;
+        var scan = work.scan;
+        // Out of readings, it goes on from there when there are more.
+        ground.faces -= scan.go(faces, ground::read, way -> along(AmbientManaWorld.regionalCurrent(ground.world, face(way)), way.axis));
+        if (!scan.done()) return false;
+        // A block that changed behind the walk is seen by the next one, so that is due as long after the start.
+        work.detour.checked = work.began;
+        solve(work.detour, scan);
+        work = null;
+        return true;
+    }
+
+    private Work due(long now) {
+        Map.Entry<Tile, Detour> first = null;
+        for (var entry : detours.entrySet()) {
+            long checked = entry.getValue().checked;
+            if ((checked == Long.MIN_VALUE || now - checked >= RECHECK_TICKS) && (first == null || checked < first.getValue().checked)) first = entry;
+        }
+        return first == null ? null : new Work(first.getKey(), first.getValue(), new Scan(first.getKey().corner(), first.getValue().free), now);
+    }
+
+    private static void solve(Detour detour, Scan scan) {
+        if (detour.change != null && scan.blocks == detour.blocks) return;
+        detour.blocks = scan.blocks;
+        detour.free = scan.free;
+        Faces free = scan.free, open = scan.open;
         var solved = CurrentDetour.solve(free, open);
         var through = new Faces(TILE, TILE, TILE);
         var change = new Faces(TILE, TILE, TILE);
@@ -208,13 +270,6 @@ final class ManaGround {
         detour.through = through;
         detour.change = change;
         detour.push = push;
-        return true;
-    }
-
-    /** The way through the low face of one cube in a box. */
-    private static Way way(Cell corner, int axis, int x, int y, int z) {
-        return new Way(new Cell(corner.x() + x - (axis == 0 ? 1 : 0), corner.y() + y - (axis == 1 ? 1 : 0),
-                corner.z() + z - (axis == 2 ? 1 : 0)), axis);
     }
 
     private static Vec3 face(Way way) { return center(way.low).add(center(way.high())).scale(.5); }
@@ -222,19 +277,24 @@ final class ManaGround {
 
     private final class Ground implements LooseManaPockets.Medium {
         private final ServerLevel world;
-        private final long now;
         private final java.util.Set<Cell> heated;
         private final java.util.List<FineMana.Seep> seeps = new ArrayList<>();
-        private int left = READINGS;
+        /** What is left of the second: block readings, faces to walk over, and calls to {@link #settleABit}. */
+        private int left = READINGS, faces = TILES_PER_SECOND * Scan.FACES, turns = TICKS;
+        /** Readings that belong to later ticks of this second. */
+        private int kept;
 
         private Ground(ServerLevel world) {
             this.world = world;
-            now = world.getGameTime();
+            long now = now();
             heated = ThermalStorage.get(world).cubes();
             if (currents.size() > MAX_REMEMBERED) currents.clear();
             if (ways.size() > MAX_REMEMBERED) ways.values().removeIf(r -> now - r.tick >= REMEMBER_TICKS || now < r.tick);
             if (ways.size() > MAX_REMEMBERED) ways.clear();
         }
+
+        /** One of these serves for a whole second. */
+        private long now() { return world.getGameTime(); }
 
         @Override public boolean loaded(Cell cell) { return LooseMana.loaded(world, cell); }
 
@@ -272,7 +332,7 @@ final class ManaGround {
 
         @Override public double through(Cell from, Cell to) {
             var way = between(from, to);
-            var detour = want(now, way.low);
+            var detour = want(now(), way.low);
             if (detour == null || detour.through == null) return LooseManaPockets.Medium.super.through(from, to);
             int x = Math.floorMod(way.low.x(), TILE), y = Math.floorMod(way.low.y(), TILE), z = Math.floorMod(way.low.z(), TILE);
             double crossing = detour.through.at(way.axis, x + (way.axis == 0 ? 1 : 0), y + (way.axis == 1 ? 1 : 0),
@@ -292,10 +352,11 @@ final class ManaGround {
             double low = whole(way.low), high = whole(way.high());
             if (!Double.isNaN(low) && !Double.isNaN(high)) return Math.min(low, high);
             var known = ways.get(way);
+            long now = now();
             int remember = heated.contains(way.low) || heated.contains(way.high()) ? REMEMBER_HEATED_TICKS : REMEMBER_TICKS;
             if (known != null && now - known.tick < remember && now >= known.tick) return known.openness;
-            // Out of readings: an old answer is close enough.
-            if (left <= 0) return known == null ? Double.NaN : known.openness;
+            // Out of readings: an old answer is close enough, unless a later tick of this second can still look.
+            if (left <= 0) return known == null || kept > 0 ? Double.NaN : known.openness;
             left--;
             var reading = readBlocks(world, way);
             ways.put(way, reading);

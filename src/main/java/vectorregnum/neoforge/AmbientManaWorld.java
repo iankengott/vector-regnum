@@ -37,7 +37,7 @@ public final class AmbientManaWorld {
     private static final int MAX_DIMENSION = 256;
     private static final int MAX_COORDINATE = 30_000_000;
     private static final int SOURCE_RANGE = 6;
-    private static final int SOURCE_VISITS_PER_CHUNK = 16;
+    private static final int SOURCE_VISITS_PER_CHUNK = 1_024;
     private static final int MAX_VISIBLE_SOURCES = 6;
     private static final double CAST_RANGE = 24;
     private static final byte[] SALT_DOMAIN =
@@ -248,8 +248,8 @@ public final class AmbientManaWorld {
     private static List<AmbientManaField.LocalSource> sources(ServerPlayer wearer, ServerLevel world, BlockPos origin) {
         Vec3 eye = wearer.getEyePosition();
         List<BlockPos> candidates = new ArrayList<>();
-        // Six-block range intersects at most four chunk columns. Read only a
-        // fixed prefix of their existing block-entity maps (at most 64 entries).
+        // Six-block range intersects at most four chunk columns. Look through their existing block-entity
+        // maps, which cost one type check an entry. Sixteen each once hid a crystal in a room full of chests.
         for (int cx = (origin.getX()-SOURCE_RANGE)>>4; cx <= (origin.getX()+SOURCE_RANGE)>>4; cx++)
             for (int cz = (origin.getZ()-SOURCE_RANGE)>>4; cz <= (origin.getZ()+SOURCE_RANGE)>>4; cz++) {
                 var chunk = world.getChunkSource().getChunkNow(cx,cz);

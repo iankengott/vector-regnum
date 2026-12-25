@@ -70,14 +70,14 @@ public final class BodyHeat {
     /** A second of holding mana. Nothing leaves while its owner is away, as nothing passes for them either. */
     static void second(ServerPlayer player) {
         if (!player.isAlive() || player.isSpectator() || player instanceof RelayOperator) return;
-        double mana = ManaData.available(player), given = mana - HeldMana.left(mana, 1);
+        double mana = ManaData.available(player), given = mana - HeldMana.left(mana, 1, ManaData.quality(player));
         LIT.put(player.getUUID(), new Lit(given / 2, player.level().getGameTime()));
         // Purses are counted in whole parts of a mana. A fraction of one leaves as a whole, but only that often.
         given = Math.min(mana, Math.floor(given * LocalManaExchange.QUANTA_PER_MANA + player.getRandom().nextDouble()) / LocalManaExchange.QUANTA_PER_MANA);
         double before = of(player), heat = before + given / 2;
         if (given > 0) {
             ManaData.trySpend(player, given);
-            LooseMana.get(player.serverLevel()).shine(given);
+            LooseMana.get(player.serverLevel()).shineFromBody(given);
         }
         double harm = HeldMana.burns(heat);
         boolean told = told(player);

@@ -113,7 +113,7 @@ public final class CastingResourceService {
         try {
             current = decodeStaged(player.getData(PlayerAttachmentContent.STAGED_REAGENTS), policy);
         } catch (RuntimeException exception) {
-            player.sendSystemMessage(Component.literal("Staged reagent data is corrupt; no item was moved")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.reagents.corrupt")
                     .withStyle(ChatFormatting.DARK_RED), false);
             return false;
         }
@@ -121,21 +121,19 @@ public final class CastingResourceService {
         try {
             updated = current.with(kind, Math.addExact(current.units(kind), count), policy);
         } catch (RuntimeException exception) {
-            player.sendSystemMessage(Component.literal("That reagent loadout exceeds the server cap")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.reagents.cap")
                     .withStyle(ChatFormatting.RED), false);
             return false;
         }
         Item item = reagentItem(kind);
         if (inventoryCount(player, item) < count) {
-            player.sendSystemMessage(Component.literal("Need " + count + " "
-                            + item.getDescription().getString() + " to stage " + kind.stableId())
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.reagents.need", count, item.getDescription(), kind.stableId())
                     .withStyle(ChatFormatting.RED), false);
             return false;
         }
         consumeExact(player, item, count);
         persistStaged(player, updated);
-        player.sendSystemMessage(Component.literal("Staged " + count + " " + kind.stableId()
-                        + " reagent unit(s) for the next accepted cast")
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.reagents.staged", count, kind.stableId())
                 .withStyle(ChatFormatting.GREEN), false);
         reportStaged(player);
         return true;
@@ -149,7 +147,7 @@ public final class CastingResourceService {
         try {
             current = decodeStaged(player.getData(PlayerAttachmentContent.STAGED_REAGENTS), policy);
         } catch (RuntimeException exception) {
-            player.sendSystemMessage(Component.literal("Staged reagent data is corrupt; no item was moved")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.reagents.corrupt")
                     .withStyle(ChatFormatting.DARK_RED), false);
             return false;
         }
@@ -157,20 +155,18 @@ public final class CastingResourceService {
         try {
             updated = current.withOfferingUnits(Math.addExact(current.offeringUnits(), count), policy);
         } catch (RuntimeException exception) {
-            player.sendSystemMessage(Component.literal("That ritual offering exceeds the server cap")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.reagents.offering_cap")
                     .withStyle(ChatFormatting.RED), false);
             return false;
         }
         if (inventoryCount(player, OFFERING_ITEM) < count) {
-            player.sendSystemMessage(Component.literal("Need " + count + " "
-                            + OFFERING_ITEM.getDescription().getString() + " to stage a ritual offering")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.reagents.offering_need", count, OFFERING_ITEM.getDescription())
                     .withStyle(ChatFormatting.RED), false);
             return false;
         }
         consumeExact(player, OFFERING_ITEM, count);
         persistStaged(player, updated);
-        player.sendSystemMessage(Component.literal("Staged " + count
-                        + " ritual offering unit(s) for the next accepted ritual")
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.reagents.offering_staged", count)
                 .withStyle(ChatFormatting.GREEN), false);
         reportStaged(player);
         return true;
@@ -180,17 +176,14 @@ public final class CastingResourceService {
         ReagentLoadout staged = staged(player);
         int returned = returnReagents(player, staged);
         persistStaged(player, ReagentLoadout.empty());
-        player.sendSystemMessage(Component.literal("Returned " + returned
-                        + " staged reagent/offering unit(s)")
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.reagents.returned", returned)
                 .withStyle(ChatFormatting.GREEN), false);
         return returned;
     }
 
     public static void reportStaged(ServerPlayer player) {
         ReagentLoadout staged = staged(player);
-        player.sendSystemMessage(Component.literal("Staged reagents: " + staged.units()
-                        + " • ritual offerings " + staged.offeringUnits()
-                        + " • active escrows " + activeCount(player.getUUID()))
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.reagents.status", String.valueOf(staged.units()), staged.offeringUnits(), activeCount(player.getUUID()))
                 .withStyle(ChatFormatting.AQUA), false);
     }
 
@@ -268,7 +261,7 @@ public final class CastingResourceService {
             quote = passed.quote();
             lost = passed.heat();
         } catch (IllegalArgumentException exception) {
-            player.sendSystemMessage(Component.literal(exception.getMessage())
+            player.sendSystemMessage(PlayerText.of(exception.getMessage()).copy()
                     .withStyle(ChatFormatting.RED), false);
             return Optional.empty();
         }
@@ -279,7 +272,7 @@ public final class CastingResourceService {
             return Optional.of(new Reservation(null, quote, 1, false));
         }
         if (method == CastingMethod.SCROLL && (mediumStack == null || mediumStack.isEmpty())) {
-            player.sendSystemMessage(Component.literal("A scroll cast must reserve its physical scroll")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.cast.scroll_required")
                     .withStyle(ChatFormatting.RED), false);
             return Optional.empty();
         }
@@ -293,9 +286,9 @@ public final class CastingResourceService {
         double own = Math.max(0, commitment - Channels.inOrb(player, method));
         if (!ManaData.ensureAvailable(player, own)
                 || !ManaData.trySpend(player, own)) {
-            if (!thermal || method != CastingMethod.INSTALLED_CIRCLE) player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                            "%s needs %.2f μ plus %.2f μ prepaid upkeep; only %.2f μ is available",
-                            method.stableLabel(), mana, upkeep, ManaData.available(player) + Channels.inOrb(player, method)))
+            if (!thermal || method != CastingMethod.INSTALLED_CIRCLE) player.sendSystemMessage(Component.translatable("message.vector_regnum.cast.not_enough_mana",
+                            method.stableLabel(), format(mana), format(upkeep),
+                            format(ManaData.available(player) + Channels.inOrb(player, method)))
                     .withStyle(ChatFormatting.RED), true);
             return Optional.empty();
         }
@@ -324,9 +317,8 @@ public final class CastingResourceService {
             ACTIVE.put(id, active);
             if (own < commitment) Channels.drain(player, commitment - own);
             recordHeld(player);
-            if (!thermal) player.sendSystemMessage(Component.literal("Escrow reserved • " + id.toString().substring(0, 8)
-                            + " • " + quote.loadout().totalUnits() + " reagent unit(s) • "
-                            + format(upkeep) + " μ upkeep prepaid")
+            if (!thermal) player.sendSystemMessage(Component.translatable("message.vector_regnum.escrow.reserved", id.toString().substring(0, 8),
+                            quote.loadout().totalUnits(), format(upkeep))
                     .withStyle(ChatFormatting.GOLD), false);
             if (!thermal || method != CastingMethod.INSTALLED_CIRCLE) reportLinework(player, open, quote, linework);
             return Optional.of(issued);
@@ -495,9 +487,9 @@ public final class CastingResourceService {
             FieldSight.earned(player);
             if (!executed.isEmpty()) TeachingLessons.recordExperiment(player, executed, evidence);
         }
-        if (!reservation.thermal() && !outcome.spillsMana()) player.sendSystemMessage(Component.literal("Escrow "
-                        + (terminal.isConsumed() ? "consumed" : "refunded") + " • "
-                        + outcome.name().toLowerCase(Locale.ROOT))
+        if (!reservation.thermal() && !outcome.spillsMana()) player.sendSystemMessage(Component.translatable(terminal.isConsumed()
+                        ? "message.vector_regnum.escrow.consumed" : "message.vector_regnum.escrow.refunded",
+                        outcome.name().toLowerCase(Locale.ROOT))
                 .withStyle(terminal.isConsumed() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GREEN), false);
     }
 
@@ -980,19 +972,16 @@ public final class CastingResourceService {
         ReagentLoadout exactLoadout = staged(player);
         int exactUnits = Math.addExact(exactLoadout.totalUnits(), exactLoadout.offeringUnits());
         if (exactUnits > participant.terms().maxReagentUnits()) {
-            player.sendSystemMessage(Component.literal("Staged reagent loadout has " + exactUnits
-                            + " unit(s), above the approved maximum of "
-                            + participant.terms().maxReagentUnits())
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.ritual.over_maximum", exactUnits, participant.terms().maxReagentUnits())
                     .withStyle(ChatFormatting.RED), false);
             return Optional.empty();
         }
         double total = participant.terms().maxMana() + participant.terms().maxUpkeep();
         if (!Double.isFinite(total) || !ManaData.ensureAvailable(player, total)
                 || !ManaData.trySpend(player, total)) {
-            player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                            "Ritual approval reserves at most %.2f μ plus %.2f μ upkeep; only %.2f μ is available",
-                            participant.terms().maxMana(), participant.terms().maxUpkeep(),
-                            ManaData.available(player)))
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.ritual.not_enough_mana",
+                            format(participant.terms().maxMana()), format(participant.terms().maxUpkeep()),
+                            format(ManaData.available(player)))
                     .withStyle(ChatFormatting.RED), false);
             return Optional.empty();
         }
@@ -1042,11 +1031,10 @@ public final class CastingResourceService {
         player.setData(PlayerAttachmentContent.RITUAL_ESCROWS, remaining.encode());
         if (refund > 0.0) ManaData.refund(player, refund);
         if (!outcome.consumesResources()) returnReagents(player, escrow.loadout());
-        player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                        "Ritual escrow %s • %s • %.2f μ returned",
-                        ritualId.toString().substring(0, 8),
-                        outcome.consumesResources() ? "committed"
-                                : outcome.spillsMana() ? "spilled" : "refunded", refund))
+        player.sendSystemMessage(Component.translatable(outcome.consumesResources() ? "message.vector_regnum.escrow.ritual_committed"
+                        : outcome.spillsMana() ? "message.vector_regnum.escrow.ritual_spilled"
+                        : "message.vector_regnum.escrow.ritual_refunded",
+                        ritualId.toString().substring(0, 8), format(refund))
                 .withStyle(outcome.consumesResources()
                         ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GREEN), false);
         return true;
@@ -1100,30 +1088,26 @@ public final class CastingResourceService {
     private static void sendQuote(ServerPlayer player, CastQuote quote) {
         CastCost before = quote.undiscounted();
         CastCost after = quote.finalCost();
-        player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                        "%s quote • before %.2f μ / %.0ft / %.2f upkeep / %.2f instability",
-                        quote.method().stableLabel(), before.mana(), before.castingTime(),
-                        before.upkeep(), before.instability()))
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.quote.before",
+                        quote.method().stableLabel(), format(before.mana()),
+                        String.format(Locale.ROOT, "%.0f", before.castingTime()),
+                        format(before.upkeep()), format(before.instability()))
                 .withStyle(ChatFormatting.AQUA), false);
         for (ReagentContribution contribution : quote.contributions()) {
-            player.sendSystemMessage(Component.literal("  " + contribution.units() + "× "
-                            + reagentItem(contribution.kind()).getDescription().getString() + " reduces "
-                            + contribution.kind().stableId() + " • requested "
-                            + format(contribution.requestedDiscount().value(contribution.kind()))
-                            + " • applied "
-                            + format(contribution.appliedDiscount().value(contribution.kind()))
-                            + (contribution.wasCapped() ? " (clipped by cap/floor)" : ""))
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.quote.reagent", contribution.units(),
+                            reagentItem(contribution.kind()).getDescription(), contribution.kind().stableId(),
+                            format(contribution.requestedDiscount().value(contribution.kind())),
+                            format(contribution.appliedDiscount().value(contribution.kind())))
+                            .append(contribution.wasCapped() ? Component.translatable("message.vector_regnum.quote.clipped") : Component.empty())
                     .withStyle(ChatFormatting.GRAY), false);
         }
         if (quote.loadout().offeringUnits() > 0) {
-            player.sendSystemMessage(Component.literal("  " + quote.loadout().offeringUnits()
-                            + "× " + OFFERING_ITEM.getDescription().getString()
-                            + " committed as ritual offering (no discount)")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.quote.offering", quote.loadout().offeringUnits(), OFFERING_ITEM.getDescription())
                     .withStyle(ChatFormatting.GRAY), false);
         }
-        player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                        "Final • %.2f μ / %.0ft / %.2f upkeep / %.2f instability",
-                        after.mana(), after.castingTime(), after.upkeep(), after.instability()))
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.quote.final", format(after.mana()),
+                        String.format(Locale.ROOT, "%.0f", after.castingTime()),
+                        format(after.upkeep()), format(after.instability()))
                 .withStyle(ChatFormatting.GOLD), false);
     }
 

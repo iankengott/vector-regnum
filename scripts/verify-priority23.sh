@@ -16,19 +16,19 @@ else
   exit 1
 fi
 
-rg -q 'CURRENT_SCHEMA = 1' src/main/java/vectorregnum/core/effect/PersistentEffectContract.java
-rg -q 'MAX_LIFETIME_TICKS = 72_000L' src/main/java/vectorregnum/core/effect/PersistentEffectContract.java
-rg -q 'MAX_WORLD_EFFECTS = 1_024' src/main/java/vectorregnum/core/effect/PersistentEffectLedger.java
-rg -q 'vector_regnum_persistent_effects' src/main/java/vectorregnum/neoforge/effect/PersistentEffectSavedData.java
-rg -q 'COLLAPSE_UNPAID' src/main/java/vectorregnum/neoforge/effect/PersistentEffectService.java
-rg -q 'literal\("effect"\)' src/main/java/vectorregnum/neoforge/VectorRegnumCommands.java
-rg -q 'literal\("status"\)' src/main/java/vectorregnum/neoforge/VectorRegnumCommands.java
+grep -qE 'CURRENT_SCHEMA = 1' src/main/java/vectorregnum/core/effect/PersistentEffectContract.java
+grep -qE 'MAX_LIFETIME_TICKS = 72_000L' src/main/java/vectorregnum/core/effect/PersistentEffectContract.java
+grep -qE 'MAX_WORLD_EFFECTS = 1_024' src/main/java/vectorregnum/core/effect/PersistentEffectLedger.java
+grep -qE 'vector_regnum_persistent_effects' src/main/java/vectorregnum/neoforge/effect/PersistentEffectSavedData.java
+grep -qE 'COLLAPSE_UNPAID' src/main/java/vectorregnum/neoforge/effect/PersistentEffectService.java
+grep -qE 'literal\("effect"\)' src/main/java/vectorregnum/neoforge/VectorRegnumCommands.java
+grep -qE 'literal\("status"\)' src/main/java/vectorregnum/neoforge/VectorRegnumCommands.java
 jq -e '.version >= 12' src/main/resources/assets/vector_regnum/guide/field_manual.json >/dev/null
-rg -q 'PERSISTENT_EFFECT_CHECKPOINT_READY' src/main/java/vectorregnum/neoforge/DevShowcaseController.java
-rg -q 'tickPending' src/main/java/vectorregnum/neoforge/NeoForgeVmService.java
-rg -q 'persistRegistration' src/test/java/vectorregnum/neoforge/effect/PersistentEffectSavedDataTest.java
-test "$(rg -c '^    public void ' src/main/java/vectorregnum/neoforge/gametest/Priority23GameTests.java)" -eq 7
-if rg -q 'ACTIVE_FORCES' src/main/java/vectorregnum/neoforge/NeoForgeVmService.java; then
+grep -qE 'PERSISTENT_EFFECT_CHECKPOINT_READY' src/main/java/vectorregnum/neoforge/DevShowcaseController.java
+grep -qE 'tickPending' src/main/java/vectorregnum/neoforge/NeoForgeVmService.java
+grep -qE 'persistRegistration' src/test/java/vectorregnum/neoforge/effect/PersistentEffectSavedDataTest.java
+test "$(grep -cE '^    public void ' src/main/java/vectorregnum/neoforge/gametest/Priority23GameTests.java)" -ge 14
+if grep -qE 'ACTIVE_FORCES' src/main/java/vectorregnum/neoforge/NeoForgeVmService.java; then
   echo 'Process-local continuing-force state remains in NeoForgeVmService.' >&2
   exit 1
 fi

@@ -16,8 +16,8 @@ class CircleEditorPhysicsPreviewTest {
             var preview = CircleEditorPhysicsPreview.of("VM_CHANNEL_WIDTH", numbers(Integer.toString(width)));
             assertTrue(preview.set());
             assertEquals(16 * width, preview.maxTransfer());
-            assertTrue(preview.narration().contains("shared across branches"));
-            assertTrue(preview.narration().contains("not measured flow"));
+            assertTrue(preview.narration().getString().contains("shared across branches"));
+            assertTrue(preview.narration().getString().contains("not measured flow"));
             for (int step = 1; step <= 8; step++) {
                 assertEquals(step <= width, preview.activeChannelStep(step));
                 assertTrue(CircleEditorPhysicsPreview.channelStepHeight(step) > step - 1);
@@ -37,10 +37,10 @@ class CircleEditorPhysicsPreviewTest {
     private static void checkProfile(String mode, String title, List<Integer> values, List<Integer> pixels) {
         var preview = CircleEditorPhysicsPreview.of("VM_FIELD_PROFILE", numbers(mode));
         assertTrue(preview.set());
-        assertEquals(title, preview.profileName());
+        assertEquals(title, preview.profileName().getString());
         assertEquals(values, preview.profileSamples());
         assertEquals(pixels, values.stream().map(CircleEditorPhysicsPreview::sampleHeight).toList());
-        assertTrue(preview.narration().contains("rim " + values.getLast() + " percent"));
+        assertTrue(preview.narration().getString().contains("rim " + values.getLast() + " percent"));
     }
 
     @Test
@@ -54,11 +54,23 @@ class CircleEditorPhysicsPreviewTest {
                 assertFalse(preview.set());
                 assertEquals(0, preview.maxTransfer());
                 assertTrue(preview.profileSamples().isEmpty());
-                assertTrue(preview.narration().contains("not set"));
+                assertTrue(preview.narration().getString().contains("not set"));
             }
         }
         assertFalse(CircleEditorPhysicsPreview.of("VM_FIELD_PROFILE", numbers("4")).set());
         assertNull(CircleEditorPhysicsPreview.of("VM_HEAT", numbers("1")));
+    }
+
+    @Test
+    void everyLineOfThePreviewBoxHasItsTextInBothLanguages() {
+        for (var id : List.of("VM_CHANNEL_WIDTH", "VM_FIELD_PROFILE")) {
+            for (int value = 0; value <= 3; value++) {
+                var preview = CircleEditorPhysicsPreview.of(id, numbers(Integer.toString(value)));
+                for (var line : List.of(preview.heading(), preview.narration(), preview.profileName())) {
+                    SigilPaletteTest.translated(line);
+                }
+            }
+        }
     }
 
     private static List<CircleValue> numbers(String value) { return List.of(new CircleValue.NumberValue(value)); }

@@ -1,0 +1,19 @@
+# The three robes in the last sun: starfall, rootbound, and emberglass on a stand
+at ruin
+camera 0 -2.2 6.4 -2.2 -78 2
+camera 8 -2.2 6.5 1.9 -98 2
+ready
+wait 2
+do build_ruin
+wait 3
+do setup
+say time set 12300
+do staffs
+do robes
+stand Dev 1.6 5 -1.9 98 2
+stand Mira 1.9 5 0.3 90 0
+ready
+wait 12
+roll 8
+cut
+still robes

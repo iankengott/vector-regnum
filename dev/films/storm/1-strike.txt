@@ -1,0 +1,22 @@
+# A thunderstorm. A strike hits the rod, runs down the copper and lights the lamps in the house.
+at storm
+ready
+# New land needs a moment, and nothing can be built before it is there
+wait 6
+do build_all
+do storm_night
+do dress
+stand Dev -4.5 0 -13.5 150 -12
+camera 0 -3 2.6 9.5 -177.5 -10.8
+camera 9 -1.8 3.2 3.4 -179.5 -14.1
+wait 13
+roll 9
+until 3.4
+# The top of the rod
+say summon lightning_bolt {x-8.5} {y+19} {z-22.5}
+until 5
+# Three times "Test passed" in the server log: the lamps are lit
+say execute if block {x+5} {y+4} {z-20} minecraft:redstone_lamp[lit=true]
+say execute if block {x+8} {y+4} {z-20} minecraft:redstone_lamp[lit=true]
+say execute if block {x+11} {y+4} {z-20} minecraft:redstone_lamp[lit=true]
+cut

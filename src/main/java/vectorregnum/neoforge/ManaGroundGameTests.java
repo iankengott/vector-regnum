@@ -162,6 +162,42 @@ public final class ManaGroundGameTests {
         t.succeed();
     }
 
+    /** The same four tiles, a second's work at once and one tick's part at a time. The log shows what one part costs. */
+    @GameTest(template = "empty", batch = "mana_ground_detour_parts")
+    public void detoursComeOutTheSameTickByTick(GameTestHelper t) {
+        var world = t.getLevel();
+        var at = Vec3.atCenterOf(t.absolutePos(new BlockPos(1, 1, 1)));
+        double slowest = 0;
+        int seconds = 0, whole = 0;
+        for (int run = 0; run < 8; run++) {
+            var once = new ManaGround();
+            var parts = new ManaGround();
+            for (int i = 0; i < 4; i++) for (var ground : new ManaGround[] {once, parts}) ground.change(world, at.add(i % 2 * 32, 0, i / 2 * 32));
+            for (whole = 1; whole <= 40; whole++) {
+                once.settle(once.at(world));
+                if (once.ready() == 4) break;
+            }
+            for (seconds = 1; seconds <= 60 && parts.ready() < 4; seconds++) {
+                var medium = parts.at(world);
+                for (int tick = 0; tick < ManaGround.TICKS; tick++) {
+                    int before = parts.ready();
+                    long start = System.nanoTime();
+                    parts.settleABit(medium);
+                    if (run >= 3) slowest = Math.max(slowest, (System.nanoTime() - start) / 1e6);
+                    t.assertTrue(parts.ready() <= before + 1, "one tile a tick at most");
+                }
+            }
+            t.assertTrue(once.ready() == 4 && parts.ready() == 4, "all four tiles both ways: " + once.ready() + ", " + parts.ready());
+            for (int x = -32; x < 64; x += 5) for (int y = -16; y < 32; y += 5) for (int z = -32; z < 64; z += 5) {
+                var point = at.add(x, y, z);
+                t.assertTrue(once.change(world, point).equals(parts.change(world, point))
+                        && java.util.Objects.equals(once.push(world, point), parts.push(world, point)), "the same detour at " + point);
+            }
+        }
+        LogUtils.getLogger().info("MANA_DETOUR_PARTS tiles=4 seconds_at_once={} seconds_in_parts={} slowest_tick_ms={}", whole, seconds - 1, slowest);
+        t.succeed();
+    }
+
     private static vectorregnum.core.vm2.Vector3 natural(net.minecraft.server.level.ServerLevel world, Vec3 at) {
         return AmbientManaWorld.regionalCurrent(world, at);
     }

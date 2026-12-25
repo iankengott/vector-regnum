@@ -100,8 +100,8 @@ The laws behind it, each in one class under `core/physics`:
 
 Energy that finds nothing to do becomes loose mana. Sudden energy spills where it was sent. The
 reserve of a lasting force, a barrier or a counterfield stays with the caster or device that
-feeds it and spills there when it ends. Time costs mana only where a spell holds
-something in place that gives nothing off.
+feeds it and spills there when it ends. Time costs mana only where a spell waits,
+holds something in place that gives nothing off, or states a `VM_DURATION`.
 
 ### What a cast passes through
 
@@ -229,6 +229,17 @@ reaches that part.
 - **Teleport** gives no motion. It stops the caster and pays the spatial price.
 - **A push inside an attack** is part of the strike's own energy and is not charged again.
 
+### Current, time and strain
+
+Three laws of the [beta](BETA_PHYSICS.md) let old things meet in new ways. None of them names a device.
+
+- **Current** runs from one block through everything connected that conducts, down to the earth. A pond, wet ground or a
+  copper line changes a lightning spell only by lying in its way.
+- **Local time** hurries or slows whatever is inside a field. A thing keeps its own speed, and its energy with it. Mana and
+  heat from outside keep the time of the world, so a hurried source gives nothing free.
+- **Strain** builds where heat, mana or a blow presses on one side of a block. Too much leaves cracks that stay and add up.
+  Water on hot stone needs no rule of its own.
+
 ### One mountainside or thirty scrolls
 
 Imagine a circle large enough to cover a mountainside. One section gathers
@@ -288,9 +299,9 @@ its leader. Multiple jumps in one cast stay disabled.
 
 A dedicated `VM_BEAM 40 → EXECUTE` circuit sends light along the caster's
 aim. On installed media the beam leaves vertically above the installation.
-Pay before release. Each emitted unit contributes one base mana plus the
-duration term for ten ticks per unit (up to 1,200 ticks), in addition to
-ordinary overhead; the quoted total includes caster modifiers and upkeep.
+Pay before release. Each emitted unit costs one mana, which covers the light
+for as long as it lasts, in addition to ordinary overhead. The quoted total
+includes caster modifiers and upkeep.
 The solver traces up to 24 blocks and 64 boundary steps.
 Entering air consumes one unit. Glass, ordinary ice and water consume two;
 refraction changes direction at the interface. The indices are 1 for air,
@@ -792,8 +803,8 @@ both passive world evolution and active spells under
 [Priority 32](../ROADMAP.md#priority-32-unified-mana-simulation-open).
 Carried stores participate even when nobody casts: actual potential and
 permeability determine transfer, and the same ledger accounts for
-depletion and redistribution. The carried-crystal proof and wider
-coupling remain open; the implemented copper trial below is narrower.
+depletion and redistribution. [Vials and cells](../ROADMAP.md#carried-mana)
+do this in ordinary play. The copper trial below is an older, narrower proof.
 
 **Energy and information have sources.** Account for mana drawn, transferred, stored, spent and lost. Charge for work, distance, duration, sensing, memory and computation. Recirculation cannot create energy. A target requires evidence such as line of sight, a sample, a signature, a prior link or a detection result. Respect occlusion and permissions. Track the reaction to applied force through recoil, an anchor or paid compensation.
 

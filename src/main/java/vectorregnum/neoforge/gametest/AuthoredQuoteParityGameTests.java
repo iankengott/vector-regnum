@@ -76,6 +76,8 @@ public final class AuthoredQuoteParityGameTests {
             t.assertTrue(CircleAuthoringService.place(p, 0, 1, "EXECUTE"), "release circle");
             t.assertTrue(CircleAuthoringService.quote(p, CastingMethod.BARE).isPresent(),
                     "a paid individual heat quote remains available");
+            t.assertTrue(CircleAuthoringService.quote(p, CastingMethod.RITUAL).isEmpty(),
+                    "a ritual quote without an offering says so and does not fail");
             t.assertTrue(CircleAuthoringService.cooperativeBaseline(p,
                     CircleAuthoringService.session(p).current(), false).isEmpty(), "no misleading quote for copies of heat");
             t.assertTrue(CooperativeRitualService.create(p, CooperativeRitual.Mode.REPLICATE,

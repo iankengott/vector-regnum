@@ -31,7 +31,7 @@ final class ClientSettledImpactAudio {
     static void start(SettledImpactPayload cue, SettledImpactVisualProfile.Path path) {
         var client = Minecraft.getInstance();
         if (!ready(client) || !client.level.dimension().location().equals(cue.dimension())) return;
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         var settings = ClientPresentationRuntime.accessibility();
         Vec3 ear = listener.getEyePosition();
         if (settings.audioIntensity() <= 0 || ACTIVE.containsKey(cue.instanceId())
@@ -85,7 +85,7 @@ final class ClientSettledImpactAudio {
             return;
         }
         if (ACTIVE.size() >= SpatialSpellAudio.IMPACT_MAX_ACTIVE || !nearPath(listener.getEyePosition(), stage.at(), end)) return;
-        ACTIVE.put(key, new Flight(cue, SettledImpactVisualProfile.path(cue), level.getGameTime(), Math.max(2, stage.ticks()), true));
+        ACTIVE.put(key, new Flight(cue, SettledImpactVisualProfile.path(cue), ClientClock.now(), Math.max(2, stage.ticks()), true));
         hear(client, cue, stage.at(), stage.at(), Phase.HAND);
     }
 
@@ -97,7 +97,7 @@ final class ClientSettledImpactAudio {
             clear();
             return;
         }
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         var pending = ACTIVE.values().iterator();
         while (pending.hasNext()) {
             var flight = pending.next();
@@ -245,7 +245,7 @@ final class ClientSettledImpactAudio {
                 stop();
                 return;
             }
-            long age = world.getGameTime() - flight.birth;
+            long age = ClientClock.now() - flight.birth;
             if (age < 0 || age >= flight.duration) stop();
             else update(client, age);
         }

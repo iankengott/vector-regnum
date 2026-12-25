@@ -66,7 +66,7 @@ public final class ManaFocusGameTests {
         }
         world.setBlockAndUpdate(support, Blocks.AMETHYST_BLOCK.defaultBlockState());
         var center = Vec3.atCenterOf(support).add(0, .5, 0);
-        clear(loose, center);
+        loose.emptyForTesting();
         for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) for (int z = -2; z <= 2; z++)
             loose.spill(center.add(8 * x, 8 * y, 8 * z), each);
         double filled = around(loose, center), burnedBefore = burned(loose, center), account = loose.accounted();
@@ -135,7 +135,7 @@ public final class ManaFocusGameTests {
         long shaded = loose.shaded();
         world.setBlockAndUpdate(target, Blocks.BLACK_CONCRETE.defaultBlockState());
         var center = Vec3.atCenterOf(middle);
-        clear(loose, center);
+        loose.emptyForTesting();
         var player = t.makeMockServerPlayerInLevel();
         loose.catchForTesting(player);
         player.setGameMode(GameType.SURVIVAL);
@@ -212,7 +212,7 @@ public final class ManaFocusGameTests {
         var wheat = support.offset(-5, 1, 0);
         world.setBlockAndUpdate(wheat.below(), Blocks.FARMLAND.defaultBlockState());
         world.setBlockAndUpdate(wheat, Blocks.WHEAT.defaultBlockState());
-        clear(loose, center);
+        loose.emptyForTesting();
         for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) for (int z = -2; z <= 2; z++)
             loose.spill(center.add(8 * x, 8 * y, 8 * z), each);
         var player = t.makeMockServerPlayerInLevel();
@@ -291,7 +291,7 @@ public final class ManaFocusGameTests {
         }
         world.setBlockAndUpdate(support, Blocks.AMETHYST_BLOCK.defaultBlockState());
         var center = Vec3.atCenterOf(support).add(0, .5, 0);
-        clear(loose, center);
+        loose.emptyForTesting();
         for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) for (int z = -2; z <= 2; z++)
             loose.spill(center.add(8 * x, 8 * y, 8 * z), each);
         double filled = around(loose, center), burnedBefore = burned(loose, center), account = loose.accounted();
@@ -366,7 +366,7 @@ public final class ManaFocusGameTests {
         for (var pos : BlockPos.betweenClosed(support.offset(-2, 0, -2), support.offset(2, 0, 2)))
             world.setBlockAndUpdate(pos, Blocks.AMETHYST_BLOCK.defaultBlockState());
         var center = Vec3.atCenterOf(support).add(0, .5, 0);
-        clear(loose, center);
+        loose.emptyForTesting();
         for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) for (int z = -2; z <= 2; z++)
             loose.spill(center.add(8 * x, 8 * y, 8 * z), each);
         double filled = around(loose, center);
@@ -486,8 +486,9 @@ public final class ManaFocusGameTests {
 
     /** Stock of the cubes this trial can reach. Vessels elsewhere in the test world keep leaking meanwhile. */
     /**
-     * The whole dimension's account is exact. The place itself may gain a little: at the limit of cubes the
-     * thinnest ones, left by other tests far away, are folded into their nearest neighbour, which may be here.
+     * The whole dimension's account is exact. The place itself may gain a little from vessels leaking elsewhere.
+     * Each trial begins without the spills of earlier ones: at the limit of cubes the thinnest of those would be
+     * folded into their nearest neighbour, which may be here.
      */
     private static void accounts(GameTestHelper t, double missing, double gainedHere) {
         t.assertTrue(Math.abs(missing) < .01, "no mana is lost or made: " + missing);

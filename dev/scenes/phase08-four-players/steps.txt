@@ -1,0 +1,196 @@
+size 854 480
+players 4
+# Four real clients: everyone casts at everyone, one is cut off in the middle of a cast and comes back, then a busy minute.
+server function scene:setup
+wait 3
+use
+mate use
+kin use
+sage use
+wait .3
+use
+mate use
+kin use
+sage use
+wait .3
+use
+mate use
+kin use
+sage use
+wait .3
+use
+mate use
+kin use
+sage use
+wait .3
+use
+mate use
+kin use
+sage use
+wait .3
+wait 1
+server function scene:open
+wait .5
+server data get entity @a[name=Sage,limit=1] "neoforge:attachments"."vector_regnum:mana_capacity"
+answer 1500.0d
+server function scene:circles
+wait 1
+server neoforge tps
+answer Overall
+# All four on the same tick
+server function scene:go
+wait 1.2
+shot all-dev
+mate shot all-mate
+kin shot all-kin
+sage shot all-sage
+wait 3
+server data get entity @a[name=Dev,limit=1] Health
+answer has the following
+server data get entity @a[name=Mate,limit=1] Health
+answer has the following
+server data get entity @a[name=Kin,limit=1] Health
+answer has the following
+server data get entity @a[name=Sage,limit=1] Health
+answer has the following
+server data get entity @a[name=Dev,limit=1] "neoforge:attachments"."vector_regnum:mana"
+answer has the following
+server data get entity @a[name=Mate,limit=1] "neoforge:attachments"."vector_regnum:mana"
+answer has the following
+server data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:mana"
+answer has the following
+server data get entity @a[name=Sage,limit=1] "neoforge:attachments"."vector_regnum:mana"
+answer has the following
+server execute if entity @a[name=Dev,nbt=!{Health:20.0f}] if entity @a[name=Mate,nbt=!{Health:20.0f}] if entity @a[name=Kin,nbt=!{Health:20.0f}] if entity @a[name=Sage,nbt=!{Health:20.0f}]
+answer Test passed
+server function scene:heal
+server function scene:home
+wait 1
+# A barrier only one of them wears, seen by the rest, takes a blow
+server function scene:kin_barrier
+wait 3
+shot shell-dev
+mate shot shell-mate
+server function scene:sage_at_kin
+wait 3
+sage shot shell-hit-sage
+server data get entity @a[name=Kin,limit=1] Health
+answer has the following
+# Kin is cut off in the middle of a cast
+server function scene:heal
+server execute as @a[name=Kin] at @s run vectorregnum circle cast
+keep data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:natural_element"
+keep data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:mana_capacity"
+keep data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:authored_circle"
+keep data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:channel"
+keep data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:player_data_schema"
+leave kin
+wait 2
+server function scene:go
+wait 3
+shot without-kin
+server list
+answer 3 of
+rejoin kin
+# The test server puts everybody who joins in creative mode
+server gamemode survival @a
+same data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:natural_element"
+same data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:mana_capacity"
+same data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:authored_circle"
+same data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:channel"
+same data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:player_data_schema"
+server data get entity @a[name=Kin,limit=1] "neoforge:attachments"."vector_regnum:mana"
+answer has the following
+server list
+answer 4 of
+server function scene:home
+kin key F1
+wait 1
+kin shot back-kin
+mate shot back-mate
+server function scene:circles
+# A busy minute
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server function scene:heal
+server function scene:home
+server function scene:go
+wait 1
+server function scene:go
+wait 3.5
+server neoforge tps
+answer Overall
+shot end-dev
+kin shot end-kin
+server data get entity @a[name=Dev,limit=1] Health
+answer has the following
+server data get entity @a[name=Mate,limit=1] Health
+answer has the following
+server data get entity @a[name=Kin,limit=1] Health
+answer has the following
+server data get entity @a[name=Sage,limit=1] Health
+answer has the following

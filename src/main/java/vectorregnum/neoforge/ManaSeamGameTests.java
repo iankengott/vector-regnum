@@ -17,7 +17,7 @@ import vectorregnum.core.physics.Energy;
 import vectorregnum.core.physics.LooseManaPockets.Cell;
 import vectorregnum.neoforge.presentation.WorldSignPayload;
 
-/** Obsidian holds ordinary mana for good, seeps under extreme pressure without breaking, and closes again. */
+/** Obsidian holds ordinary mana for good, seeps under extreme pressure and closes again. Far more pressure breaks it. */
 @GameTestHolder("vector_regnum")
 @PrefixGameTestTemplate(false)
 public final class ManaSeamGameTests {
@@ -78,11 +78,12 @@ public final class ManaSeamGameTests {
             most[3] = Math.max(most[3], below(loose, support, lined ? 2 : 1));
         });
         t.runAfterDelay(300, () -> {
-            var inside = loose.inBlock(support);
-            boolean intact = blocks.stream().allMatch(pos -> world.getBlockState(pos).is(Blocks.OBSIDIAN));
+            var broken = blocks.stream().filter(pos -> !world.getBlockState(pos).is(Blocks.OBSIDIAN)).toList();
+            double inside = broken.contains(support) ? 0 : loose.inBlock(support);
+            double reached = broken.stream().mapToDouble(pos -> Math.sqrt(pos.distSqr(support))).max().orElse(0);
             boolean over = loose.seeping().isEmpty();
-            LogUtils.getLogger().info("MANA_SEAM lined={} pressure={} strength={} seeping={} below={} field_ticks={} closed_again={}",
-                    lined, most[0], most[1], most[2], most[3], acted[0], over);
+            LogUtils.getLogger().info("MANA_SEAM lined={} pressure={} strength={} seeping={} below={} field_ticks={} closed_again={} broken={} within={}",
+                    lined, most[0], most[1], most[2], most[3], acted[0], over, broken.size(), reached);
             for (var pos : blocks) {
                 world.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 if (lined) world.setBlock(pos.below(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -98,7 +99,10 @@ public final class ManaSeamGameTests {
                     && Math.abs(sign.at().x - center.x) <= REACH && Math.abs(sign.at().z - center.z) <= REACH, "at the underside of the floor: " + sign);
             t.assertTrue(acted[0] > 60, "the field acted");
             t.assertTrue(most[0] > OBSIDIAN + 4, "the ball presses harder than obsidian holds: " + most[0]);
-            t.assertTrue(intact && inside == 0, "no block breaks, and none keeps mana: " + inside);
+            t.assertTrue(inside == 0, "no block keeps mana: " + inside);
+            // One layer cracks where the ball presses on it with more than obsidian bears, and nowhere else.
+            double bears = vectorregnum.core.physics.BlockStress.limit(Energy.Material.OBSIDIAN, 0);
+            t.assertTrue(broken.isEmpty() || !lined && most[0] > bears && reached <= 4, "only the ball breaks the floor: " + broken.size() + " within " + reached);
             t.assertTrue(over, "it closes again");
             // The ball warms or chills the floor, so its limit moves a little.
             if (lined) t.assertTrue(most[1] > 200 && most[2] == 0 && most[3] < .01, "the lining holds it: " + most[1] + ", " + most[3]);

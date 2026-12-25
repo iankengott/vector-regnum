@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "entries": [
+    "vector_regnum:scrolls_village",
+    "vector_regnum:scrolls_temple",
+    "vector_regnum:scrolls_ancient_city"
+  ]
+}

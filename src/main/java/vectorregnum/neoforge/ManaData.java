@@ -98,6 +98,25 @@ public final class ManaData {
         return true;
     }
 
+    /** Room from an iron shard. The body remembers it, and holds mana less quietly for it. */
+    public static boolean growIron(ServerPlayer player, double amount) {
+        double before = capacity(player);
+        if (!growCapacity(player, amount)) return false;
+        player.setData(PlayerAttachmentContent.IRON_CAPACITY, ironCapacity(player) + capacity(player) - before);
+        return true;
+    }
+
+    /** Room that iron gave. Reading it stores nothing on a player who never used iron. */
+    public static double ironCapacity(ServerPlayer player) {
+        double value = player.getExistingData(PlayerAttachmentContent.IRON_CAPACITY).orElse(0.0);
+        return value > 0 ? Math.min(value, MAX_CAPACITY) : 0;
+    }
+
+    /** See {@link vectorregnum.core.physics.HeldMana#quality}. */
+    public static double quality(ServerPlayer player) {
+        return vectorregnum.core.physics.HeldMana.quality(capacity(player), ironCapacity(player));
+    }
+
     public static ManaAffinity channelAffinity(ServerPlayer player) {
         String value = player.getData(PlayerAttachmentContent.MANA_AFFINITY);
         ManaAffinity parsed = ManaAffinity.fromId(value).orElse(null);

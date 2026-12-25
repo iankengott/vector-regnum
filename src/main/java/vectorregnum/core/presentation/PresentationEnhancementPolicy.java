@@ -2,11 +2,10 @@ package vectorregnum.core.presentation;
 
 import java.util.Set;
 
-/** Pure policy gate for optional renderer features. Built-in truth cues bypass this gate. */
-public record PresentationEnhancementPolicy(boolean particles, boolean deferredLights,
-        boolean postProcessing) {
+/** Pure policy gate for optional renderer features. Built-in truth cues bypass this gate. No feature may change the whole picture. */
+public record PresentationEnhancementPolicy(boolean particles, boolean deferredLights) {
     public static final PresentationEnhancementPolicy DISABLED =
-            new PresentationEnhancementPolicy(false, false, false);
+            new PresentationEnhancementPolicy(false, false);
 
     public static PresentationEnhancementPolicy select(PresentationModulePlan plan,
             PresentationLod lod, PresentationAccessibility accessibility) {
@@ -32,11 +31,6 @@ public record PresentationEnhancementPolicy(boolean particles, boolean deferredL
                         || modules.contains(PresentationModuleKind.SURFACE)
                         || modules.contains(PresentationModuleKind.VOLUME));
         boolean lights = modules.contains(PresentationModuleKind.DEFERRED_LIGHT);
-        boolean post = lod.screenLayers()
-                && !accessibility.photosensitive()
-                && accessibility.flashIntensity() > 0.0
-                && (modules.contains(PresentationModuleKind.POST_PROCESS)
-                        || modules.contains(PresentationModuleKind.FRAMEBUFFER));
-        return new PresentationEnhancementPolicy(particles, lights, post);
+        return new PresentationEnhancementPolicy(particles, lights);
     }
 }

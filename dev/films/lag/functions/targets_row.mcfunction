@@ -1,0 +1,16 @@
+# Five groups in front of the stones. The middle one stands firm, the others can be thrown
+summon husk ~12.5 ~ ~22.5 {Tags:["mark"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[128.05f,0f],Health:500f,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.knockback_resistance",base:1}]}
+summon husk ~14 ~ ~23.6 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[128.05f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~11.1 ~ ~23.4 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[128.05f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~6.5 ~ ~24.5 {Tags:["mark"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[153.43f,0f],Health:500f,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.knockback_resistance",base:1}]}
+summon husk ~8 ~ ~25.6 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[153.43f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~5.1 ~ ~25.4 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[153.43f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~0.5 ~ ~25.5 {Tags:["mark"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[-177.61f,0f],Health:500f,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.knockback_resistance",base:1}]}
+summon husk ~2 ~ ~26.6 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[-177.61f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-0.9 ~ ~26.4 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[-177.61f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-5.5 ~ ~24.5 {Tags:["mark"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[-149.42f,0f],Health:500f,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.knockback_resistance",base:1}]}
+summon husk ~-4 ~ ~25.6 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[-149.42f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-6.9 ~ ~25.4 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[-149.42f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-11.5 ~ ~22.5 {Tags:["mark"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[-125.75f,0f],Health:500f,attributes:[{id:"minecraft:generic.max_health",base:500},{id:"minecraft:generic.knockback_resistance",base:1}]}
+summon husk ~-10 ~ ~23.6 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[-125.75f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-12.9 ~ ~23.4 {Tags:["mark"],Silent:1b,PersistenceRequired:1b,Rotation:[-125.75f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}

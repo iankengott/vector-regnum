@@ -1,0 +1,20 @@
+# The still: every machine in one picture
+at workshop
+say time set 14500
+say weather clear
+do land
+wait 7
+do build_workshop
+stand Dev 3.4 0 8.7 170 15
+stand Mira 17.2 0 2.6 45 -5
+camera 0 5.6 2.6 -5.2 -8 1
+camera 3 5.6 2.6 -5.0 -8 1
+ready
+wait 9
+do fridge_on
+do furnace_on
+do lamp_on
+wait 13
+do lift_on
+wait 1.6
+still machines

@@ -29,9 +29,7 @@ public final class LibraryDesignAccess {
     static boolean castCurrent(ServerPlayer player, SpellDefinition spell) {
         MagicCircle draft = CircleAuthoringService.session(player).current();
         if (!matchesDesign(draft, spell)) {
-            player.sendSystemMessage(Component.literal(
-                    "Your draft does not match " + spell.title()
-                            + ". Copy or author the design first. Cast edited designs with /vectorregnum circle cast.")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.library.draft_mismatch", spell.title())
                     .withStyle(ChatFormatting.YELLOW), false);
             return false;
         }
@@ -43,7 +41,7 @@ public final class LibraryDesignAccess {
                 return false;
             }
         } catch (SemanticSpellExecutor.ExecutionRejection rejection) {
-            player.sendSystemMessage(Component.literal(rejection.getMessage())
+            player.sendSystemMessage(rejection.component().copy()
                     .withStyle(ChatFormatting.YELLOW), true);
             return false;
         }

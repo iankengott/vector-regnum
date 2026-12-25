@@ -54,6 +54,11 @@ neoForge {
             type = "gameTestServer"
             gameDirectory = file(providers.gradleProperty("vector_regnum_gametest_game_dir")
                     .orElse("run/gametest").get())
+            // Only the load test then, which takes minutes and stays out of the ordinary suite.
+            if (providers.gradleProperty("vector_regnum_load_test").orElse("false").get().toBoolean()) {
+                systemProperty "neoforge.enabledGameTestNamespaces", "vector_regnum_load_trial"
+                systemProperty "vector_regnum.loadTicks", providers.gradleProperty("vector_regnum_load_ticks").orElse("600").get()
+            }
         }
     }
 

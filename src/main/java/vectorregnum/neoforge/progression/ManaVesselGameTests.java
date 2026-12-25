@@ -242,6 +242,35 @@ public final class ManaVesselGameTests {
         return held;
     }
 
+    /** Crystals side by side share what the ley brings. That changes how fast a charge grows, not what it holds. */
+    @GameTest(template = "empty", batch = "vessel_neighbor")
+    public void aNeighborCrystalLeavesAStartedChargeAlone(GameTestHelper t) {
+        var world = t.getLevel();
+        var pos = t.absolutePos(CELL);
+        var beside = pos.east(2);
+        var center = Vec3.atCenterOf(pos);
+        var loose = LooseMana.get(world);
+        world.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        var empty = ProgressionContent.MANA_CRYSTAL_NODE.get().defaultBlockState().setValue(ManaCrystalNodeBlock.CHARGE, 0);
+        world.setBlockAndUpdate(pos, empty);
+        var crystal = (ManaCrystalNodeBlockEntity) world.getBlockEntity(pos);
+        loose.spill(center, 4000);
+        // Another test may have left a little here.
+        double spilled = loose.at(center), ley = loose.fromLey(), shone = loose.shone();
+        for (int turn = 0; turn < 12; turn++) {
+            boolean shared = turn / 3 % 2 == 1;
+            world.setBlockAndUpdate(beside, shared ? empty : Blocks.AIR.defaultBlockState());
+            world.getBlockState(pos).tick(world, pos, world.random);
+            double held = ManaSourceGrowthRules.mana(crystal.sourceState(world.getBlockState(pos)),
+                    new ManaSourceGrowthRules.Environment(true, true, shared ? 1 : 0));
+            near(t, held, loose.fromLey() - ley + spilled - loose.at(center) - (loose.shone() - shone), "turn " + turn);
+        }
+        t.assertTrue(crystal.sourceState(world.getBlockState(pos)).rechargeProgressTicks() > 0, "a charge has begun");
+        loose.take(center, loose.at(center));
+        for (var used : List.of(pos, beside, pos.below())) world.setBlockAndUpdate(used, Blocks.AIR.defaultBlockState());
+        t.succeed();
+    }
+
     @GameTest(template = "empty", batch = "vessel_destroyed")
     public void destroyedItemReturnsItsMana(GameTestHelper t) {
         var world = t.getLevel();

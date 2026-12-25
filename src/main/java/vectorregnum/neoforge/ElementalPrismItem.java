@@ -129,6 +129,7 @@ public final class ElementalPrismItem extends Item {
                 case HEAT -> elements.add(Element.FIRE);
                 case PUMP -> elements.add(Element.ICE);
                 case BEAM, RADIATE -> elements.add(Element.LIGHT);
+                case CURRENT, DYNAMO -> elements.add(Element.LIGHTNING);
                 default -> { }
             }
         }

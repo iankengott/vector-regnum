@@ -5,6 +5,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -15,6 +16,7 @@ import vectorregnum.neoforge.CastingResourceService;
 import vectorregnum.core.casting.ResourceEscrow;
 import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.PlayerAttachmentContent;
+import vectorregnum.neoforge.PlayerText;
 import vectorregnum.neoforge.VectorRegnumMod;
 import vectorregnum.core.Element;
 import vectorregnum.neoforge.api.v1.VectorRegnumApi;
@@ -122,41 +124,54 @@ public final class MultiplayerLifecycleService {
 
     private static int claim(CommandSourceStack source) {
         ServerPlayer player = source.getPlayer();
-        if (player == null) return reject(source, "A player must create a claim");
+        if (player == null) return reject(source, "create_needs_player");
         ServerLevel world = player.serverLevel();
         ClaimLedger.Change change = claims(world).claim(key(world, player.blockPosition()),
                 player.getUUID(), "", ClaimLedger.Access.OWNER_ONLY);
         if (change.accepted()) ClaimSavedData.get(world).replace(change.ledger());
-        player.sendSystemMessage(Component.literal(change.message()).withStyle(change.accepted()
+        player.sendSystemMessage(PlayerText.of(change.message()).copy().withStyle(change.accepted()
                 ? ChatFormatting.GREEN : ChatFormatting.RED));
         return change.accepted() ? 1 : 0;
     }
 
     private static int release(CommandSourceStack source) {
         ServerPlayer player = source.getPlayer();
-        if (player == null) return reject(source, "A player must release a claim");
+        if (player == null) return reject(source, "release_needs_player");
         ServerLevel world = player.serverLevel();
         ClaimLedger.Change change = claims(world).release(key(world, player.blockPosition()),
                 player.getUUID(), source.hasPermission(2));
         if (change.accepted()) ClaimSavedData.get(world).replace(change.ledger());
-        player.sendSystemMessage(Component.literal(change.message()).withStyle(change.accepted()
+        player.sendSystemMessage(PlayerText.of(change.message()).copy().withStyle(change.accepted()
                 ? ChatFormatting.GREEN : ChatFormatting.RED));
         return change.accepted() ? 1 : 0;
     }
 
     private static int status(CommandSourceStack source) {
         ServerPlayer player = source.getPlayer();
-        if (player == null) return reject(source, "A player is required");
+        if (player == null) return reject(source, "player_required");
         ServerLevel world = player.serverLevel();
         var claim = claims(world).at(key(world, player.blockPosition()));
-        String description = claim.map(value -> "Protected from mob griefing • owner " + value.owner())
-                .orElse("This chunk is unclaimed");
-        player.sendSystemMessage(Component.literal(description).withStyle(ChatFormatting.AQUA));
+        var description = claim.map(value -> said("protected", name(world, value.owner())))
+                .orElseGet(() -> said("unclaimed"));
+        player.sendSystemMessage(description.withStyle(ChatFormatting.AQUA));
         return 1;
     }
 
-    private static int reject(CommandSourceStack source, String message) {
-        source.sendFailure(Component.literal(message));
+    /** The name the server last knew the owner by, or the id if they never joined. */
+    private static String name(ServerLevel world, java.util.UUID owner) {
+        var online = world.getServer().getPlayerList().getPlayer(owner);
+        if (online != null) return online.getGameProfile().getName();
+        var known = world.getServer().getProfileCache();
+        return known == null ? owner.toString()
+                : known.get(owner).map(com.mojang.authlib.GameProfile::getName).orElse(owner.toString());
+    }
+
+    private static MutableComponent said(String key, Object... values) {
+        return Component.translatable("message.vector_regnum.claim." + key, values);
+    }
+
+    private static int reject(CommandSourceStack source, String key) {
+        source.sendFailure(said(key));
         return 0;
     }
 }

@@ -1,0 +1,24 @@
+# Past the fridge, the furnace, the lamp and the lift. Water freezes near second 2, iron is done near second 4.
+at workshop
+say time set 14500
+say weather clear
+do land
+wait 7
+do build_workshop
+stand Dev 3.4 0 8.7 170 15
+stand Mira 17.2 0 2.6 45 -5
+camera 0 1.6 1.75 2.4 8 8
+camera 4.5 4.7 1.75 2.2 -8 7
+camera 10 8.2 2.0 -2.2 -32 -3
+ready
+wait 9
+do fridge_on
+wait 7.5
+do lift_on
+wait 0.6
+do furnace_on
+wait 0.4
+roll 10
+until 5
+do lamp_on
+until 10

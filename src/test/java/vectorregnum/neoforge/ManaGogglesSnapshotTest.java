@@ -1,5 +1,6 @@
 package vectorregnum.neoforge;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -18,6 +19,40 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 class ManaGogglesSnapshotTest {
+    @Test
+    void framesAreTheSameExactlyWhenTheirBytesAre() {
+        var plain = frame(BlockPos.ZERO,.5,.4,false);
+        assertTrue(plain.sameOnWire(frame(BlockPos.ZERO,.5001,.4001,false)), "too small a change for the wire");
+        assertArrayEquals(bytes(plain),bytes(frame(BlockPos.ZERO,.5001,.4001,false)));
+        for (var other : List.of(frame(BlockPos.ZERO.above(),.5,.4,false),frame(BlockPos.ZERO,.6,.4,false),
+                frame(BlockPos.ZERO,.5,-.4,false),frame(BlockPos.ZERO,.5,.4,true))) {
+            assertFalse(plain.sameOnWire(other));
+            assertFalse(java.util.Arrays.equals(bytes(plain),bytes(other)));
+        }
+        var clear = new ManaGogglesSight.Snapshot(Level.OVERWORLD.location(),BlockPos.ZERO,BlockPos.ZERO,
+                ManaGogglesSight.Mode.COARSE,Vec3.ZERO,true,List.of());
+        assertFalse(plain.sameOnWire(clear));
+        assertFalse(clear.sameOnWire(plain));
+    }
+
+    private static ManaGogglesSight.Snapshot frame(BlockPos at, double density, double flow, boolean second) {
+        var mode = ManaGogglesSight.Mode.COARSE;
+        var cells = new ArrayList<>(Collections.nCopies(mode.cellCount(), ManaGogglesSight.Cell.VOID));
+        cells.set(0, new ManaGogglesSight.Cell(true,density,new Vec3(flow,-flow,0)));
+        if (second) cells.set(1, new ManaGogglesSight.Cell(true,0,Vec3.ZERO));
+        return new ManaGogglesSight.Snapshot(Level.OVERWORLD.location(),at,at,mode,Vec3.ZERO,false,cells);
+    }
+
+    private static byte[] bytes(ManaGogglesSight.Snapshot frame) {
+        var buf = buffer();
+        try {
+            ManaGogglesSight.Snapshot.CODEC.encode(buf,frame);
+            var bytes = new byte[buf.readableBytes()];
+            buf.readBytes(bytes);
+            return bytes;
+        } finally { buf.release(); }
+    }
+
     @Test
     void wireCarriesSignedVectorsMasksAndCanonicalScaleWithoutSourceData() {
         for (var mode : ManaGogglesSight.Mode.values()) {

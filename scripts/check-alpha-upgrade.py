@@ -70,6 +70,27 @@ def snapshot(folder):
     return {"inventory": player[b"Inventory"], "identity": player[b"UUID"], **attachments, **saved}
 
 
+EXPECTED = {f"vector_regnum:{name}" for name in ("mana", "mana_capacity", "player_data_schema")}
+
+
+def number(fields, name):
+    tag = fields[f"vector_regnum:{name}"]
+    return struct.unpack({3: ">i", 6: ">d"}[tag.kind], tag.payload)[0]
+
+
+def expected_changes(original, current, held):
+    """The one-time shard upgrade, and the mana that a player gives off while online. Returns those seconds."""
+    if number(original, "player_data_schema") != 3 or number(current, "player_data_schema") != 4:
+        raise ValueError("Expected data schema 3 to become 4")
+    if number(current, "mana_capacity") != 3 * number(original, "mana_capacity"):
+        raise ValueError("Capacity must triple exactly once")
+    # HeldMana: m / 40,000 x (1 + (m / 2,000)^2) a second. Each login lasts about 30 seconds.
+    seconds = (held - number(current, "mana")) / (held / 40_000 * (1 + (held / 2_000) ** 2))
+    if not 20 <= seconds <= 60:
+        raise ValueError(f"Held mana went from {held} to {number(current, 'mana')}, which is not 20 to 60 seconds of glow")
+    return seconds
+
+
 def check(trial):
     original = snapshot(trial / "before")
     if (len(original) != 18 or len(original["inventory"].payload) != 18
@@ -79,15 +100,19 @@ def check(trial):
             or len(original["vector_regnum_spell_claims"].payload[b"claims"].payload) != 3
             or original["vector_regnum_persistent_effects"].payload[b"effects"].payload):
         raise ValueError("Expected September player, two claims and empty effects")
+    held = number(original, "mana")
     for stage in ("upgrade", "restart"):
         current = snapshot(trial / stage)
-        changed = sorted(key for key in original if current.get(key) != original[key])
+        seconds = expected_changes(original, current, held)
+        held = number(current, "mana")
+        changed = sorted(key for key in original if key not in EXPECTED and current.get(key) != original[key])
         if changed:
             raise ValueError(f"{stage} changed {changed}")
         added = sorted(current.keys() - original.keys())
         if added:
             print(f"{stage}: additional fields {added}")
-        print(f"{stage}: preserved {len(original)} fields including inventory, attachments and world data")
+        print(f"{stage}: capacity tripled once, schema 4, and {seconds:.0f} seconds of glow left the held mana")
+        print(f"{stage}: preserved the other {len(original) - len(EXPECTED)} fields including inventory, attachments and world data")
 
 
 if __name__ == "__main__":

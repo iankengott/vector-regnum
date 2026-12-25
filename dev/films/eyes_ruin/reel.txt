@@ -1,0 +1,6 @@
+# Through the eyes of a caster who whirls a horde at the ruin
+actors
+seed 6
+eyes 70
+like grand
+place ruin 480 97 -992

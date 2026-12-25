@@ -19,7 +19,7 @@ import vectorregnum.core.casting.CastingType;
 /**
  * The fingers of a player. A resource pack such as Fingers, loaded by Entity Model Features, hangs them on the arm as
  * parts with plain names, and those are bent as they are. Without one, a hand of our own takes the place of the
- * plain arm while it casts or wears rings. It uses the same names, the same hinges and the player's own skin.
+ * plain arm while it casts or wears rings or gloves. It uses the same names, the same hinges and the player's own skin.
  */
 final class Fingers {
     static final int THUMB = 0, INDEX = 1, MIDDLE = 2, RING = 3, PINKY = 4;
@@ -130,11 +130,12 @@ final class Fingers {
 
     /** Poses both hands of a player. This runs for every player drawn, because they all share one model. */
     static void pose(PlayerModel<?> model, Player player, CastingGestures.Pose pose) {
-        boolean ring = Channels.of(player).worn().getItem() instanceof CastingRingItem;
+        var worn = Channels.of(player).worn().getItem();
+        boolean ring = worn instanceof CastingRingItem, gloves = worn instanceof CastingGlovesItem;
         for (var side : HumanoidArm.values()) {
             boolean right = side == HumanoidArm.RIGHT, casts = pose != null && pose.up() > 0 && pose.arm() == side;
             var arm = right ? model.rightArm : model.leftArm;
-            var shape = casts ? LOOSE.to(shape(pose), pose.up()) : ring && side == CastingGestures.arm(player, CastingType.FINGER) ? LOOSE : null;
+            var shape = casts ? LOOSE.to(shape(pose), pose.up()) : gloves || ring && side == CastingGestures.arm(player, CastingType.FINGER) ? LOOSE : null;
             // Whoever carries something closes the hand around it.
             var holds = side == player.getMainArm() ? player.getMainHandItem() : player.getOffhandItem();
             if (!casts && shape != null && !holds.isEmpty()) shape = HELD;

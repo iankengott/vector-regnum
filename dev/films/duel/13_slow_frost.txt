@@ -1,0 +1,36 @@
+# The ice page of nineteen circles writes itself at a quarter of the speed, then goes off over the water. The camera counts game time
+at duel
+camera 0 -5.8 3.2 -9 -60 1.5
+camera 2.4 -5.4 3.1 -8.8 -60 1
+camera 7 -6 3.4 -9.2 -60 2
+camera 9 -6.8 3.8 -9.8 -60 3
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_islet
+stand Dev 0.5 0 -5.5 -69.44 30
+room Dev 8
+do frost {who:"Dev"}
+do thick_staff {who:"Dev"}
+stand Dev 0.5 0 -5.5 -69.44 -3
+stand Mira 0.5 0 14.5 180 0
+as Dev vectorregnum circle compile
+as Dev vectorregnum circle quote bare
+ready
+wait 16
+say tick rate 5
+wait .6
+roll 24
+until .4
+as Dev vectorregnum circle show
+until 10
+say tick rate 20
+stand Dev 0.5 0 -5.5 -69.44 5.25
+do cast {who:"Dev"}
+until 14.55
+say tick rate 5
+cut
+say tick rate 20

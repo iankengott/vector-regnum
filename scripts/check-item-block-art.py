@@ -82,7 +82,7 @@ def bounded_vector(data, n, minimum, maximum):
 
 
 # Vanilla string and ingots are flat, and so are these on purpose.
-FLAT_ITEMS = {"mana_thread", "alloy_ingot", "casting_ring", "linked_rings", "casting_gloves", "casting_orb"}
+FLAT_ITEMS = {"mana_thread", "alloy_ingot", "iron_shard"}
 
 
 def fits_after_rotation(start, end, rotation):

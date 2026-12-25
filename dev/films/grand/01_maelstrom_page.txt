@@ -1,0 +1,29 @@
+# One caster alone with a horde writes a page of 245 sigils, at a quarter of the speed. The camera counts game time
+at ruin
+camera 0 1.9 7.8 4 172 2
+camera 2.5 1.0 8.1 3.7 177 0
+ready
+wait 2
+say tick rate 20
+do build_ruin
+wait 3
+do setup
+do clean
+say time set 13300
+stand Dev 0.5 5 0.5 180 30
+room Dev 14
+do maelstrom {who:"Dev"}
+do thick_staff {who:"Dev"}
+do horde
+stand Dev 0.5 5 0.5 180 -12
+as Dev vectorregnum circle compile
+as Dev vectorregnum circle quote bare
+ready
+wait 16
+say tick rate 5
+wait .6
+roll 9.5
+until .3
+as Dev vectorregnum circle show
+cut
+say tick rate 20

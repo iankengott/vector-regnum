@@ -30,6 +30,7 @@ import vectorregnum.core.ritual.RitualCostAllocator;
 import vectorregnum.neoforge.CastingResourceService;
 import vectorregnum.neoforge.CircleAuthoringService;
 import vectorregnum.neoforge.NeoForgeVmService;
+import vectorregnum.neoforge.PlayerText;
 import vectorregnum.neoforge.VectorRegnumMod;
 import vectorregnum.neoforge.effect.PersistentEffectService;
 
@@ -54,14 +55,14 @@ public final class CooperativeRitualService {
         }
         double jump = CircleAuthoringService.cooperativeJump(leader, circle);
         if (!Double.isFinite(jump)) {
-            reject(leader, "Aim at a clear landing first, so everyone can see what the jump costs");
+            reject(leader, Component.translatable("message.vector_regnum.ritual.aim_first"));
             return Optional.empty();
         }
         MinecraftServer server = server(leader);
         CooperativeRitualSavedData data = data(server);
         CooperativeRitualLedger ledger = pruneTerminalForCapacity(data.ledger(), server);
         if (ledger.activeForLeader(leader.getUUID()) >= CooperativeRitual.MAX_ACTIVE_PER_LEADER) {
-            reject(leader, "You already own the maximum number of active ritual proposals");
+            reject(leader, Component.translatable("message.vector_regnum.ritual.max_active"));
             return Optional.empty();
         }
         long now = leader.serverLevel().getGameTime();
@@ -71,16 +72,15 @@ public final class CooperativeRitualService {
                 now + APPROVAL_WINDOW_TICKS, leaderTerms);
         persist(data, ledger.put(ritual).ledger(), server);
         sendTerms(leader, ritual, ritual.participant(leader.getUUID()),
-                "Created cooperative ritual " + shortId(ritual.ritualId()));
+                Component.translatable("message.vector_regnum.ritual.created", shortId(ritual.ritualId())));
         // The leader has to choose shares, so say what one execution takes before any discount.
         var each = circle.linework().apply(SpatialCost.add(CastingResourceService.policy()
                 .quote(CastingMethod.BARE, price.orElseThrow()), jump + CircleAuthoringService.cooperativeStrike(leader, circle))).finalCost();
-        leader.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                        "Before reagents, one cast takes %.2f μ plus %.2f μ upkeep%s", each.mana(), each.upkeep(),
-                        jump > 0 ? " for a jump to where you aim now" : ""))
+        leader.sendSystemMessage(Component.translatable("message.vector_regnum.ritual.price",
+                        String.format(Locale.ROOT, "%.2f", each.mana()), String.format(Locale.ROOT, "%.2f", each.upkeep()))
+                        .append(jump > 0 ? Component.translatable("message.vector_regnum.ritual.price_jump") : Component.empty())
                 .withStyle(ChatFormatting.AQUA), false);
-        leader.sendSystemMessage(Component.literal("Approve your own exact commitment with /vectorregnum ritual approve "
-                        + shortId(ritual.ritualId()))
+        leader.sendSystemMessage(Component.translatable("message.vector_regnum.ritual.approve_own", shortId(ritual.ritualId()))
                 .withStyle(ChatFormatting.GOLD), false);
         audit("RITUAL_CREATED", ritual, "mode=" + mode.stableId());
         return Optional.of(ritual);
@@ -90,54 +90,52 @@ public final class CooperativeRitualService {
             CooperativeRitual.Terms terms) {
         MinecraftServer server = server(leader);
         CooperativeRitual ritual = resolve(server, idPrefix).orElse(null);
-        if (ritual == null) return reject(leader, "No unique ritual matches " + idPrefix);
-        if (!ritual.leaderId().equals(leader.getUUID())) return reject(leader, "Only the ritual leader may invite");
+        if (ritual == null) return reject(leader, Component.translatable("message.vector_regnum.ritual.no_match", idPrefix));
+        if (!ritual.leaderId().equals(leader.getUUID())) return reject(leader, Component.translatable("message.vector_regnum.ritual.leader_invite"));
         if (contributor.serverLevel() != leader.serverLevel()) {
-            return reject(leader, "A contributor must be online in the ritual dimension before invitation");
+            return reject(leader, Component.translatable("message.vector_regnum.ritual.invite_dimension"));
         }
         try {
             CooperativeRitual updated = ritual.invite(contributor.getUUID(),
                     contributor.getGameProfile().getName(), terms);
             update(server, updated);
             sendTerms(contributor, updated, updated.participant(contributor.getUUID()),
-                    leader.getGameProfile().getName() + " invited you to ritual "
-                            + shortId(updated.ritualId()));
-            contributor.sendSystemMessage(Component.literal("Approval is for this ritual only. Use /vectorregnum ritual approve "
-                            + shortId(updated.ritualId()) + " or decline " + shortId(updated.ritualId()))
+                    Component.translatable("message.vector_regnum.ritual.invited_you",
+                            leader.getGameProfile().getName(), shortId(updated.ritualId())));
+            contributor.sendSystemMessage(Component.translatable("message.vector_regnum.ritual.approval_only", shortId(updated.ritualId()), shortId(updated.ritualId()))
                     .withStyle(ChatFormatting.GOLD), false);
-            leader.sendSystemMessage(Component.literal("Invited "
-                            + contributor.getGameProfile().getName() + " to " + shortId(updated.ritualId()))
+            leader.sendSystemMessage(Component.translatable("message.vector_regnum.ritual.invited", contributor.getGameProfile().getName(), shortId(updated.ritualId()))
                     .withStyle(ChatFormatting.GREEN), false);
             audit("RITUAL_INVITED", updated, "contributor=" + contributor.getUUID());
             return true;
         } catch (RuntimeException exception) {
-            return reject(leader, exception.getMessage());
+            return reject(leader, failure(exception));
         }
     }
 
     public static boolean approve(ServerPlayer contributor, String idPrefix) {
         MinecraftServer server = server(contributor);
         CooperativeRitual ritual = resolve(server, idPrefix).orElse(null);
-        if (ritual == null) return reject(contributor, "No unique ritual matches " + idPrefix);
+        if (ritual == null) return reject(contributor, Component.translatable("message.vector_regnum.ritual.no_match", idPrefix));
         CooperativeRitual.Participant participant = ritual.participant(contributor.getUUID());
-        if (participant == null) return reject(contributor, "You are not invited to this ritual");
+        if (participant == null) return reject(contributor, Component.translatable("message.vector_regnum.ritual.not_invited"));
         if (ritual.state().startedOrTerminal()) {
-            return reject(contributor, "That ritual already started or reached a terminal state");
+            return reject(contributor, Component.translatable("message.vector_regnum.ritual.cannot_approve"));
         }
         if (ritual.expired(contributor.serverLevel().getGameTime())) {
             finish(server, ritual, ResourceEscrow.Outcome.ENGINE_FAILURE,
                     "approval window expired");
-            return reject(contributor, "The ritual approval window expired and every reservation was refunded");
+            return reject(contributor, Component.translatable("message.vector_regnum.ritual.approval_expired"));
         }
         if (!dimension(contributor).equals(ritual.dimension())) {
-            return reject(contributor, "Return to the ritual dimension before approving");
+            return reject(contributor, Component.translatable("message.vector_regnum.ritual.return_dimension"));
         }
-        sendTerms(contributor, ritual, participant, "Approving exact ritual terms");
+        sendTerms(contributor, ritual, participant, Component.translatable("message.vector_regnum.ritual.approving"));
         Optional<RitualEscrowStore.Escrow> reserved;
         try {
             reserved = CastingResourceService.reserveRitual(contributor, ritual, participant);
         } catch (RuntimeException exception) {
-            return reject(contributor, exception.getMessage());
+            return reject(contributor, failure(exception));
         }
         if (reserved.isEmpty()) return false;
         CooperativeRitual updated;
@@ -147,16 +145,14 @@ public final class CooperativeRitualService {
         } catch (RuntimeException exception) {
             CastingResourceService.settleRitual(contributor, ritual.ritualId(),
                     ResourceEscrow.Outcome.ENGINE_FAILURE, 0.0, 0.0, 0.0);
-            return reject(contributor, "Approval could not be persisted; your reservation was refunded");
+            return reject(contributor, Component.translatable("message.vector_regnum.ritual.approval_not_saved"));
         }
         notifyParticipants(server, updated,
-                contributor.getGameProfile().getName() + " approved ritual "
-                        + shortId(updated.ritualId()) + " • " + updated.reservedCount() + "/"
-                        + updated.participants().size());
+                Component.translatable("message.vector_regnum.ritual.approved", contributor.getGameProfile().getName(),
+                        shortId(updated.ritualId()), updated.reservedCount(), updated.participants().size()));
         if (updated.state() == CooperativeRitual.State.READY) {
             notifyParticipants(server, updated,
-                    "All contributors approved. The leader may start ritual "
-                            + shortId(updated.ritualId()));
+                    Component.translatable("message.vector_regnum.ritual.all_approved", shortId(updated.ritualId())));
         }
         audit("RITUAL_APPROVED", updated, "contributor=" + contributor.getUUID()
                 + " loadout=" + reserved.orElseThrow().loadout());
@@ -167,10 +163,10 @@ public final class CooperativeRitualService {
         MinecraftServer server = server(contributor);
         CooperativeRitual ritual = resolve(server, idPrefix).orElse(null);
         if (ritual == null || !ritual.includes(contributor.getUUID())) {
-            return reject(contributor, "You are not invited to a unique matching ritual");
+            return reject(contributor, Component.translatable("message.vector_regnum.ritual.not_invited_matching"));
         }
         if (ritual.state().terminal()) {
-            return reject(contributor, "That ritual already reached a terminal state");
+            return reject(contributor, Component.translatable("message.vector_regnum.ritual.terminal"));
         }
         finish(server, ritual, ResourceEscrow.Outcome.POLICY_REJECTED,
                 contributor.getGameProfile().getName() + " declined before start");
@@ -180,11 +176,11 @@ public final class CooperativeRitualService {
     public static boolean cancel(ServerPlayer leader, String idPrefix) {
         MinecraftServer server = server(leader);
         CooperativeRitual ritual = resolve(server, idPrefix).orElse(null);
-        if (ritual == null) return reject(leader, "No unique ritual matches " + idPrefix);
-        if (!ritual.leaderId().equals(leader.getUUID())) return reject(leader, "Only the ritual leader may cancel");
-        if (ritual.state().terminal()) return reject(leader, "That ritual already reached a terminal state");
+        if (ritual == null) return reject(leader, Component.translatable("message.vector_regnum.ritual.no_match", idPrefix));
+        if (!ritual.leaderId().equals(leader.getUUID())) return reject(leader, Component.translatable("message.vector_regnum.ritual.leader_cancel"));
+        if (ritual.state().terminal()) return reject(leader, Component.translatable("message.vector_regnum.ritual.terminal"));
         if (ritual.state() == CooperativeRitual.State.STARTED) {
-            return reject(leader, "Execution already began; individual cast settlement now controls the escrow");
+            return reject(leader, Component.translatable("message.vector_regnum.ritual.already_executing"));
         }
         finish(server, ritual, ResourceEscrow.Outcome.POLICY_REJECTED,
                 "leader cancelled before start");
@@ -194,10 +190,10 @@ public final class CooperativeRitualService {
     public static boolean start(ServerPlayer leader, String idPrefix) {
         MinecraftServer server = server(leader);
         CooperativeRitual ritual = resolve(server, idPrefix).orElse(null);
-        if (ritual == null) return reject(leader, "No unique ritual matches " + idPrefix);
-        if (!ritual.leaderId().equals(leader.getUUID())) return reject(leader, "Only the ritual leader may start");
+        if (ritual == null) return reject(leader, Component.translatable("message.vector_regnum.ritual.no_match", idPrefix));
+        if (!ritual.leaderId().equals(leader.getUUID())) return reject(leader, Component.translatable("message.vector_regnum.ritual.leader_start"));
         if (ritual.state() != CooperativeRitual.State.READY) {
-            return reject(leader, "Every invited contributor must approve before execution");
+            return reject(leader, Component.translatable("message.vector_regnum.ritual.approvals_missing"));
         }
         if (ritual.expired(leader.serverLevel().getGameTime())) {
             finish(server, ritual, ResourceEscrow.Outcome.ENGINE_FAILURE,
@@ -211,14 +207,14 @@ public final class CooperativeRitualService {
                     || !NeoForgeVmService.canStartCooperative(player)) {
                 finish(server, ritual, ResourceEscrow.Outcome.OWNER_LIFECYCLE,
                         participant.name() + " was offline, elsewhere, or unable to start");
-                return reject(leader, "Pre-start contributor validation failed; all reservations were refunded");
+                return reject(leader, Component.translatable("message.vector_regnum.ritual.validation_failed"));
             }
             RitualEscrowStore.Escrow escrow = CastingResourceService.ritualEscrows(player)
                     .get(ritual.ritualId());
             if (escrow == null || !escrow.loadout().equals(participant.loadout())) {
                 finish(server, ritual, ResourceEscrow.Outcome.ENGINE_FAILURE,
                         participant.name() + " had no matching durable reservation");
-                return reject(leader, "A durable reservation was missing; all valid reservations were refunded");
+                return reject(leader, Component.translatable("message.vector_regnum.ritual.reservation_missing"));
             }
             players.add(player);
         }
@@ -238,7 +234,7 @@ public final class CooperativeRitualService {
             var linework = circle.linework();
             jump = CircleAuthoringService.cooperativeJump(leader, circle);
             // A bad aim is worth another try, not a round of new approvals.
-            if (!Double.isFinite(jump)) return reject(leader, "Aim at a clear landing. The ritual is still ready.");
+            if (!Double.isFinite(jump)) return reject(leader, Component.translatable("message.vector_regnum.ritual.aim_ready"));
             quote = linework.apply(SpatialCost.add(CastingResourceService.policy()
                     .quote(CastingMethod.RITUAL, linework.steady(baseline), combined), jump + strike));
         } catch (RuntimeException exception) {
@@ -246,7 +242,7 @@ public final class CooperativeRitualService {
                     ritual.ritualId(), exception);
             finish(server, ritual, ResourceEscrow.Outcome.ENGINE_FAILURE,
                     "quote or frozen circle failed validation");
-            return reject(leader, "Ritual quote failed safely: " + exception.getMessage());
+            return reject(leader, Component.translatable("message.vector_regnum.ritual.quote_failed", PlayerText.of(String.valueOf(exception.getMessage()))));
         }
 
         Map<UUID, CooperativeRitual.Allocation> allocations;
@@ -254,12 +250,11 @@ public final class CooperativeRitualService {
             allocations = RitualCostAllocator.allocate(quote.finalCost().mana(),
                     quote.finalCost().upkeep(), ritual.participants());
         } catch (RuntimeException exception) {
-            if (jump > 0) return reject(leader, String.format(Locale.ROOT,
-                    "From here the jump needs %.2f μ, more than everyone approved. Move closer. The ritual is still ready.",
-                    quote.finalCost().mana()));
+            if (jump > 0) return reject(leader, Component.translatable("message.vector_regnum.ritual.jump_too_expensive",
+                    String.format(Locale.ROOT, "%.2f", quote.finalCost().mana())));
             finish(server, ritual, ResourceEscrow.Outcome.ENGINE_FAILURE,
                     "approved maxima did not fund the final quote");
-            return reject(leader, exception.getMessage() + "; all reservations were refunded");
+            return reject(leader, Component.translatable("message.vector_regnum.ritual.refunded_after", PlayerText.of(String.valueOf(exception.getMessage()))));
         }
         CooperativeRitual started = ritual.start(allocations);
         try {
@@ -267,7 +262,7 @@ public final class CooperativeRitualService {
         } catch (RuntimeException exception) {
             finish(server, ritual, ResourceEscrow.Outcome.ENGINE_FAILURE,
                     "start record could not be persisted");
-            return reject(leader, "Could not persist the atomic start; reservations were refunded");
+            return reject(leader, Component.translatable("message.vector_regnum.ritual.start_not_saved"));
         }
 
         List<ServerPlayer> casters = started.mode() == CooperativeRitual.Mode.SPLIT
@@ -288,10 +283,10 @@ public final class CooperativeRitualService {
         ExecutionBatch batch = new ExecutionBatch(server, started.ritualId(),
                 label, casters.size());
         RUNNING.put(started.ritualId(), batch);
-        notifyParticipants(server, started, String.format(Locale.ROOT,
-                "Ritual %s started • %s • %.2f μ + %.2f μ upkeep • %d exact reagent/offering units",
+        notifyParticipants(server, started, Component.translatable("message.vector_regnum.ritual.started",
                 shortId(started.ritualId()), started.mode().stableId(),
-                quote.finalCost().mana(), quote.finalCost().upkeep(),
+                String.format(Locale.ROOT, "%.2f", quote.finalCost().mana()),
+                String.format(Locale.ROOT, "%.2f", quote.finalCost().upkeep()),
                 quote.loadout().totalUnits() + quote.loadout().offeringUnits()));
         audit("RITUAL_STARTED", started, "mana=" + quote.finalCost().mana()
                 + " upkeep=" + quote.finalCost().upkeep() + " copies=" + casters.size()
@@ -333,18 +328,17 @@ public final class CooperativeRitualService {
                 .sorted(java.util.Comparator.comparingLong(CooperativeRitual::createdTick).reversed())
                 .limit(8).toList();
         if (rituals.isEmpty()) {
-            player.sendSystemMessage(Component.literal("No cooperative ritual records involve you")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.ritual.none")
                     .withStyle(ChatFormatting.GRAY), false);
             return 1;
         }
-        player.sendSystemMessage(Component.literal("Cooperative rituals • " + rituals.size())
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.ritual.list", rituals.size())
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
         for (CooperativeRitual ritual : rituals) {
-            player.sendSystemMessage(Component.literal(shortId(ritual.ritualId()) + " • "
-                            + ritual.mode().stableId() + " • "
-                            + ritual.state().name().toLowerCase(Locale.ROOT) + " • approvals "
-                            + ritual.reservedCount() + "/" + ritual.participants().size()
-                            + (ritual.terminalReason().isBlank() ? "" : " • " + ritual.terminalReason()))
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.ritual.entry", shortId(ritual.ritualId()),
+                            ritual.mode().stableId(), ritual.state().name().toLowerCase(Locale.ROOT),
+                            ritual.reservedCount(), ritual.participants().size())
+                            .append(ritual.terminalReason().isBlank() ? "" : " • " + ritual.terminalReason())
                     .withStyle(ritual.state().terminal()
                             ? ChatFormatting.GRAY : ChatFormatting.AQUA), false);
         }
@@ -407,7 +401,7 @@ public final class CooperativeRitualService {
         try {
             store = CastingResourceService.ritualEscrows(player);
         } catch (RuntimeException exception) {
-            reject(player, exception.getMessage());
+            reject(player, failure(exception));
             return;
         }
         for (RitualEscrowStore.Escrow escrow : List.copyOf(store.escrows().values())) {
@@ -469,8 +463,8 @@ public final class CooperativeRitualService {
         }
         RUNNING.remove(ritual.ritualId());
         if (newlyTerminal) {
-            notifyParticipants(server, terminal, "Ritual " + shortId(ritual.ritualId()) + " • "
-                    + terminal.state().name().toLowerCase(Locale.ROOT) + " • " + reason);
+            notifyParticipants(server, terminal, Component.translatable("message.vector_regnum.ritual.settled", shortId(ritual.ritualId()),
+                    terminal.state().name().toLowerCase(Locale.ROOT), String.valueOf(reason)));
             audit("RITUAL_SETTLED", terminal, "outcome=" + effectiveOutcome + " reason=" + reason);
         }
     }
@@ -553,27 +547,31 @@ public final class CooperativeRitualService {
     }
 
     private static void sendTerms(ServerPlayer player, CooperativeRitual ritual,
-            CooperativeRitual.Participant participant, String heading) {
-        player.sendSystemMessage(Component.literal(heading + " • " + ritual.title() + " • "
+            CooperativeRitual.Participant participant, Component heading) {
+        player.sendSystemMessage(heading.copy().append(" • " + ritual.title() + " • "
                         + ritual.mode().stableId()).withStyle(ChatFormatting.GOLD), false);
-        player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                        "Exact maximum • %.2f μ mana • %d staged reagent/offering units • %.2f μ upkeep",
-                        participant.terms().maxMana(), participant.terms().maxReagentUnits(),
-                        participant.terms().maxUpkeep()))
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.ritual.terms",
+                        String.format(Locale.ROOT, "%.2f", participant.terms().maxMana()),
+                        participant.terms().maxReagentUnits(),
+                        String.format(Locale.ROOT, "%.2f", participant.terms().maxUpkeep()))
                 .withStyle(ChatFormatting.AQUA), false);
     }
 
     private static void notifyParticipants(MinecraftServer server,
-            CooperativeRitual ritual, String message) {
+            CooperativeRitual ritual, Component message) {
         for (CooperativeRitual.Participant participant : ritual.participants()) {
             ServerPlayer player = server.getPlayerList().getPlayer(participant.playerId());
-            if (player != null) player.sendSystemMessage(Component.literal(message)
+            if (player != null) player.sendSystemMessage(message.copy()
                     .withStyle(ChatFormatting.GOLD), false);
         }
     }
 
-    private static boolean reject(ServerPlayer player, String message) {
-        player.sendSystemMessage(Component.literal(message == null ? "Ritual request was rejected" : message)
+    private static Component failure(RuntimeException exception) {
+        return exception.getMessage() == null ? Component.translatable("message.vector_regnum.ritual.rejected") : PlayerText.of(exception.getMessage());
+    }
+
+    private static boolean reject(ServerPlayer player, Component message) {
+        player.sendSystemMessage(message.copy()
                 .withStyle(ChatFormatting.RED), false);
         return false;
     }

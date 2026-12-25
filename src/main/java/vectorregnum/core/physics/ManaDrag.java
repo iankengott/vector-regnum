@@ -8,8 +8,9 @@ import vectorregnum.core.vm2.Vector3;
  * bit of surface.
  *
  * <p>Where mana is followed point by point it has motion of its own, so the two trade it: what the body
- * gains the mana loses, and the energy that rubs away between them is heat. Elsewhere the mana's speed is
- * simply given, so it pays for the motion it gives out of its stock, and motion it takes away is lost.
+ * gains the mana loses. Elsewhere the mana's speed is simply given. The energy follows one rule in both: a
+ * field's work on mana counts as heat at once, so the {@link #work} a body gains comes back out of that heat,
+ * or out of the mana itself when there is not enough. What a body loses becomes heat.
  */
 public final class ManaDrag {
     /** Share of the difference one mana in the block takes away each tick from a body one block tall. Provisional. */
@@ -27,8 +28,8 @@ public final class ManaDrag {
 
     private ManaDrag() {}
 
-    /** The body's new speed in blocks a tick, the motion the mana got in mana times blocks a second, and the heat. */
-    public record Shared(Vector3 velocity, Vector3 pushed, double heat) {}
+    /** The body's new speed in blocks a tick, and the motion the mana got in mana times blocks a second. */
+    public record Shared(Vector3 velocity, Vector3 pushed) {}
 
     /** Both sides of the drag. Neither can pass the speed at which they move together. Null when too little happens. */
     public static Shared share(double manaInBlock, Vector3 flow, Vector3 velocity, double width, double height) {
@@ -36,25 +37,19 @@ public final class ManaDrag {
         double body = width * width * height * DENSITY, mana = manaInBlock * MASS;
         var change = flow.minus(velocity).scaled(Math.min(mana / (mana + body), GRIP * manaInBlock / height));
         if (change.length() < STILL) return null;
-        var after = velocity.plus(change);
-        var slowed = flow.minus(change.scaled(body / mana));
-        double heat = 16 * (body * (square(velocity) - square(after)) + mana * (square(flow) - square(slowed)));
-        return new Shared(after, change.scaled(-body / MASS * 20), Math.max(0, heat));
+        return new Shared(velocity.plus(change), change.scaled(-body / MASS * 20));
     }
 
-    /** The new speed in blocks a tick, and the mana it cost. */
-    public record Carried(Vector3 velocity, double mana) {}
-
-    /** @param flow the mana's own speed, in blocks a tick
-     *  @return null when too little happens to matter */
-    public static Carried carry(double manaInBlock, Vector3 flow, Vector3 velocity, double width, double height) {
+    /** The new speed in blocks a tick where the mana's own speed is given, or null when too little happens to matter. */
+    public static Vector3 carry(double manaInBlock, Vector3 flow, Vector3 velocity, double width, double height) {
         if (!(manaInBlock > 0) || !(width > 0) || !(height > 0)) return null;
         var change = flow.minus(velocity).scaled(Math.min(1, GRIP * manaInBlock / height));
-        if (change.length() < STILL) return null;
-        var after = velocity.plus(change);
-        double mass = width * width * height * DENSITY;
-        double gained = 16 * mass * (square(after) - square(velocity));
-        return new Carried(after, Math.max(0, gained));
+        return change.length() >= STILL ? velocity.plus(change) : null;
+    }
+
+    /** Energy of motion, in mana, that a body of this size gained. Negative when it lost some. */
+    public static double work(Vector3 before, Vector3 after, double width, double height) {
+        return 16 * width * width * height * DENSITY * (square(after) - square(before));
     }
 
     private static double square(Vector3 v) { return v.x() * v.x() + v.y() * v.y() + v.z() * v.z(); }

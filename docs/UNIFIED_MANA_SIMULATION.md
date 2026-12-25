@@ -1,7 +1,8 @@
 # Unified mana simulation
 
 [Priority 32](../ROADMAP.md#priority-32-unified-mana-simulation-open) sets
-this as a gameplay requirement, not a description of the current build.
+this as a gameplay requirement. Its checklist there says which parts run in
+ordinary play. The trials below are the record of how each part was proved.
 It extends the [shared spell laws](EMERGENT_MAGIC.md#laws-shared-by-every-spell);
 the [proved private copper slice](RECIPROCAL_MANA_VERTICAL_SLICE.md) is
 one bounded test of the approach, not completion.

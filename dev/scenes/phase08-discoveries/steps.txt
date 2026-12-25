@@ -1,0 +1,81 @@
+size 1280 720
+# Three things the beta listing hints at: a storm on a wire, hot stone in water, and a beam turned by gold.
+server function scene:build
+run /vectorregnum casting choose hand
+wait 6
+now /summon lightning_bolt 196.5 -57 206.5
+shot storm-1
+shot storm-2
+wait .3
+shot storm-3
+wait 3
+shot storm-after
+server function scene:stone
+run /vectorregnum circle new heat
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_HEAT
+run /vectorregnum circle parameter 0 0 120
+run /vectorregnum circle place 0 1 EXECUTE
+wait 2
+now /vectorregnum mana refill
+wait .2
+now /vectorregnum circle cast
+wait 1.2
+now /vectorregnum mana refill
+wait .2
+now /vectorregnum circle cast
+wait 1.2
+now /vectorregnum mana refill
+wait .2
+now /vectorregnum circle cast
+wait 1.2
+now /vectorregnum mana refill
+wait .2
+now /vectorregnum circle cast
+wait 1.2
+now /vectorregnum mana refill
+wait .2
+now /vectorregnum circle cast
+wait 1.2
+now /vectorregnum mana refill
+wait .2
+now /vectorregnum circle cast
+wait 1.2
+now /vectorregnum mana refill
+wait .2
+now /vectorregnum circle cast
+wait 1.2
+now /vectorregnum mana refill
+wait .2
+now /vectorregnum circle cast
+wait 1.2
+now /vectorregnum mana refill
+wait .2
+now /vectorregnum circle cast
+wait 1.2
+shot stone-hot
+server function scene:water
+wait .5
+shot stone-wet-1
+wait .5
+shot stone-wet-2
+wait 2
+shot stone-after
+server function scene:mirror
+run /vectorregnum circle new beam
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_BEAM
+run /vectorregnum circle parameter 0 0 40
+run /vectorregnum circle place 0 1 EXECUTE
+run /vectorregnum mana refill
+wait 6
+now /vectorregnum circle cast
+wait .5
+shot beam-1
+wait .2
+shot beam-2
+wait .4
+shot beam-3
+server tp @a 198.3 -60 201.5 -90 0
+wait .5
+shot beam-end

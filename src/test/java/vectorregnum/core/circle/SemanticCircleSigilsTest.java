@@ -226,6 +226,38 @@ class SemanticCircleSigilsTest {
                 SemanticInstruction.creation(permanent, SOURCE), new CircleCoordinate(0, 0)));
     }
 
+    @Test
+    void everyElementCanBeABarrierALightAndAStrike() {
+        for (var element : vectorregnum.core.Element.values()) {
+            String id = "VM_SEM_ELEMENT_" + element.name();
+            for (var circle : List.of(
+                    compile(sigil(0, id), sigil(1, "VM_SEM_SHAPE_BARRIER"), sigil(2, "VM_SEM_SET_DURATION", number(200)), sigil(3, "EXECUTE")),
+                    compile(sigil(0, "VM_SEM_RAYCAST_BLOCK"), sigil(1, id), sigil(2, "VM_SEM_PLACE_LIGHT"), sigil(3, "EXECUTE")),
+                    compile(sigil(0, id), sigil(1, "VM_SEM_SHAPE_PROJECTILE"), sigil(2, "VM_SEM_APPLY_DAMAGE"), sigil(3, "EXECUTE")),
+                    compile(sigil(0, "VM_SEM_RAYCAST_BLOCK"), sigil(1, id), sigil(2, "VM_SEM_TELEPORT_CASTER"), sigil(3, "EXECUTE"))))
+                assertFalse(circle.hasErrors(), () -> id + ": " + circle.diagnostics());
+        }
+    }
+
+    @Test
+    void aForcedGazeKeepsItsBoundsAndSharesNoCircleWithOtherEffects() {
+        var gaze = gaze(0, 32, 45, 1, 40);
+        var valid = compile(gaze, sigil(1, "EXECUTE"));
+        assertFalse(valid.hasErrors(), () -> valid.diagnostics().toString());
+        var step = valid.compiledProgram().orElseThrow().instructions().getFirst().semantic();
+        assertEquals(SemanticOpcode.FORCE_ATTENTION, step.opcode());
+        assertEquals(gaze, SemanticCircleSigils.place(step, new CircleCoordinate(0, 0)));
+        for (var beyond : List.of(gaze(0, 33, 45, 1, 40), gaze(0, 32, 46, 1, 40), gaze(0, 32, 45, 1.1, 40),
+                gaze(0, 32, 45, 0, 40), gaze(0, 32, 45, 1, 41), gaze(0, 32, 45, 1, 1.5)))
+            assertFault("INVALID_SEMANTIC_SIGIL", 0, beyond, sigil(1, "EXECUTE"));
+        for (var other : List.of(sigil(1, "VM_SEM_APPLY_DAMAGE"), sigil(1, "VM_SEM_REPEAT_BOUNDED", number(2)), gaze(1, 8, 30, .5, 20), sigil(1, "VM_HEAT", number(8))))
+            assertFault("INVALID_SEMANTIC_SIGIL", 1, gaze, other, sigil(2, "EXECUTE"));
+    }
+
+    private static PlacedSigil gaze(int slot, double range, double angle, double strength, double ticks) {
+        return sigil(slot, "VM_SEM_FORCE_ATTENTION", number(range), number(angle), number(strength), number(ticks));
+    }
+
     private static Vm2CircleCompilation compile(PlacedSigil... sigils) {
         return Vm2CircleCompiler.compile(new MagicCircle(1, "test", "Test", 1, 8, List.of(sigils)), CONTEXT);
     }

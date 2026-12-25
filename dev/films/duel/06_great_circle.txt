@@ -1,0 +1,23 @@
+# The circle is written in the air, then the largest blast one caster can pay for
+at duel
+camera 0 -7.6 3.4 -10.2 -59.95 5.72
+camera 9 -5.8 2.4 -9 -60.62 0.97
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_islet
+do gear_finale
+do great_circle
+stand Dev 0.5 0 -5.5 -69.44 5.25
+stand Mira 0.5 0 14.5 180 0
+ready
+wait 16
+roll 9
+until .4
+as Dev vectorregnum circle show
+until 3.2
+do cast {who:"Dev"}
+cut

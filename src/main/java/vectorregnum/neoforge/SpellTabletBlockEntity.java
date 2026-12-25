@@ -134,13 +134,13 @@ public final class SpellTabletBlockEntity extends BlockEntity {
     public void activate(ServerPlayer player) {
         if (!mayActivate(player)) {
             if (player != null && player.connection != null && player.serverLevel().getServer().isSameThread()) {
-                player.sendSystemMessage(Component.literal("You cannot activate this carving here")
+                player.sendSystemMessage(Component.translatable("message.vector_regnum.tablet.cannot_activate")
                         .withStyle(ChatFormatting.RED), true);
             }
             return;
         }
         if (payload.isBlank()) {
-            player.sendSystemMessage(Component.literal("This tablet has no carved spell")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.tablet.empty")
                     .withStyle(ChatFormatting.RED), true);
             return;
         }
@@ -151,7 +151,7 @@ public final class SpellTabletBlockEntity extends BlockEntity {
                     : artifact.medium() == vectorregnum.core.circle.SpellMedium.TABLET
                             && getBlockState().is(SpellMediaContent.carvedTablet());
             if (!expectedBlock) {
-                player.sendSystemMessage(Component.literal("Installed medium and carving do not match")
+                player.sendSystemMessage(Component.translatable("message.vector_regnum.tablet.mismatch")
                         .withStyle(ChatFormatting.DARK_RED), true);
                 return;
             }
@@ -160,7 +160,7 @@ public final class SpellTabletBlockEntity extends BlockEntity {
                 SpellArtifact.Transition installation = artifact.install(new SpellArtifact.WorldAnchor(
                         dimension, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()));
                 if (!installation.accepted()) {
-                    player.sendSystemMessage(Component.literal(installation.message()).withStyle(ChatFormatting.RED), true);
+                    player.sendSystemMessage(PlayerText.of(installation.message()).copy().withStyle(ChatFormatting.RED), true);
                     return;
                 }
                 artifact = installation.artifact();
@@ -171,7 +171,7 @@ public final class SpellTabletBlockEntity extends BlockEntity {
             String dimension = player.serverLevel().dimension().location().toString();
             if (!anchor.dimension().equals(dimension) || anchor.x() != worldPosition.getX()
                     || anchor.y() != worldPosition.getY() || anchor.z() != worldPosition.getZ()) {
-                player.sendSystemMessage(Component.literal("Tablet anchor mismatch; activation refused")
+                player.sendSystemMessage(Component.translatable("message.vector_regnum.tablet.anchor_mismatch")
                         .withStyle(ChatFormatting.DARK_RED), true);
                 return;
             }
@@ -184,7 +184,7 @@ public final class SpellTabletBlockEntity extends BlockEntity {
                     outcome -> completeActivation(player, admitted, outcome));
         } catch (RuntimeException exception) {
             VectorRegnumMod.LOGGER.error("Rejected malformed carved tablet at {}", worldPosition, exception);
-            player.sendSystemMessage(Component.literal("The tablet's carving is corrupt")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.tablet.corrupt")
                     .withStyle(ChatFormatting.DARK_RED), true);
         }
     }
@@ -201,9 +201,9 @@ public final class SpellTabletBlockEntity extends BlockEntity {
             SpellArtifact updated = transition.artifact();
             payload = SpellArtifactPersistence.encode(updated);
             setChanged();
-            player.sendSystemMessage(Component.literal((updated.medium().permanentInstallation()
-                            ? "Permanent circle" : "Engraving") + " activated • "
-                            + updated.successfulActivations() + " successful casts")
+            player.sendSystemMessage(Component.translatable(updated.medium().permanentInstallation()
+                            ? "message.vector_regnum.tablet.permanent_activated"
+                            : "message.vector_regnum.tablet.engraving_activated", updated.successfulActivations())
                     .withStyle(ChatFormatting.GOLD), false);
         } catch (RuntimeException exception) {
             VectorRegnumMod.LOGGER.error("Could not persist completed installed cast at {}",

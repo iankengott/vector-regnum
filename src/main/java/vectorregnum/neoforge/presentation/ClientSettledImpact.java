@@ -71,7 +71,7 @@ public final class ClientSettledImpact {
         }
         double seed = (payload.instanceId() & 255L) * (Math.PI * 2 / 256);
         if (NearestFirst.room(CUES, SettledImpactVisualProfile.MAX_ACTIVE, distance(payload), cue -> distance(cue.receipt)))
-            CUES.addLast(new Cue(level.getGameTime(), payload, seed, path));
+            CUES.addLast(new Cue(ClientClock.now(), payload, seed, path));
         ClientSettledImpactAudio.start(payload, path);
     }
 
@@ -98,7 +98,7 @@ public final class ClientSettledImpact {
             return;
         }
         double partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         CUES.removeIf(cue -> !SettledImpactVisualProfile.active(now - cue.tick + partial, cue.flightTicks()));
         if (CUES.isEmpty()) return;
 

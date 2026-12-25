@@ -109,8 +109,7 @@ public final class PonderTraceNetworking {
         PonderTimeline timeline = LATEST.get(player.getUUID());
         if (timeline == null) {
             timeline = PonderLessonLibrary.primer();
-            player.sendSystemMessage(Component.literal(
-                    "Opening the workshop primer; cast a spell to replace it with a live server trace.")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.ponder_primer")
                     .withStyle(ChatFormatting.GOLD), true);
         }
         send(player, timeline);

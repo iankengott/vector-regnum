@@ -1,0 +1,39 @@
+# From the lined dam, which holds, to the plain one, which cracks. Both get the same mana
+at storm
+camera 0 -1.5 2.6 5.5 -58.57 -3.26
+camera 4 -1.5 2.8 8.5 -46.64 -2.77
+camera 9.5 -2.2 2.8 14.5 -19.44 -0.64
+ready
+wait 6
+do build_all
+do evening
+do dress
+say time set 11800
+stand Dev 4.2 0 18.6 40 -14
+wait 14
+do pour
+do pour
+do pour
+do pour
+do pour
+roll 9.5
+until 1
+do pour
+until 2
+do pour
+until 3
+do pour
+until 4
+do pour
+until 5
+do pour
+until 6
+do pour
+until 7
+do pour
+until 8
+do pour
+cut
+say execute unless block {x-1} {y+3} {z+23} minecraft:obsidian
+say execute unless block {x} {y+2} {z+23} minecraft:obsidian
+say save-all flush

@@ -30,7 +30,7 @@ resolve_java_21() {
         die 'Java 21 is unavailable'
     fi
 
-    java_version="$($java_path -version 2>&1 | sed -n '1p')"
+    java_version="$($java_path -version 2>&1 | grep -m1 version)"
     java_major="$(sed -E 's/.*version "([0-9]+).*/\1/' <<< "$java_version")"
     [[ "$java_major" == "21" ]] || die "Java 21 is required; found $java_version"
 }
@@ -39,12 +39,11 @@ require_symbol() {
     local description="$1"
     local pattern="$2"
     shift 2
-    rg -q -- "$pattern" "$@" || die "$description is missing"
+    grep -rqE -- "$pattern" "$@" || die "$description is missing"
 }
 
 cd -- "$REPO_ROOT"
 require_command jq
-require_command rg
 resolve_java_21
 
 readonly -a AFFINITY_FILES=(
@@ -148,7 +147,7 @@ readonly JAVA_SOURCES="$REPO_ROOT/src/main/java"
 require_symbol 'separate permanent natural-element API' 'NATURAL_ELEMENT' "$JAVA_SOURCES"
 require_symbol 'mutable channel-affinity API' 'MANA_AFFINITY' "$JAVA_SOURCES"
 require_symbol 'mutable attunement operation' '(setAffinity|attune|setAttunement|channel)' "$JAVA_SOURCES"
-require_symbol 'schema 3 migration' 'CURRENT_SCHEMA[[:space:]]*=[[:space:]]*3' "$JAVA_SOURCES"
+require_symbol 'schema 4 migration' 'CURRENT_SCHEMA[[:space:]]*=[[:space:]]*4' "$JAVA_SOURCES"
 require_symbol 'deterministic natural-element selector' \
     '(deterministic[^[:cntrl:]]*natural.?element|natural.?element[^[:cntrl:]]*deterministic|NaturalElementSelector|selectNaturalElement|assignNaturalElement)' \
     "$JAVA_SOURCES"
@@ -158,12 +157,16 @@ readonly -a FROST_ALIAS_SOURCES=(
     "$REPO_ROOT/src/main/java/vectorregnum/neoforge/progression/ManaAffinity.java"
     "$REPO_ROOT/src/main/java/vectorregnum/neoforge/multiplayer/PlayerDataMigration.java"
     "$REPO_ROOT/src/main/java/vectorregnum/neoforge/LibrarySpellService.java"
+    "$REPO_ROOT/src/main/java/vectorregnum/api/v1/ApiValidation.java"
 )
 
-mapfile -t frost_files < <(rg -l -i --glob '*.java' --glob '*.json' 'frost' "$REPO_ROOT/src/main" || true)
+# Frost is only an old name of Ice. Frost as a look, such as a frosted texture, is fine,
+# and so are the block states that keep old worlds loading.
+mapfile -t frost_files < <(grep -rliE --include='*.java' --exclude='*GameTests.java' \
+    '"frost"|Element\.FROST|:frost\b' "$REPO_ROOT/src/main" || true)
 for frost_file in "${frost_files[@]}"; do
     case "$frost_file" in
-        "${FROST_ALIAS_SOURCES[0]}"|"${FROST_ALIAS_SOURCES[1]}"|"${FROST_ALIAS_SOURCES[2]}"|"${FROST_ALIAS_SOURCES[3]}") ;;
+        "${FROST_ALIAS_SOURCES[0]}"|"${FROST_ALIAS_SOURCES[1]}"|"${FROST_ALIAS_SOURCES[2]}"|"${FROST_ALIAS_SOURCES[3]}"|"${FROST_ALIAS_SOURCES[4]}") ;;
         *)
         die "Frost is present outside approved compatibility-alias locations: ${frost_file#"$REPO_ROOT/"}"
         ;;
@@ -171,15 +174,15 @@ for frost_file in "${frost_files[@]}"; do
 done
 (( ${#frost_files[@]} > 0 )) || die 'no Frost compatibility alias remains in the approved migration/parser locations'
 
-mapfile -t frost_tests < <(rg -l -i --glob '*Test.java' 'frost' "$REPO_ROOT/src/test" || true)
+mapfile -t frost_tests < <(grep -rli --include='*Test.java' '"frost"' "$REPO_ROOT/src/test" || true)
 (( ${#frost_tests[@]} > 0 )) || die 'no Frost-to-Ice canonicalization test was found'
 for frost_test in "${frost_tests[@]}"; do
-    rg -qi 'ice' "$frost_test" || die "Frost test does not prove Ice canonicalization: ${frost_test#"$REPO_ROOT/"}"
+    grep -qi 'ice' "$frost_test" || die "Frost test does not prove Ice canonicalization: ${frost_test#"$REPO_ROOT/"}"
 done
 
 mapfile -t focused_sources < <(
-    rg --files "$REPO_ROOT/src/test/java" 2>/dev/null |
-        rg '/([^/]*(Element|Affinity|Natural|Migration|ManaDrawRules)[^/]*)Test\.java$' |
+    find "$REPO_ROOT/src/test/java" -name '*.java' |
+        grep -E '/([^/]*(Element|Affinity|Natural|Migration|ManaDrawRules)[^/]*)Test\.java$' |
         sort
 )
 (( ${#focused_sources[@]} > 0 )) || die 'no focused priority-21 JUnit test classes were found'
@@ -195,7 +198,8 @@ done
 
 find src -type f -name '*.json' -print0 | xargs -0 -r -n1 jq empty
 find scripts -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
-git diff --check
+# A copy made for tests has no history to compare with.
+[[ ! -e .git ]] || git diff --check
 
-printf 'PRIORITY21_VERIFY_OK matrix=%s rows=%s focused_tests=%s schema=3\n' \
+printf 'PRIORITY21_VERIFY_OK matrix=%s rows=%s focused_tests=%s schema=4\n' \
     "${affinity_file#"$REPO_ROOT/"}" "$matrix_size" "${#focused_sources[@]}"

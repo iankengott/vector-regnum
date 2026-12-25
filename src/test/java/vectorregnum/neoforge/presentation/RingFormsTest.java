@@ -77,4 +77,18 @@ class RingFormsTest {
             }
         }
     }
+
+    @Test
+    void aTimeFieldShowsItsRimAndTheRateInside() {
+        for (double rate : new double[]{.25, 1, 4}) {
+            // A wave that is on its way for a second outside has been on its way for that long times the rate.
+            assertEquals(rate * .1 / RingForms.WAVE, RingForms.wave(.1, rate), 1e-9);
+            assertTrue(rate / RingForms.WAVE <= 2, "no more than two waves a second");
+            for (double t : new double[]{0, .3, 1.7, 40}) for (boolean still : new boolean[]{false, true}) {
+                var edges = draw(PresentationElement.TIME, p -> RingForms.tempo(p, 3, rate, t, .3, still)).parts;
+                assertEquals(3, edges.getFirst().data[20], 1e-6, "the rim is as wide as the field");
+                assertTrue(edges.size() <= (still ? 1 : 2) && edges.stream().allMatch(one -> one.data[20] <= 3 + 1e-6));
+            }
+        }
+    }
 }

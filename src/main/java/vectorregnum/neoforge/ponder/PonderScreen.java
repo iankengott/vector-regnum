@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
+import vectorregnum.neoforge.PlayerText;
 import vectorregnum.neoforge.SpellMediaContent;
 import vectorregnum.neoforge.progression.ProgressionContent;
 
@@ -28,7 +29,7 @@ public final class PonderScreen extends Screen {
     private boolean primerPinned;
 
     public PonderScreen(PonderController controller) {
-        super(Component.literal(controller.timeline().title()));
+        super(PlayerText.of(controller.timeline().title()));
         this.controller = controller;
         if (!controller.timeline().id().equals("workshop-primer")) {
             retainedServerTrace = controller.timeline();
@@ -54,7 +55,7 @@ public final class PonderScreen extends Screen {
         }).bounds(width / 2 - 30, y, 60, 20).build());
         addRenderableWidget(Button.builder(Component.literal("▶|"), button -> controller.stepForward())
                 .bounds(width / 2 + 34, y, 34, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Primer/Trace"), button -> togglePrimer())
+        addRenderableWidget(Button.builder(Component.translatable("screen.vector_regnum.ponder.toggle_primer"), button -> togglePrimer())
                 .bounds(width - 104, 8, 92, 20).build());
     }
 
@@ -88,9 +89,10 @@ public final class PonderScreen extends Screen {
         context.fill(0, 0, width, height, VOID);
         PonderTimeline.Step step = controller.currentStep();
         context.drawCenteredString(font,
-                Component.literal(controller.timeline().title()), width / 2, 10, GOLD);
+                PlayerText.of(controller.timeline().title()), width / 2, 10, GOLD);
         context.drawCenteredString(font,
-                Component.literal(step.phase().name()).withStyle(ChatFormatting.BOLD), width / 2, 25,
+                Component.translatable("screen.vector_regnum.ponder.phase."
+                        + step.phase().name().toLowerCase(java.util.Locale.ROOT)).withStyle(ChatFormatting.BOLD), width / 2, 25,
                 phaseColor(step.phase()));
         renderWorkshop(context, step);
         renderCallout(context, step);
@@ -126,7 +128,7 @@ public final class PonderScreen extends Screen {
         drawManaCrystal(context, left + 30, centerY - 22, step);
         drawTrainingDummy(context, right - 32, centerY - 27, step);
         drawCueEffects(context, step, left + 30, centerX, right - 32, centerY - 23, radius);
-        context.drawCenteredString(font, "WARDED SCRIBE WORKSHOP",
+        context.drawCenteredString(font, Component.translatable("screen.vector_regnum.ponder.workshop"),
                 centerX, top + 8, MUTED);
     }
 
@@ -205,7 +207,7 @@ public final class PonderScreen extends Screen {
             context.fill(x - 5, y - 6, x + 6, y - 5, 0xff844f88);
             context.renderItem(new ItemStack(SpellMediaContent.spellScroll()), x - 8, y - 17);
         } else {
-            context.drawCenteredString(font, "CONSUMED", x, y - 8, 0xff76c993);
+            context.drawCenteredString(font, Component.translatable("screen.vector_regnum.ponder.consumed"), x, y - 8, 0xff76c993);
         }
     }
 
@@ -216,7 +218,7 @@ public final class PonderScreen extends Screen {
         context.fill(x - pulse, y - 12, x + pulse + 1, y + 9, 0xff865ed1);
         context.fill(x - 5, y - 5, x + 6, y + 4, 0xffb28cff);
         context.renderItem(new ItemStack(ProgressionContent.manaCrystalNodeItem()), x - 8, y - 8);
-        context.drawCenteredString(font, "MANA", x, y + 15, MUTED);
+        context.drawCenteredString(font, Component.translatable("screen.vector_regnum.ponder.mana"), x, y + 15, MUTED);
     }
 
     private void drawTrainingDummy(GuiGraphics context, int x, int y, PonderTimeline.Step step) {
@@ -228,7 +230,7 @@ public final class PonderScreen extends Screen {
         context.fill(x - 10, y + 5, x + 11, y + 8, 0xff836348);
         context.fill(x - 7, y + 21, x - 2, y + 27, 0xff635044);
         context.fill(x + 2, y + 21, x + 7, y + 27, 0xff635044);
-        context.drawCenteredString(font, "TARGET", x, y + 31, MUTED);
+        context.drawCenteredString(font, Component.translatable("screen.vector_regnum.ponder.target"), x, y + 31, MUTED);
     }
 
     private void drawCueEffects(GuiGraphics context, PonderTimeline.Step step, int crystalX,
@@ -256,7 +258,7 @@ public final class PonderScreen extends Screen {
             };
             scatter(context, scrollX, y + 10, color, 24, radius);
             context.drawCenteredString(font,
-                    category.replace('_', ' '), scrollX, y - radius / 2 - 14, color);
+                    PlayerText.of(category.replace('_', ' ')), scrollX, y - radius / 2 - 14, color);
         });
     }
 
@@ -277,9 +279,9 @@ public final class PonderScreen extends Screen {
         int y = 48;
         context.fill(x, y, x + panelWidth, height - 46, 0xdd211a29);
         context.fill(x, y, x + 4, height - 46, phaseColor(step.phase()));
-        context.drawString(font, step.title(), x + 10, y + 10, INK);
+        context.drawString(font, PlayerText.of(step.title()), x + 10, y + 10, INK);
         int lineY = y + 28;
-        for (FormattedCharSequence line : font.split(Component.literal(step.narration()), panelWidth - 20)) {
+        for (FormattedCharSequence line : font.split(PlayerText.of(step.narration()), panelWidth - 20)) {
             if (lineY > height - 92) break;
             context.drawString(font, line, x + 10, lineY, MUTED, false);
             lineY += 11;
@@ -287,11 +289,13 @@ public final class PonderScreen extends Screen {
         lineY += 7;
         for (PonderTimeline.Cue cue : step.cues()) {
             if (lineY > height - 58) break;
-            String label = cue.type().name().toLowerCase().replace('_', ' ');
+            var label = Component.translatable("screen.vector_regnum.ponder.cue."
+                    + cue.type().name().toLowerCase(java.util.Locale.ROOT));
             String detail = cue.data().getOrDefault("dimension",
                     cue.data().getOrDefault("status", cue.data().getOrDefault("category", "")));
-            context.drawString(font, Component.literal("• " + label
-                    + (detail.isEmpty() ? "" : ": " + detail.toLowerCase().replace('_', ' '))),
+            context.drawString(font, Component.literal("• ").append(label)
+                    .append(detail.isEmpty() ? Component.empty() : Component.literal(": ")
+                            .append(PlayerText.of(detail.toLowerCase(java.util.Locale.ROOT).replace('_', ' ')))),
                     x + 10, lineY, phaseColor(step.phase()), false);
             lineY += 11;
         }

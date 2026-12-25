@@ -1,0 +1,29 @@
+# Fire, ice, lightning, water, earth in front of the standing stones
+at duel
+camera 0 -4.6 2.7 9 -30.67 4.41
+camera 4.5 0.8 2.5 9.6 1.19 4.37
+camera 9 6 2.7 9 31.83 4.36
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_row
+do gear_hands
+stand Dev 3.5 0 13.5 -45 2.56
+stand Mira -1.5 0 13.5 -36.03 2.4
+ready
+wait 10
+roll 9
+until 0.3
+do row_1
+until 1.55
+do row_2
+until 2.8
+do row_3
+until 4.05
+do row_4
+until 5.3
+do row_5
+cut

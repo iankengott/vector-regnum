@@ -41,20 +41,35 @@ public final class GlowingBlocksGameTests {
         var middle = t.absolutePos(stone);
         var cell = Cell.containing(middle.getX(), middle.getY(), middle.getZ());
         var low = new BlockPos(cell.x() * 8 - 9, cell.y() * 8 - 9, cell.z() * 8 - 9);
-        for (int tick = 1; tick < 380; tick += 10) t.runAfterDelay(tick, () -> GlowingBlocks.around(world, middle));
+        // The light keeps what the last look gave, while the current around a dam may still settle.
+        double[] seen = {Double.NaN};
+        for (int tick = 1; tick < 380; tick += 10) t.runAfterDelay(tick, () -> {
+            GlowingBlocks.around(world, middle);
+            double now = LeyWarmth.current(world, cell);
+            if (!Double.isNaN(now)) seen[0] = now;
+        });
         int[] before = new int[4];
         t.runAfterDelay(160, () -> {
-            double current = LeyWarmth.current(world, cell);
+            double current = seen[0];
             before[0] = light(t, stone); before[1] = light(t, conduit); before[2] = light(t, relay); before[3] = light(t, closed);
             LogUtils.getLogger().info("GLOW_CURRENT current={} glowstone={} resonant={} relay={} closed={}", current, before[0], before[1], before[2], before[3]);
             t.assertTrue(before[0] == ManaLight.level(ManaLight.drawn(current, ManaLight.GLOWSTONE)) && before[0] > 0, "glowstone follows the law: " + before[0]);
             // How strong the current is depends on where in the world the test lands, so only the law is certain.
             for (int i = 1; i < 3; i++) {
-                double affinity = GlowingBlocks.affinity(t.getBlockState(i == 1 ? conduit : relay));
+                var at = t.absolutePos(i == 1 ? conduit : relay);
+                double affinity = GlowingBlocks.affinity(world.getBlockState(at));
+                // The place of the test decides whether they share the glowstone's cube, and each cube has its own current.
+                double own = LeyWarmth.current(world, Cell.containing(at.getX(), at.getY(), at.getZ()));
                 // It took its light from the current of up to half a second ago.
-                t.assertTrue(Math.abs(before[i] - ManaLight.level(ManaLight.drawn(current, affinity))) <= 1, (i == 1 ? "conduit " : "relay ") + before[i] + " at " + current);
+                t.assertTrue(Math.abs(before[i] - ManaLight.level(ManaLight.drawn(own, affinity))) <= 1, (i == 1 ? "conduit " : "relay ") + before[i] + " at " + own);
             }
-            t.assertTrue(before[1] >= before[2] && before[1] < before[0] && before[3] == 0, "conduit, relay and closed conduit");
+            t.assertTrue(before[3] == 0, "a closed conduit is dark: " + before[3]);
+            boolean together = true;
+            for (var pos : new BlockPos[] {conduit, relay}) {
+                var at = t.absolutePos(pos);
+                together &= Cell.containing(at.getX(), at.getY(), at.getZ()).equals(cell);
+            }
+            t.assertTrue(!together || before[1] >= before[2] && before[1] < before[0], "glowstone, conduit and relay in one current");
             t.assertTrue(world.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, middle.above()) == before[0] - 1, "the light around it follows");
             // Shut the current out of the glowstone's own block.
             for (var side : net.minecraft.core.Direction.values()) t.setBlock(stone.relative(side), Blocks.OBSIDIAN);

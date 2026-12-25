@@ -24,7 +24,7 @@ import vectorregnum.neoforge.LooseMana;
  */
 public final class ManaVesselItem extends BlockItem {
     /** One in-game minute of real time. */
-    static final int LEAK_INTERVAL = 1200;
+    public static final int LEAK_INTERVAL = 1200;
     private static final int BAR_COLOR = 0x59D9E6;
     private final ManaReservoir.Tier tier;
 

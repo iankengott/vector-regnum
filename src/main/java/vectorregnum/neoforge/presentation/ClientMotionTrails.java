@@ -26,14 +26,14 @@ final class ClientMotionTrails {
         var dir = axis.normalize();
         var u = dir.cross(Math.abs(dir.y) < .95 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0)).normalize();
         if (!NearestFirst.room(ACTIVE, 48, NearestFirst.distance(start), trail -> NearestFirst.distance(trail.start))) return;
-        ACTIVE.addLast(new Trail(level, level.getGameTime(), start, axis, u, dir.cross(u),
+        ACTIVE.addLast(new Trail(level, ClientClock.now(), start, axis, u, dir.cross(u),
                 .095 + .125 * p.intensity(), p.element() == PresentationElement.FIRE));
     }
 
     static void collect(java.util.List<Shown> shown, Vec3 eye, double partial) {
         if (ACTIVE.isEmpty()) return;
         var level = Minecraft.getInstance().level;
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         ACTIVE.removeIf(t -> t.level != level || now < t.birth || now - t.birth >= 16);
         var settings = ClientPresentationRuntime.accessibility();
         boolean still = settings.reducedMotion();
@@ -50,7 +50,7 @@ final class ClientMotionTrails {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty() || ClientDrawnEffects.available()) return;
         var client = Minecraft.getInstance();
         if (client.level == null) { clear(); return; }
-        long now = client.level.getGameTime();
+        long now = ClientClock.now();
         ACTIVE.removeIf(t -> t.level != client.level || now < t.birth || now - t.birth >= 16);
         if (ACTIVE.isEmpty()) return;
         var settings = ClientPresentationRuntime.accessibility();

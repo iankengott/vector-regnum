@@ -16,7 +16,7 @@ import java.util.List;
 /** First join gives a field note. The full player manual remains available on request. */
 public final class TutorialGuide {
     public static final String FIELD_MANUAL_TITLE_PREFIX = "Vector-Regnum Field Manual v";
-    public static final int CURRENT_GUIDE_VERSION = 25;
+    public static final int CURRENT_GUIDE_VERSION = 27;
     public static final String FIELD_MANUAL_TITLE = FIELD_MANUAL_TITLE_PREFIX + CURRENT_GUIDE_VERSION;
     private TutorialGuide() {
     }
@@ -50,8 +50,7 @@ public final class TutorialGuide {
         player.getInventory().placeItemBackInInventory(createBook());
         player.setData(PlayerAttachmentContent.RECEIVED_TUTORIAL_GUIDE, true);
         player.setData(PlayerAttachmentContent.TUTORIAL_GUIDE_VERSION, CURRENT_GUIDE_VERSION);
-        player.sendSystemMessage(Component.literal(
-                        "Vector-Regnum Field Manual added to your inventory — right-click it to begin")
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.manual_given")
                 .withStyle(ChatFormatting.GOLD));
     }
 
@@ -133,7 +132,7 @@ public final class TutorialGuide {
                         + "Load an editable typed example with /vectorregnum circle vm_starter. Use circle params for comma-separated vector/list/control parameters. VM_CREATE_FORM makes only temporary forms: its last boolean must be false; true is refused. VM_SEM_CREATE_FORM is always temporary. The VM yields safely at per-tick limits."),
                 page("SHARED CONTROL\n\n"
                         + "Advanced programs can store typed variables, walk lists one item per tick, test entity/point collisions, and publish bounded watcher signals or owner output.\n\n"
-                        + "Logical branches share Push/Pop memory. They advance in stable server-tick order; every shared operation is atomic and traced. Work, lifetime, branches, messages, and stack depth remain hard-capped. Try /vectorregnum vm control_demo."),
+                        + "Logical branches share Push/Pop memory. They advance in stable server-tick order; every shared operation is atomic and traced. Work, lifetime, branches, messages, and stack depth remain hard-capped. An operator can show it with /vectorregnum vm control_demo."),
                 page("PERCEPTION & PHYSICS\n\n"
                         + "The VM can select and raycast entities, then emit validated impulse, acceleration, damping, path, move-toward, and keep-distance effects.\n\n"
                         + "Typed sigils use the VM_ prefix and EXECUTE ends the program. Cost names physical work, range, duration, rarity, memory, perception, and control flow."),

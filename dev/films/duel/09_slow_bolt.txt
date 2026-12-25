@@ -1,0 +1,26 @@
+# A bolt of ice breaks on the barrier, at a quarter of the speed. The camera counts game time
+at duel
+camera 0 -3.4 1.75 2.9 -52.88 7.97
+camera 1 -2.8 1.6 3.1 -50.01 7.04
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do gear_duel
+do barrier
+do bolt {who:"Dev",element:"ICE",power:"3.5"}
+stand Dev 0.5 0 -5.5 0 2.24
+stand Mira 0.5 0 6.5 -180 2.24
+ready
+wait 16
+do cast {who:"Mira"}
+wait 2.5
+say tick rate 5
+wait .6
+do cast {who:"Dev"}
+wait 5
+roll 4
+cut
+say tick rate 20

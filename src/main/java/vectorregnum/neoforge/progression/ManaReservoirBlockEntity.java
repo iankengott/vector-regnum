@@ -28,6 +28,8 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
     // 512 preserves that advertised range while still bounding adversarial branching.
     public static final int MAX_VISITED_BLOCKS = 512;
     public static final int INPUT_PER_PULL = ManaCrystalNodeBlock.MANA_PER_CHARGE;
+    /** A store that finds nothing it can take looks again within this many ticks, each store at its own turn. */
+    static final int IDLE_WAIT = 8;
     private static final String STORED_KEY = "stored_mana";
     private static final String AFFINITY_KEY = "affinity";
     private static final String PENDING_KEY = "pending_input";
@@ -52,6 +54,9 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
     private int light = -1;
     // Set while a player harvests this block, when its mana leaves inside the dropped item.
     private boolean takenUp;
+    // The stock that the last search found nothing for. Any other stock, or a change beside the store, searches at once.
+    private ManaReservoir missedWith;
+    private long searchAgain;
     // Evidence only: never saved or used as a mana source after this tick.
     private Publication publishedTransport;
 
@@ -139,10 +144,12 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
         if (cell.pendingInput == 0) {
             // A full cell can accept nothing, so skip the network search.
             if (cell.reservoir.space() == 0) return;
+            if (cell.missedWith == cell.reservoir && serverLevel.getGameTime() < cell.searchAgain) return;
             double full = cell.fullness();
             // Mana never runs uphill, so only a source that is fuller than this store can fill it.
             var traced = findSourceTraced(serverLevel, pos, conduit, source -> fullness(source) > full);
             if (traced.isEmpty()) {
+                cell.missed(serverLevel);
                 return;
             }
             var route = traced.orElseThrow();
@@ -157,6 +164,7 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
             int eventualDelivery = expectedDelivery(INPUT_PER_PULL, sourceAffinity,
                     cell.affinity(), found.conduitDistance(), conduit);
             if (eventualDelivery <= 0 || cell.reservoir.space() < eventualDelivery) {
+                cell.missed(serverLevel);
                 return;
             }
             int charges = sourceState.getValue(ManaCrystalNodeBlock.CHARGE);
@@ -209,6 +217,15 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
             }
         }
     }
+
+    private void missed(ServerLevel world) {
+        long now = world.getGameTime();
+        missedWith = reservoir;
+        searchAgain = now + IDLE_WAIT - Math.floorMod(now + worldPosition.hashCode(), IDLE_WAIT);
+    }
+
+    /** Something beside the store changed, so it searches in its next tick. */
+    void wake() { missedWith = null; }
 
     private void leak(ServerLevel world) {
         if (++leakTicks < ManaVesselItem.LEAK_INTERVAL) return;
@@ -359,17 +376,22 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
         if (!ManaDeviceAccess.direct(player, level, worldPosition, getBlockState(), this)) return false;
         // The law of every other draw, at arm's length: what does not match the channel is lost as heat.
         var channel = ProgressionContent.manaBridge().requestedAffinity(player);
+        // A cell gives no more than the body has room for. A crystal's charge comes out whole.
+        int room = ProgressionContent.manaBridge().room(player);
+        double matched = ManaDrawRules.compatibility(affinity(), channel);
         int issued = Math.min(stored(), INPUT_PER_PULL);
+        if (matched > 0) issued = (int) Math.min(issued, Math.ceil(room / matched));
         int offered = ManaDrawRules.offeredMana(issued, 1.0, affinity(), channel);
-        if (offered <= 0 || !ProgressionContent.manaBridge().tryAcceptStoredExact(
-                player, offered, affinity(), worldPosition)) {
+        int accepted = Math.min(offered, room);
+        if (accepted <= 0 || !ProgressionContent.manaBridge().tryAcceptStoredExact(
+                player, accepted, affinity(), worldPosition)) {
             player.sendSystemMessage(Component.translatable("message.vector_regnum.no_mana_space"), true);
             return false;
         }
         withdraw(issued);
         vectorregnum.neoforge.LooseMana.loseDraw(player.serverLevel(), worldPosition, player.position(), issued,
-                ManaDrawRules.compatibility(affinity(), channel), 1.0, offered, offered);
-        player.sendSystemMessage(Component.translatable("message.vector_regnum.cell_drew", offered), true);
+                matched, 1.0, offered, accepted);
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.cell_drew", accepted), true);
         return true;
     }
 

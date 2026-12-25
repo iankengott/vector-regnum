@@ -80,7 +80,7 @@ public final class SemanticCostModel {
     public static double[] energies(List<SemanticInstruction> steps) {
         var energies = new double[steps.size()];
         double power = 1, last = 0;
-        int ticks = 0, barrier = -1;
+        int ticks = 0, barrier = -1, radius = 0, percent = 100;
         for (int i = 0; i < energies.length; i++) {
             var step = steps.get(i);
             switch (step.opcode()) {
@@ -88,6 +88,16 @@ public final class SemanticCostModel {
                 case SET_DURATION -> ticks = SemanticSchema.integer(step.operands(), "ticks");
                 case REPEAT_BOUNDED -> energies[i] = last * (SemanticSchema.integer(step.operands(), "count") - 1);
                 case SHAPE_BARRIER -> barrier = i;
+                // A rate of time is paid for by its size, its strength and how long it lasts, all together.
+                case ENERGY -> {
+                    var physical = Energy.Step.read(step);
+                    switch (physical.op()) {
+                        case FIELD_RADIUS -> radius = physical.amount();
+                        case TEMPO -> percent = physical.amount();
+                        case LAST -> energies[i] = vectorregnum.core.physics.LocalTime.price(radius, percent, physical.amount());
+                        default -> { }
+                    }
+                }
                 case SHAPE_AURA, SHAPE_PROJECTILE -> barrier = -1;
                 default -> {
                     energies[i] = energy(step, power, ticks);

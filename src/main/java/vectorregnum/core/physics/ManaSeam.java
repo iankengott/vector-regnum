@@ -4,7 +4,7 @@ package vectorregnum.core.physics;
  * A wall that shuts mana out, up to a limit. Its strength is the difference in mana a block between its two
  * sides that it can hold. Every tight block in a straight line through it adds its own, so a thicker or
  * lined wall holds more. Past that the seams between its grains part and let the excess through, and they
- * close again when the pressure drops. The wall itself never holds mana and never breaks.
+ * close again when the pressure drops. The wall itself never holds mana. Far more pressure cracks it, see {@link BlockStress}.
  */
 public final class ManaSeam {
     /** A line through more tight blocks than this holds at any pressure. */

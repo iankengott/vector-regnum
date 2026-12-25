@@ -86,6 +86,12 @@ public final class AmbientManaWorldGameTests {
             }
             var charged = ProgressionContent.MANA_CRYSTAL_NODE.get().defaultBlockState();
             world.setBlockAndUpdate(source,charged.setValue(ManaCrystalNodeBlock.CHARGE,8));
+            // A storage room in the same chunk must not hide the crystal.
+            for (int i=0;i<160;i++) {
+                var pos = rest.offset(-3-i%8,6+i/32,i/8%4);
+                changes.put(pos.immutable(),world.getBlockState(pos));
+                world.setBlockAndUpdate(pos,Blocks.CHEST.defaultBlockState());
+            }
             var cast = AmbientManaWorld.sampleForCast(p,focus,Scale.FINE).orElseThrow();
             var frame = AmbientManaWorld.observeForGoggles(p,Scale.FINE).orElseThrow();
             var intended=Vec3.atCenterOf(focus).subtract(p.getEyePosition()).normalize();

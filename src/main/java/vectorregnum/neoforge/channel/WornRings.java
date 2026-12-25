@@ -26,7 +26,8 @@ final class WornRings {
 
     private WornRings() {}
 
-    private record Brush(PoseStack.Pose pose, VertexConsumer to, int color, int light) {
+    /** Draws boxes, measured in pixels, with tiles of eight pixels from a texture of 32. */
+    record Brush(PoseStack.Pose pose, VertexConsumer to, int color, int light) {
         void box(float x0, float y0, float z0, float x1, float y1, float z1, int tile) {
             face(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0, tile);
             face(x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 0, 1, 0, tile);
@@ -36,8 +37,8 @@ final class WornRings {
             face(x1, y1, z0, x1, y1, z1, x1, y0, z1, x1, y0, z0, 1, 0, 0, tile);
         }
 
-        private void face(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float dx, float dy, float dz, float nx, float ny, float nz, int tile) {
-            float u = tile * 8 / 32F, v = 0, s = 8 / 32F, t = s;
+        void face(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float dx, float dy, float dz, float nx, float ny, float nz, int tile) {
+            float u = tile % 4 * 8 / 32F, v = tile / 4 * 8 / 32F, s = 8 / 32F, t = s;
             point(ax, ay, az, u, v, nx, ny, nz);
             point(bx, by, bz, u + s, v, nx, ny, nz);
             point(cx, cy, cz, u + s, v + t, nx, ny, nz);
@@ -97,7 +98,20 @@ final class WornRings {
                 metal.box(Math.min(in * from, in * until), y1, middle - half, Math.max(in * from, in * until), y1 + rise, middle + half, i == 1 ? DARK : METAL);
             }
             stone.box(x - .17F, top, middle - .17F, x + .17F, top + .15F, middle + .17F, STONE);
-        } else stone.box(x - .1F, top - .06F, middle - .1F, x + .1F, top + .03F, middle + .1F, STONE);
+        } else {
+            // A lined channel around the band leads the mana to the stone in its setting.
+            for (int i = 0; i < 2; i++) {
+                float half = i == 0 ? .12F : .055F, lift = rim + .015F + i * .015F;
+                (i == 0 ? metal : stone).box(x - half, y0 - lift, z0 - lift, x + half, y1 + lift, z1 + lift, i == 0 ? DARK : STONE);
+            }
+            metal.box(x - .27F, top, middle - .27F, x + .27F, top + .14F, middle + .27F, METAL);
+            for (int i = 0; i < 4; i++) {
+                float cx = x + (i % 2 == 0 ? -.23F : .23F), cz = middle + (i < 2 ? -.23F : .23F);
+                metal.box(cx - .06F, top + .1F, cz - .06F, cx + .06F, top + .33F, cz + .06F, METAL);
+            }
+            stone.box(x - .2F, top + .12F, middle - .2F, x + .2F, top + .32F, middle + .2F, STONE);
+            stone.box(x - .12F, top + .32F, middle - .12F, x + .12F, top + .4F, middle + .12F, STONE);
+        }
         stack.popPose();
         return local.last().pose().transformPosition(new Vector3f(in * near / 16, (y1 + rim) / 16, middle / 16)).mul(16);
     }

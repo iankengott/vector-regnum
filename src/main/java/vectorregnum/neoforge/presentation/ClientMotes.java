@@ -73,7 +73,7 @@ final class ClientMotes {
             if (cue.rendererId().contains("truth/")) at = point.add(0, -1.55, 0);
         }
         MOTES.add(new Mote(form, PresentationElement.fromParameter(value(cue, "element", 0)), PresentationParticleStyle.isValidOrdinal(style) ? PresentationParticleStyle.values()[style]
-                : PresentationParticleStyle.MOTES, at, way, radius, cue.intensity(), level.getGameTime() + cue.startOffsetTicks(), cue.durationTicks() / 20.0, Math.floorMod(seed, 997L) / 997.0));
+                : PresentationParticleStyle.MOTES, at, way, radius, cue.intensity(), ClientClock.now() + cue.startOffsetTicks(), cue.durationTicks() / 20.0, Math.floorMod(seed, 997L) / 997.0));
         return true;
     }
 
@@ -82,7 +82,7 @@ final class ClientMotes {
     static void collect(List<Shown> shown, Vec3 eye, double partial) {
         if (MOTES.isEmpty()) return;
         if (Minecraft.getInstance().level != level) { clear(); return; }
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         MOTES.removeIf(one -> now - one.began > 20 * (one.whole + (one.form == Form.RING || one.form == Form.THREAD ? 0 : 1)));
         var settings = ClientPresentationRuntime.accessibility();
         boolean still = settings.reducedMotion();

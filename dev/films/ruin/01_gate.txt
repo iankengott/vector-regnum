@@ -1,0 +1,22 @@
+# At dusk, up the broken stairs and through the gate, to a caster who writes a great circle in the air
+at ruin
+camera 0 20.5 5.9 -0.6 92 0
+camera 5 13.5 7.1 1 98 3
+camera 9 8.4 6.9 2.6 104 3
+ready
+wait 2
+do build_ruin
+wait 3
+do setup
+say time set 12700
+do ward {who:"Dev",element:"ARCANE"}
+do staffs
+stand Dev 3.5 5 0.5 90 -12
+stand Mira 0.5 5 -40 0 0
+ready
+wait 16
+roll 9
+until 2
+as Dev vectorregnum circle show
+cut
+still gate_at_dusk

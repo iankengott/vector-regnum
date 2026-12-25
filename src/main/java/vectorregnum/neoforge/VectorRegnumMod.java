@@ -57,6 +57,11 @@ public final class VectorRegnumMod {
             }
 
             @Override
+            public int room(net.minecraft.server.level.ServerPlayer player) {
+                return (int) Math.min(Integer.MAX_VALUE, Math.floor(ManaData.room(player) + 1e-9));
+            }
+
+            @Override
             public boolean tryAcceptStoredExact(net.minecraft.server.level.ServerPlayer player,
                     int mana, ManaAffinity sourceAffinity, net.minecraft.core.BlockPos storage) {
                 return ManaData.tryCreditExact(player, mana);
@@ -66,6 +71,12 @@ public final class VectorRegnumMod {
             public boolean consumeCapacityShard(net.minecraft.server.level.ServerPlayer player,
                     int capacityIncrease) {
                 return ManaData.growCapacity(player, capacityIncrease);
+            }
+
+            @Override
+            public boolean consumeIronShard(net.minecraft.server.level.ServerPlayer player,
+                    int capacityIncrease) {
+                return ManaData.growIron(player, capacityIncrease);
             }
         });
 
@@ -81,6 +92,7 @@ public final class VectorRegnumMod {
         NeoForge.EVENT_BUS.register(ClaimGriefingProtection.class);
         NeoForge.EVENT_BUS.register(LooseMana.class);
         NeoForge.EVENT_BUS.register(LeyWarmth.class);
+        NeoForge.EVENT_BUS.register(BlockStrain.class);
         NeoForge.EVENT_BUS.register(GlowingBlocks.class);
         NeoForge.EVENT_BUS.register(ManaGrowth.class);
         NeoForge.EVENT_BUS.register(vectorregnum.neoforge.progression.ManaVesselItem.class);

@@ -112,5 +112,34 @@ energy it sends out, and what does nothing comes out as loose mana.
 Tests follow each one to the last unit: a force of 150 is 36 of motion and 114 loose, a barrier
 of 54 takes one blow for 5.12 and leaves 48.88.
 
-Not covered: the arithmetic inside field jams and optics, vanilla hunger, companion mods in
-other repositories.
+## Jams, beams and mana that carries things
+
+Added later on December 24, after a review of the parts nobody had checked. Each of these was wrong in alpha 8.
+
+| What | Was | Now |
+| --- | --- | --- |
+| A mob resting in dense mana | its resting speed counted as falling, which made up to 0.7 heat a second from nothing | only real motion counts |
+| Moving mana that carries a mob, item or arrow | the motion could be free | it comes out of the heat the field's work left there, then out of the mana. A slowed body leaves its motion as heat |
+| The last tick of a field with little energy left | it heated the mana with work nobody had paid for | heat only from paid work |
+| Light lost in glass and mirrors, or past what a lamp can show | vanished, up to the whole beam | loose mana where the beam ends |
+| Fields that push against each other, and a counterfield holding a push off | the work vanished | loose mana where it was done |
+| Motion braked away by Force, Drag or a lasting push | vanished | heat in the blocks around the body |
+| Motion that Capture had no room for | vanished | heat in the blocks around the body |
+| Light taken up by mana too thin to shine | vanished | warms the blocks around it |
+
+Heat with no solid block near it still blows away with the air. Not covered: vanilla hunger, companion mods in other repositories.
+
+## Current, time, strain and iron
+
+Added late on December 24 with the [beta laws](BETA_PHYSICS.md). Tests check each sum to the last unit.
+
+| Part | Where the energy comes from | Where it goes |
+| --- | --- | --- |
+| Current from mana | the caster or device | heat in blocks, harm to bodies, a redstone signal and heat that water carries off. What finds no way or room comes loose |
+| Dynamo | surplus heat of the block, at the limit of a heat engine | the same, and the part no engine can use runs down to the surroundings |
+| A natural thunderbolt | the storm, 460.8 mana from outside | the same. A rod and a Dynamo can collect some of it as heat |
+| A field with its own rate of time | paid in advance for the whole time | loose mana where it was done. Speeds inside stay what they were, so no motion is made |
+| Strain in a block | the heat difference, the mana or the blow that presses | what breaks bonds is taken out of the load, and the rest goes on |
+| A draw that a body has no room for | the crystal or cell | the body takes what fits. The rest of a crystal's charge comes loose, and a reservoir issues about what fits |
+
+A thunderbolt is the only new source from outside, like sunlight and ley current.

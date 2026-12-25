@@ -1,0 +1,67 @@
+# The server stands still for four seconds while two casters throw fire and ice again and again
+at duel
+camera 0 -8.7 1.6 19.5 -150 3.6
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_hands
+do gear_hands
+do bolt {who:"Dev",element:"FIRE",power:"1.5"}
+do bolt {who:"Mira",element:"ICE",power:"1.5"}
+stand Dev -7.5 0 14.5 0 2.72
+stand Mira -5.5 0 14.5 0 2.72
+ready
+wait 14
+roll 14
+until 0.50
+do cast {who:"Mira"}
+until 0.75
+do cast {who:"Dev"}
+until 1.00
+do cast {who:"Mira"}
+until 1.25
+do cast {who:"Dev"}
+until 1.50
+do cast {who:"Mira"}
+until 1.75
+do cast {who:"Dev"}
+until 2.00
+do cast {who:"Mira"}
+until 2.25
+do cast {who:"Dev"}
+until 2.4
+stall 3.5
+until 5.95
+do cast {who:"Mira"}
+until 6.20
+do cast {who:"Dev"}
+until 6.45
+do cast {who:"Mira"}
+until 6.70
+do cast {who:"Dev"}
+until 6.95
+do cast {who:"Mira"}
+until 7.20
+do cast {who:"Dev"}
+until 7.45
+do cast {who:"Mira"}
+until 7.70
+do cast {who:"Dev"}
+until 8
+stall 3.5
+until 11.55
+do cast {who:"Mira"}
+until 11.80
+do cast {who:"Dev"}
+until 12.05
+do cast {who:"Mira"}
+until 12.30
+do cast {who:"Dev"}
+until 12.55
+do cast {who:"Mira"}
+until 12.80
+do cast {who:"Dev"}
+cut

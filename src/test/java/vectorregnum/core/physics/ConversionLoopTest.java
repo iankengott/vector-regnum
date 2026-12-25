@@ -78,7 +78,8 @@ class ConversionLoopTest {
                         if (shared == null) break;
                         double mass = .6 * .6 * 1.8 / .648;
                         double had = 16 * mass * square(rig.body.velocity());
-                        assertTrue(16 * mass * square(shared.velocity()) + shared.heat() <= had + 1e-9, "drag only spends motion");
+                        assertEquals(had, 16 * mass * square(shared.velocity()) - ManaDrag.work(rig.body.velocity(), shared.velocity(), .6, 1.8), 1e-9);
+                        assertTrue(ManaDrag.work(rig.body.velocity(), shared.velocity(), .6, 1.8) <= 0, "drag only spends motion");
                     }
                 }
                 assertTrue(rig.energy() <= start + rig.paid + 1e-6,

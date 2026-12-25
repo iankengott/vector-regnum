@@ -56,10 +56,15 @@ public final class ThermalStorage extends SavedData {
     private record Site(String block, Energy.Cell cell, UUID owner, Visit visit) {}
     private final TreeSet<Visit> queue = new TreeSet<>();
     private final Map<Long, Site> sites = new HashMap<>();
+    /** Mana lost in conduits that became heat here since the server started. */
+    private long fromConduits;
     private final java.util.Set<Long> arrivals = new java.util.HashSet<>();
     private long arrivalTick = Long.MIN_VALUE;
     private long fromLey;
     private volatile Thread copperDecisionThread;
+
+    void warmedByConduits(int mana) { fromConduits += mana; }
+    long fromConduits() { return fromConduits; }
 
     public static ThermalStorage get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(new Factory<>(ThermalStorage::new,
@@ -122,11 +127,13 @@ public final class ThermalStorage extends SavedData {
 
     /** Heat against the natural 256: 0 when frozen, 1 in ordinary ground, 4 at the limit. */
     double warmth(BlockPos pos, BlockState state, long tick) {
-        return sites.containsKey(pos.asLong()) ? read(pos, state, tick).heat() / (double) Energy.AMBIENT : 1;
+        // Asked for every block that mana meets, mostly where nothing was ever warmed.
+        return !sites.isEmpty() && sites.containsKey(pos.asLong()) ? read(pos, state, tick).heat() / (double) Energy.AMBIENT : 1;
     }
 
     /** The eight-block cubes with a block that may be warmer or colder than its surroundings. */
     java.util.Set<vectorregnum.core.physics.LooseManaPockets.Cell> cubes() {
+        if (sites.isEmpty()) return java.util.Set.of();
         var cubes = new java.util.HashSet<vectorregnum.core.physics.LooseManaPockets.Cell>();
         for (long pos : sites.keySet()) cubes.add(vectorregnum.core.physics.LooseManaPockets.Cell.containing(
                 BlockPos.getX(pos), BlockPos.getY(pos), BlockPos.getZ(pos)));
@@ -220,6 +227,9 @@ public final class ThermalStorage extends SavedData {
 
     /** Mana that natural currents have ever turned into heat here. */
     long fromLey() { return fromLey; }
+
+    /** Who put the heat here, or null. */
+    java.util.UUID owner(BlockPos pos) { var site = sites.get(pos.asLong()); return site == null ? null : site.owner; }
 
     /** Whether this block has a temperature of its own. */
     boolean holds(BlockPos pos) { return sites.containsKey(pos.asLong()); }

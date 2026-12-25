@@ -1,0 +1,5 @@
+# Storm, current, river heat and two mana dams.
+# x, y and z of the spot must each be a multiple of 8, or the dams do not fit the cubes that hold mana.
+actors Dev
+seed 6
+place storm 576 64 64

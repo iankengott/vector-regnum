@@ -1,0 +1,24 @@
+# Ice, at a quarter of the speed. The camera counts game time
+at duel
+camera 0 2.6 1.7 17.6 -29.48 1.45
+camera 1.25 2.2 1.6 18.2 -34.32 0.75
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_row
+do gear_hands
+do burst {who:"Mira",element:"ICE",power:"3",radius:"3"}
+stand Mira -1.5 0 13.5 -36.03 2.4
+stand Dev -14.5 0 15.5 -90 0
+ready
+wait 16
+say tick rate 5
+wait .6
+do cast {who:"Mira"}
+wait 5.4
+roll 5
+cut
+say tick rate 20

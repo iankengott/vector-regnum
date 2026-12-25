@@ -9,12 +9,13 @@ import vectorregnum.core.vm2.Vector3;
 /**
  * The one place that reads and changes how a body moves. A player moves on their own
  * client, so the server's velocity is not theirs and a change only counts once it is sent.
+ * In a {@link TimeField} what is seen of a player is their own speed times their rate of time. Here it is always their own.
  */
 public final class BodyMotion {
     private BodyMotion() { }
 
     public static Vec3 of(Entity body) {
-        return body instanceof ServerPlayer player ? player.getKnownMovement() : body.getDeltaMovement();
+        return body instanceof ServerPlayer player ? player.getKnownMovement().scale(1 / TimeField.felt(player)) : body.getDeltaMovement();
     }
 
     public static void add(Entity body, Vec3 change) { set(body, of(body).add(change)); }
@@ -44,8 +45,9 @@ public final class BodyMotion {
             double fraction = Math.max(0, velocity.y / falling);
             body.fallDistance *= (float) (fraction * fraction);
         }
-        body.setDeltaMovement(velocity);
-        if (body instanceof ServerPlayer player) player.setKnownMovement(velocity);
+        var seen = velocity.scale(TimeField.felt(body));
+        body.setDeltaMovement(seen);
+        if (body instanceof ServerPlayer player) player.setKnownMovement(seen);
         body.hasImpulse = true;
         body.hurtMarked = true;
     }

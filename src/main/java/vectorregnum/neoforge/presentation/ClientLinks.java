@@ -43,7 +43,7 @@ final class ClientLinks {
 
     static void start(SpellLinkPayload sent) {
         if (!enter()) return;
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         for (var old : LINKS) {
             if (old.sent.kind() != sent.kind()) continue;
             if (old.sent.instanceId() == sent.instanceId()) {
@@ -91,7 +91,7 @@ final class ClientLinks {
 
     /** Whether a spell that left from here struck bodies in this moment, each of which is drawn on its own. */
     static boolean reachedFrom(Vec3 center) {
-        for (var link : LINKS) if (link.sent.kind() == Kind.STRUCK && level.getGameTime() - link.began <= 1 && link.sent.from().distanceToSqr(center) < 9) return true;
+        for (var link : LINKS) if (link.sent.kind() == Kind.STRUCK && ClientClock.now() - link.began <= 1 && link.sent.from().distanceToSqr(center) < 9) return true;
         return false;
     }
 
@@ -104,7 +104,7 @@ final class ClientLinks {
     static void collect(List<Shown> shown, Vec3 eye, double partial) {
         if (LINKS.isEmpty()) return;
         if (Minecraft.getInstance().level != level) { clear(); return; }
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         var settings = ClientPresentationRuntime.accessibility();
         boolean still = settings.reducedMotion();
         double bright = settings.photosensitive() ? .7 : 1;

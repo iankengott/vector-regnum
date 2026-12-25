@@ -1,0 +1,25 @@
+# Twenty-four husks in a ring around the middle of the floor, all looking at it. They can move, but do not walk
+summon husk ~0.03 ~5 ~7.48 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-176f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~0.97 ~5 ~7.48 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[176f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~3.18 ~5 ~6.97 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[158f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~5.11 ~5 ~5.77 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[139f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~5.77 ~5 ~5.11 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[131f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~6.97 ~5 ~3.18 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[113f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~7.48 ~5 ~0.97 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[94f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~7.48 ~5 ~0.03 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[86f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~6.97 ~5 ~-2.18 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[68f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~5.77 ~5 ~-4.11 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[49f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~5.11 ~5 ~-4.77 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[41f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~3.18 ~5 ~-5.97 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[23f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~0.97 ~5 ~-6.48 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[4f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~0.03 ~5 ~-6.48 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-4f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-2.18 ~5 ~-5.97 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-22f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-4.11 ~5 ~-4.77 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-41f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-4.77 ~5 ~-4.11 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-49f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-5.97 ~5 ~-2.18 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-67f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-6.48 ~5 ~0.03 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-86f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-6.48 ~5 ~0.97 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-94f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-5.97 ~5 ~3.18 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-113f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-4.77 ~5 ~5.11 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-131f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-4.11 ~5 ~5.77 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-139f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}
+summon husk ~-2.18 ~5 ~6.97 {Tags:["horde"],Silent:1b,PersistenceRequired:1b,Rotation:[-157f,0f],attributes:[{id:"minecraft:generic.movement_speed",base:0},{id:"minecraft:generic.follow_range",base:0}]}

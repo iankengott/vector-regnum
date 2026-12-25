@@ -1,0 +1,27 @@
+# The beta trailer. Hard cuts on the beat of .6 s
+fade 0
+eyes/1_snap .7 4.8 gamma=1.42 volume=2.2 music=0
+title 2.4 music=2 | Vector-Regnum | Magic is a branch of physics
+ruin/05_sigils 2.2 2.4 gamma=1.2 music=2 | Every spell is a circle you write yourself
+duel/02_staff_and_orb .6 1.8 gamma=1.3 music=2
+workshop/s3_gloves 3.5 1.2 gamma=1.05 music=2
+duel/11_slow_orb 2.2 1.8 gamma=1.35 music=2
+duel/08_slow_fire .6 2.4 gamma=1.3 music=2
+# The first huge one: ice
+duel/13_slow_frost .4 4.8 gamma=1.3 | 97 sigils, 19 circles inside one
+eyes/2_frost 5.2 4.2 gamma=1.3
+eyes/2_frost 14.4 4.8 gamma=1.3 music=2
+duel/13_slow_frost 14.7 3 gamma=1.3 music=2
+storm/1d-strike-slow 1.1 2.4 gamma=1.25 speed=.5 music=2 | Lightning takes the copper road
+workshop/s6_time_field 2.6 2.4 gamma=1.3 music=2 | Matter keeps its own clock
+storm/5-lined 5 2.4 gamma=1.25 music=2 | Mana pushes on its walls
+workshop/s1_hammering 1 2.4 gamma=1.05 music=2 | Metal remembers the hammer
+# The second: a whirl
+grand/01_maelstrom_page .3 9 gamma=1.25 | 245 sigils, 24 circles inside one
+grand/02_maelstrom 7.4 7.2 gamma=1.25 music=2
+eyes_ruin/1_maelstrom 14 4.2 gamma=1.25 music=2
+ruin/04_robes 1.6 1.8 gamma=1.1 music=2
+# The third: three casters, three copies
+grand/03_inferno .4 9 gamma=1.2 | Three casters, one ritual
+grand/03_inferno 14.6 6 gamma=1.2 music=2
+title 4.2 music=1 | Vector-Regnum | Beta for Minecraft 1.21.1 and NeoForge

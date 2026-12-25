@@ -1,0 +1,35 @@
+# A finger snap with a ring, then an open hand in gloves
+at duel
+camera 0 -8.7 1.35 15.85 -142.77 14.29
+camera 2.8 -8.85 1.62 16.45 -141.12 4.88
+camera 5 -11.55 1.6 16.7 -152.18 5.61
+camera 8 -11.5 1.55 16.35 -147.8 4.66
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_hands
+do gear_ring
+wait 1
+use Dev
+wait .8
+say item replace entity Dev weapon.mainhand with air
+do gear_gloves
+wait 1
+use Mira
+wait .8
+say item replace entity Mira weapon.mainhand with air
+do bolt {who:"Dev",element:"FIRE",power:"1.5"}
+do bolt {who:"Mira",element:"ICE",power:"2.5"}
+stand Dev -7.5 0 14.5 0 2.72
+stand Mira -10.5 0 14.5 0 2.72
+ready
+wait 16
+roll 8
+until 1.5
+do cast {who:"Dev"}
+until 5
+do cast {who:"Mira"}
+cut

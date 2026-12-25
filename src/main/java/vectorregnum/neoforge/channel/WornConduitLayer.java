@@ -17,9 +17,8 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import vectorregnum.core.casting.CastingType;
 import vectorregnum.neoforge.progression.AlloyItem;
 
-/** Gloves and rings on a player's hands. Gloves are painted on the sleeve every player model already has. */
+/** Gloves and rings on a player's hands. */
 public final class WornConduitLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
-    private static final ResourceLocation GLOVES = ResourceLocation.fromNamespaceAndPath("vector_regnum", "textures/entity/casting_gloves.png");
     private static final ResourceLocation RING = ResourceLocation.fromNamespaceAndPath("vector_regnum", "textures/entity/casting_ring.png");
 
     private WornConduitLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) { super(parent); }
@@ -42,16 +41,20 @@ public final class WornConduitLayer extends RenderLayer<AbstractClientPlayer, Pl
     /** Gloves come in pairs. A ring sits on the hand that casts. */
     public static void draw(PoseStack stack, MultiBufferSource buffers, int light, AbstractClientPlayer player, ModelPart sleeve, ModelPart arm, HumanoidArm side) {
         var worn = Channels.of(player).worn();
-        boolean ring = worn.getItem() instanceof CastingRingItem;
-        if (worn.isEmpty() || ring && side != CastingGestures.arm(player, CastingType.FINGER) || !(worn.getItem() instanceof WornConduit)) return;
-        if (worn.getItem() instanceof CastingRingItem rings && WornRings.draw(stack, buffers, light, arm, side, rings.linked(), AlloyItem.color(worn),
-                CastingGestures.flow(player, side, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)))) return;
+        if (worn.isEmpty()) return;
+        float flow = CastingGestures.flow(player, side, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+        if (worn.getItem() instanceof CastingGlovesItem) {
+            WornGloves.draw(stack, buffers, light, arm, side, flow);
+            return;
+        }
+        if (!(worn.getItem() instanceof CastingRingItem rings) || side != CastingGestures.arm(player, CastingType.FINGER)
+                || WornRings.draw(stack, buffers, light, arm, side, rings.linked(), AlloyItem.color(worn), flow)) return;
         // An arm without fingers, from a pack that shapes it otherwise, wears its ring as a stripe.
         boolean shown = sleeve.visible;
         // Players may hide their sleeves, and a first-person arm is posed alone.
         sleeve.visible = true;
         sleeve.copyFrom(arm);
-        sleeve.render(stack, buffers.getBuffer(RenderType.entityCutoutNoCull(ring ? RING : GLOVES)), light, OverlayTexture.NO_OVERLAY, ring ? AlloyItem.color(worn) : -1);
+        sleeve.render(stack, buffers.getBuffer(RenderType.entityCutoutNoCull(RING)), light, OverlayTexture.NO_OVERLAY, AlloyItem.color(worn));
         sleeve.visible = shown;
     }
 }

@@ -1,6 +1,7 @@
 package vectorregnum.neoforge.editor;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -8,13 +9,22 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
+import net.minecraft.network.chat.Component;
 import vectorregnum.core.circle.CircleValue;
 import vectorregnum.core.circle.SemanticCircleSigils;
 import vectorregnum.core.semantic.SemanticOpcode;
 import vectorregnum.core.vm2.AdvancedOperand;
 
-/** Immutable, searchable metadata for a discoverable graphical sigil palette. */
+/**
+ * Immutable, searchable metadata for a discoverable graphical sigil palette. Every text is kept twice:
+ * the plain English for logs, tests and the Master Book, and a line of the {@code sigil.vector_regnum.*}
+ * keys that the reader sees in their own language.
+ */
 public final class SigilPalette {
+    private static final String KEYS = "sigil.vector_regnum.";
+    private static final Pattern MARKS = Pattern.compile("\\p{M}+");
+
     private final List<Entry> entries;
     private final Map<String, Entry> byId;
 
@@ -39,13 +49,18 @@ public final class SigilPalette {
     }
 
     public List<Entry> search(String query) {
-        String normalized = Objects.requireNonNull(query, "query").strip().toLowerCase(Locale.ROOT);
+        String normalized = folded(Objects.requireNonNull(query, "query").strip());
         if (normalized.isEmpty()) {
             return entries;
         }
         // Names come before mentions, and the order of the book decides the rest.
         return entries.stream().filter(entry -> entry.searchableText().contains(normalized))
                 .sorted(java.util.Comparator.comparingInt(entry -> entry.distance(normalized))).toList();
+    }
+
+    /** Small letters without accents, so that a word can be found however it is typed. */
+    private static String folded(String text) {
+        return MARKS.matcher(Normalizer.normalize(text, Normalizer.Form.NFD)).replaceAll("").toLowerCase(Locale.ROOT);
     }
 
     public static SigilPalette defaults() {
@@ -63,7 +78,7 @@ public final class SigilPalette {
         add(entries, "AMPLIFY", Category.MODIFIER, "Amplify", "Increase elemental or shape intensity", number("amount"));
 
         for (String id : List.of("VM_PUSH_SELF", "VM_PUSH_ORIGIN", "VM_PUSH_LOOK")) {
-            add(entries, id, Category.VALUE, title(id), "Push a contextual typed value");
+            add(entries, id, Category.VALUE, title(id), words("shared.contextual_value", "Push a contextual typed value"));
         }
         add(entries, "VM_PUSH_NUMBER", Category.VALUE, "Number", "Push a number", number("value"));
         add(entries, "VM_PUSH_TEXT", Category.VALUE, "Text", "Push bounded owner-visible text",
@@ -74,15 +89,16 @@ public final class SigilPalette {
         add(entries, "VM_PUSH_POINT", Category.VALUE, "Point", "Push an x/y/z point",
                 number("x"), number("y"), number("z"));
         add(entries, "VM_PUSH_ENTITY", Category.VALUE, "Entity", "Push an entity UUID", text("uuid"));
-        entries.add(new Entry("VM_PUSH_POINT_LIST", Category.VALUE, "Point list",
-                "Push one or more x/y/z points", List.of(number("x"), number("y"), number("z")), true));
+        add(entries, "VM_PUSH_POINT_LIST", Category.VALUE, "Point list",
+                words("vm_push_point_list.description", "Push one or more x/y/z points"), true,
+                number("x"), number("y"), number("z"));
 
         for (String id : List.of("VM_POP", "VM_DUP")) {
-            add(entries, id, Category.MEMORY, title(id), "Manipulate stack memory");
+            add(entries, id, Category.MEMORY, title(id), words("shared.stack_memory", "Manipulate stack memory"));
         }
         for (String id : List.of("VM_ADD", "VM_SUBTRACT", "VM_MULTIPLY", "VM_DIVIDE",
                 "VM_EQUALS", "VM_LESS_THAN", "VM_GREATER_THAN", "VM_NOT", "VM_AND", "VM_OR")) {
-            add(entries, id, Category.LOGIC, title(id), "Apply a typed arithmetic or logic operation");
+            add(entries, id, Category.LOGIC, title(id), words("shared.operation", "Apply a typed arithmetic or logic operation"));
         }
         add(entries, "VM_JUMP", Category.CONTROL, "Jump", "Jump to an instruction", integer("target"));
         add(entries, "VM_JUMP_IF_FALSE", Category.CONTROL, "Conditional jump",
@@ -103,8 +119,8 @@ public final class SigilPalette {
                 "Advance one iterator item or finish", identifier("name"), integer("body"));
 
         for (String id : List.of("VM_SELECT_RADIUS", "VM_SELECT_HOSTILE", "VM_RAYCAST_ENTITIES")) {
-            add(entries, id, Category.PERCEPTION, title(id), "Select a bounded entity list",
-                    number("range"), integer("limit"));
+            add(entries, id, Category.PERCEPTION, title(id),
+                    words("shared.entity_list", "Select a bounded entity list"), false, number("range"), integer("limit"));
         }
         add(entries, "VM_COLLISION", Category.COLLISION, "Collision",
                 "Ask the validated world boundary about two targets",
@@ -128,51 +144,58 @@ public final class SigilPalette {
         for (String id : List.of("VM_IMPULSE", "VM_ACCELERATION", "VM_DAMPING",
                 "VM_FOLLOW_PATH", "VM_MOVE_TOWARD", "VM_KEEP_DISTANCE")) {
             boolean brake = id.equals("VM_DAMPING");
-            add(entries, id, Category.PHYSICS, title(id), brake ? "Slow a body down. Taking motion away needs no energy"
-                            : "Move a body with the energy you give it. It costs that much mana and ends when it is spent",
-                    new ParameterSpec("work", ParameterKind.NUMBER, brake ? "Decimal number"
-                            : "Energy in mana: 16 x mass x speed squared. A player has mass 1"), number("rarity"));
+            add(entries, id, Category.PHYSICS, title(id), brake
+                            ? words("vm_damping.description", "Slow a body down. Taking motion away needs no energy")
+                            : words("shared.motion",
+                                    "Move a body with the energy you give it. It costs that much mana and ends when it is spent"),
+                    false, spec("work", ParameterKind.NUMBER, brake ? words("hint.number", "Decimal number")
+                            : words("hint.work", "Energy in mana: 16 x mass x speed squared. A player has mass 1"), null),
+                    number("rarity"));
         }
         for (var op : vectorregnum.core.physics.Energy.Op.values()) {
             switch (op) {
                 case COUNTERFIELD -> add(entries, "VM_COUNTERFIELD", Category.PHYSICS, "Counterfield",
-                        op.hint, new ParameterSpec("ticks", ParameterKind.NON_NEGATIVE_INTEGER,
-                                "1–100; use alone before Execute", "25"));
+                        op.hint, spec("ticks", ParameterKind.NON_NEGATIVE_INTEGER,
+                                words("hint.counterfield", "1–100; use alone before Execute"), "25"));
                 case PULSE -> add(entries, "VM_PULSE", Category.PHYSICS, "Pulse",
                         "Spend four surplus heat per powered tick on one full-strength redstone outlet. Use one unconditional final Pulse before Execute, with only thermal preparation. Personal casts only.",
-                        new ParameterSpec("ticks", ParameterKind.NON_NEGATIVE_INTEGER, "1–40 maximum powered ticks", "10"));
+                        spec("ticks", ParameterKind.NON_NEGATIVE_INTEGER, words("hint.pulse", "1–40 maximum powered ticks"), "10"));
                 case COLLIMATE -> add(entries, "VM_COLLIMATE", Category.PHYSICS, "Collimate",
                         "Guide radiant output into a beam instead of local light. Place once after the final Radiate. Use no separate Beam or conditional skip for either step.",
-                        new ParameterSpec("mode", ParameterKind.NON_NEGATIVE_INTEGER, "1 turns this routing on", "1"));
+                        spec("mode", ParameterKind.NON_NEGATIVE_INTEGER, words("hint.collimate", "1 turns this routing on"), "1"));
                 case FIELD_RADIUS -> add(entries, "VM_FIELD_RADIUS", Category.PHYSICS, "Field Radius",
                         "Size the field around an anchor. Place once after Anchor and end the energy steps with Thrust or Gravity. The default fades linearly toward its rim.",
-                        new ParameterSpec("radius", ParameterKind.NON_NEGATIVE_INTEGER, "1–8 whole blocks", "3"));
+                        spec("radius", ParameterKind.NON_NEGATIVE_INTEGER, words("hint.field_radius", "1–8 whole blocks"), "3"));
                 case FIELD_PROFILE -> add(entries, "VM_FIELD_PROFILE", Category.PHYSICS, "Field Profile",
                         "Choose how strength falls within the radius. Place once after Field Radius and before the final Thrust or Gravity; never under a heat condition. Does not choose more targets.",
-                        new ParameterSpec("profile", ParameterKind.NON_NEGATIVE_INTEGER,
-                                "1 linear (default), 2 quadratic, 3 uniform", "1"));
+                        spec("profile", ParameterKind.NON_NEGATIVE_INTEGER,
+                                words("hint.field_profile", "1 linear (default), 2 quadratic, 3 uniform"), "1"));
                 case MANA_COUPLING -> add(entries, "VM_MANA_COUPLING", Category.PHYSICS, "Mana Coupling",
                         "Opt into ambient conversion loss. Use only Mana Coupling, Heat, a cardinal Link, Conduct, then Execute. Alignment changes retained heat, not the paid quote.",
-                        new ParameterSpec("coupling", ParameterKind.NON_NEGATIVE_INTEGER, "1 enables the current-sensitive converter", "1"));
+                        spec("coupling", ParameterKind.NON_NEGATIVE_INTEGER, words("hint.mana_coupling", "1 enables the current-sensitive converter"), "1"));
+                case TEMPO -> add(entries, "VM_TEMPO", Category.PHYSICS, "Tempo", op.hint,
+                        spec("percent", ParameterKind.NON_NEGATIVE_INTEGER, words("hint.tempo", "25–400 percent of ordinary time"), "50"));
+                case LAST -> add(entries, "VM_LAST", Category.PHYSICS, "Last", op.hint,
+                        spec("ticks", ParameterKind.NON_NEGATIVE_INTEGER, words("hint.last", "1–1200 ticks, 20 in a second"), "200"));
                 case EXPOSED_LINK -> add(entries, "VM_EXPOSED_LINK", Category.PHYSICS, "Exposed Link",
                         "Measure separation: after material retention, each interior hop gives up one remaining heat to ambient. Use before one straight Conduct or Pump. No mixed outputs or branches.",
-                        new ParameterSpec("exposed", ParameterKind.NON_NEGATIVE_INTEGER, "1 enables exposed routing", "1"));
+                        spec("exposed", ParameterKind.NON_NEGATIVE_INTEGER, words("hint.exposed_link", "1 enables exposed routing"), "1"));
                 case CHANNEL_WIDTH -> add(entries, "VM_CHANNEL_WIDTH", Category.PHYSICS, "Channel Width",
                         "Set one shared heat transfer budget across directions and branches. Place once before the first Conduct or Pump; never under a heat condition. Materials can still limit flow.",
-                        new ParameterSpec("width", ParameterKind.NON_NEGATIVE_INTEGER,
-                                "1–8 whole units; each allows 16 heat to move", "4"));
+                        spec("width", ParameterKind.NON_NEGATIVE_INTEGER,
+                                words("hint.channel_width", "1–8 whole units; each allows 16 heat to move"), "4"));
                 default -> add(entries, "VM_" + op.name(), Category.PHYSICS, title("VM_" + op.name()),
-                        op.hint, new ParameterSpec("amount", ParameterKind.NON_NEGATIVE_INTEGER, "1.." + op.max));
+                        op.hint, spec("amount", ParameterKind.NON_NEGATIVE_INTEGER, words("hint.up_to", "1..%s", op.max), null));
             }
         }
         add(entries, "VM_CONTOUR", Category.OUTPUT, "Contour",
                 "Show one cosmetic ring after an energy effect, just before Execute. The ring does not change the effect.",
-                new ParameterSpec("style", ParameterKind.TEXT, "telegraph, ward, or illusion", "telegraph"));
+                spec("style", ParameterKind.TEXT, words("hint.style", "telegraph, ward, or illusion"), "telegraph"));
         add(entries, "VM_CREATE_FORM", Category.CREATION, "Create form",
                 "Create a bounded temporary material form in empty, permitted cells",
                 text("material"), text("form"), number("volume"), integer("duration"),
-                new ParameterSpec("permanent", ParameterKind.BOOLEAN,
-                        "Use false for a temporary form. The legacy value true is refused.", "false"));
+                spec("permanent", ParameterKind.BOOLEAN,
+                        words("hint.permanent", "Use false for a temporary form. The legacy value true is refused."), "false"));
         addSemanticEntries(entries);
         add(entries, "VM_CIRCLE", Category.CONTROL, "Nested circle",
                 "Draw the whole circle from the spellbook or scroll in your main hand inside this position. "
@@ -191,10 +214,12 @@ public final class SigilPalette {
                     case INTEGER -> ParameterKind.NON_NEGATIVE_INTEGER;
                     case TEXT -> ParameterKind.TEXT;
                 };
-                return new ParameterSpec(parameter.name(), kind, semanticHint(opcode, parameter.name()));
-            }).toList();
-            entries.add(new Entry(definition.id(), semanticCategory(opcode), title(opcode.name()),
-                    semanticDescription(opcode) + ". Use in a semantic circle.", parameters, false));
+                return spec(parameter.name(), kind, semanticHint(opcode, parameter.name()), null);
+            }).toArray(ParameterSpec[]::new);
+            var meaning = semanticDescription(opcode);
+            var description = new Words(meaning.english() + ". Use in a semantic circle.",
+                    line("semantic.description", "%s. Use in a semantic circle.", meaning.shown()));
+            add(entries, definition.id(), semanticCategory(opcode), title(opcode.name()), description, false, parameters);
         }
     }
 
@@ -215,10 +240,12 @@ public final class SigilPalette {
         };
     }
 
-    private static String semanticDescription(SemanticOpcode opcode) {
+    private static Words semanticDescription(SemanticOpcode opcode) {
         String name = opcode.name();
-        if (name.startsWith("ELEMENT_")) return "Set the spell's element for affinity and presentation";
-        return switch (opcode) {
+        if (name.startsWith("ELEMENT_")) {
+            return words("semantic.element", "Set the spell's element for affinity and presentation");
+        }
+        String english = switch (opcode) {
             case ORIGIN_SELF -> "Use the caster as the spell origin";
             case ORIGIN_TARGET -> "Use the selected target as the spell origin";
             case LOOK_VECTOR -> "Use the caster's facing direction";
@@ -240,6 +267,7 @@ public final class SigilPalette {
             case APPLY_SLOW -> "Slow valid selected targets";
             case APPLY_FEATHERFALL -> "Apply slow falling to the caster";
             case APPLY_EXPLOSION -> "Apply a bounded blast under server policy";
+            case FORCE_ATTENTION -> "Draw the eyes of the nearest player toward you. A ring warns them, and PvP and team rules apply";
             case PLACE_LIGHT -> "Place temporary light on the selected face";
             case BREAK_BLOCKS -> "Affect permitted blocks or mature crops";
             case TRANSMUTE_BLOCK -> "Convert a permitted block under the spell rules";
@@ -252,57 +280,100 @@ public final class SigilPalette {
             case TELEPORT_CASTER -> "Teleport to a visible valid destination and pay the full spatial cost";
             default -> "Run this bounded operation in a semantic circle";
         };
+        return words("semantic." + name.toLowerCase(Locale.ROOT), english);
     }
 
-    private static String semanticHint(SemanticOpcode opcode, String name) {
+    private static Words semanticHint(SemanticOpcode opcode, String name) {
         return switch (opcode) {
-            case SELECT_NEARBY_ENTITIES, SET_RADIUS -> "Greater than 0 and at most 16 blocks";
-            case SET_MAGNITUDE -> "Greater than 0 and at most 16";
-            case SET_DURATION -> "1..1200 game ticks";
-            case WAIT_TICKS -> "0..1200 game ticks";
-            case SET_TARGET_LIMIT -> "1..16 targets";
-            case REPEAT_BOUNDED -> "1..16 repetitions";
-            case EMIT_REDSTONE -> "0..15 signal strength";
-            case APPLY_IMPULSE -> name.equals("operand") ? "direction or target" : "down, away, or caster";
-            case BREAK_BLOCKS -> "safe or mature_crops";
-            case TRANSMUTE_BLOCK -> "minecraft:stone";
-            case CREATE_FORM -> switch (name) {
-                case "material" -> "stone, ice, water, fire, light, or arcane_force";
-                case "form" -> "projectile, field, barrier, construct, surface, or volume (material dependent)";
-                case "volume" -> "1..16 whole temporary blocks";
-                case "ticks" -> "1..1200 game ticks";
-                default -> "See the creation rules for this material";
+            case SELECT_NEARBY_ENTITIES, SET_RADIUS -> words("hint.blocks", "Greater than 0 and at most 16 blocks");
+            case SET_MAGNITUDE -> words("hint.magnitude", "Greater than 0 and at most 16");
+            case SET_DURATION -> words("hint.duration", "1..1200 game ticks");
+            case WAIT_TICKS -> words("hint.wait", "0..1200 game ticks");
+            case SET_TARGET_LIMIT -> words("hint.targets", "1..16 targets");
+            case REPEAT_BOUNDED -> words("hint.repetitions", "1..16 repetitions");
+            case EMIT_REDSTONE -> words("hint.redstone", "0..15 signal strength");
+            case APPLY_IMPULSE -> name.equals("operand") ? words("hint.impulse_operand", "direction or target")
+                    : words("hint.impulse_value", "down, away, or caster");
+            case FORCE_ATTENTION -> switch (name) {
+                case "range" -> words("hint.gaze_range", "0..32 blocks");
+                case "angle" -> words("hint.gaze_angle", "Greater than 0 and at most 45 degrees between their sight and you");
+                case "strength" -> words("hint.gaze_strength",
+                        "Greater than 0 and at most 1: the share of the way each tick, never over 3 degrees");
+                default -> words("hint.gaze_ticks", "1..40 game ticks");
             };
-            case RENDER -> "telegraph, ward, or illusion. This must be the final operation before Execute";
-            case EMIT_PARTICLES -> "outline or vein_trace";
-            default -> "See the semantic operation's allowed parameter values";
+            case BREAK_BLOCKS -> words("hint.break_mode", "safe or mature_crops");
+            case TRANSMUTE_BLOCK -> words("hint.block", "minecraft:stone");
+            case CREATE_FORM -> switch (name) {
+                case "material" -> words("hint.material", "stone, ice, water, fire, light, or arcane_force");
+                case "form" -> words("hint.form",
+                        "projectile, field, barrier, construct, surface, or volume (material dependent)");
+                case "volume" -> words("hint.volume", "1..16 whole temporary blocks");
+                case "ticks" -> words("hint.duration", "1..1200 game ticks");
+                default -> words("hint.material_rules", "See the creation rules for this material");
+            };
+            case RENDER -> words("hint.final_style",
+                    "telegraph, ward, or illusion. This must be the final operation before Execute");
+            case EMIT_PARTICLES -> words("hint.particles", "outline or vein_trace");
+            default -> words("hint.semantic", "See the semantic operation's allowed parameter values");
         };
     }
 
     private static void add(List<Entry> entries, String id, Category category,
             String label, String description, ParameterSpec... parameters) {
-        entries.add(new Entry(id, category, label, description, List.of(parameters), false));
+        add(entries, id, category, label, words(key(id) + ".description", description), false, parameters);
+    }
+
+    private static void add(List<Entry> entries, String id, Category category, String label,
+            Words description, ParameterSpec... parameters) {
+        add(entries, id, category, label, description, false, parameters);
+    }
+
+    private static void add(List<Entry> entries, String id, Category category, String label,
+            Words description, boolean repeating, ParameterSpec... parameters) {
+        entries.add(new Entry(id, category, label, description.english(), List.of(parameters), repeating,
+                line(key(id) + ".name", label), description.shown()));
+    }
+
+    private static String key(String id) {
+        return id.toLowerCase(Locale.ROOT);
+    }
+
+    /** The English fallback serves wherever the mod's language files aren't loaded. */
+    private static Component line(String key, String english, Object... args) {
+        return Component.translatableWithFallback(KEYS + key, english, args);
+    }
+
+    private static Words words(String key, String english, Object... args) {
+        return new Words(String.format(Locale.ROOT, english, args), line(key, english, args));
+    }
+
+    private record Words(String english, Component shown) {
+    }
+
+    private static ParameterSpec spec(String name, ParameterKind kind, Words hint, String suggestedValue) {
+        return new ParameterSpec(name, kind, hint.english(), suggestedValue,
+                line("parameter." + name, name.replace('_', ' ')), hint.shown());
     }
 
     private static ParameterSpec number(String name) {
-        return new ParameterSpec(name, ParameterKind.NUMBER, "Decimal number");
+        return spec(name, ParameterKind.NUMBER, words("hint.number", "Decimal number"), null);
     }
 
     private static ParameterSpec integer(String name) {
-        return new ParameterSpec(name, ParameterKind.NON_NEGATIVE_INTEGER, "Whole number, zero or greater");
+        return spec(name, ParameterKind.NON_NEGATIVE_INTEGER, words("hint.integer", "Whole number, zero or greater"), null);
     }
 
     private static ParameterSpec bool(String name) {
-        return new ParameterSpec(name, ParameterKind.BOOLEAN, "true or false");
+        return spec(name, ParameterKind.BOOLEAN, words("hint.boolean", "true or false"), null);
     }
 
     private static ParameterSpec text(String name) {
-        return new ParameterSpec(name, ParameterKind.TEXT, "Text value");
+        return spec(name, ParameterKind.TEXT, words("hint.text", "Text value"), null);
     }
 
     private static ParameterSpec identifier(String name) {
-        return new ParameterSpec(name, ParameterKind.IDENTIFIER,
-                "Identifier matching [a-z][a-z0-9_]{0,31}");
+        return spec(name, ParameterKind.IDENTIFIER,
+                words("hint.identifier", "Identifier matching [a-z][a-z0-9_]{0,31}"), null);
     }
 
     private static String title(String id) {
@@ -369,13 +440,11 @@ public final class SigilPalette {
         }
     }
 
-    public record ParameterSpec(String name, ParameterKind kind, String hint, String suggestedValue) {
-        public ParameterSpec(String name, ParameterKind kind, String hint) {
-            this(name, kind, hint, null);
-        }
-
+    public record ParameterSpec(String name, ParameterKind kind, String hint, String suggestedValue,
+                                Component shownName, Component shownHint) {
         public ParameterSpec {
-            if (name == null || name.isBlank() || kind == null || hint == null || hint.isBlank()) {
+            if (name == null || name.isBlank() || kind == null || hint == null || hint.isBlank()
+                    || shownName == null || shownHint == null) {
                 throw new IllegalArgumentException("invalid palette parameter metadata");
             }
             if (suggestedValue != null) kind.parse(suggestedValue);
@@ -383,12 +452,15 @@ public final class SigilPalette {
     }
 
     public record Entry(String id, Category category, String label, String description,
-                        List<ParameterSpec> parameters, boolean repeatingParameters) {
+                        List<ParameterSpec> parameters, boolean repeatingParameters,
+                        Component shownName, Component shownDescription) {
         public Entry {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(category, "category");
             Objects.requireNonNull(label, "label");
             Objects.requireNonNull(description, "description");
+            Objects.requireNonNull(shownName, "shownName");
+            Objects.requireNonNull(shownDescription, "shownDescription");
             parameters = List.copyOf(Objects.requireNonNull(parameters, "parameters"));
             if (!id.matches("[A-Z][A-Z0-9_]{0,63}") || label.isBlank() || description.isBlank()
                     || parameters.stream().anyMatch(Objects::isNull)
@@ -423,10 +495,20 @@ public final class SigilPalette {
             return List.copyOf(parsed);
         }
 
+        /** How close the query is to the English name or to the reader's own, whichever is closer. */
+        private static final int MENTIONED = 4;
+
         private int distance(String query) {
-            String name = label.toLowerCase(Locale.ROOT);
+            // The name the player reads wins over the English one.
+            return Math.min(2 * distance(folded(shownName.getString()), query), 2 * distance(folded(label), query) + 1);
+        }
+
+        /** Whether its name or id holds what somebody is looking for, and not only its description. */
+        boolean named(String query) { return distance(folded(query.strip())) < 2 * MENTIONED; }
+
+        private int distance(String name, String query) {
             return name.equals(query) ? 0 : name.startsWith(query) ? 1 : name.contains(" " + query) ? 2
-                    : name.contains(query) || id.toLowerCase(Locale.ROOT).contains(query) ? 3 : 4;
+                    : name.contains(query) || id.toLowerCase(Locale.ROOT).contains(query) ? 3 : MENTIONED;
         }
 
         /** Arcane, stack and semantic sigils don't mix on one page. Heat, light and motion join the last two. */
@@ -441,10 +523,14 @@ public final class SigilPalette {
                 : vectorregnum.core.circle.Vm2CircleCompiler.isPhysical(id) ? "physical" : id.startsWith("VM_") ? "stack" : "arcane"; }
 
         private String searchableText() {
-            return (id + " " + category + " " + label + " " + description + " "
-                    + parameters.stream().map(parameter -> parameter.name() + " " + parameter.hint())
-                            .reduce("", (a, b) -> a + " " + b))
-                    .toLowerCase(Locale.ROOT);
+            var text = new StringBuilder(id).append(' ').append(category).append(' ').append(label).append(' ')
+                    .append(description).append(' ').append(shownName.getString()).append(' ')
+                    .append(shownDescription.getString());
+            for (var parameter : parameters) {
+                text.append(' ').append(parameter.name()).append(' ').append(parameter.hint()).append(' ')
+                        .append(parameter.shownName().getString()).append(' ').append(parameter.shownHint().getString());
+            }
+            return folded(text.toString());
         }
     }
 }

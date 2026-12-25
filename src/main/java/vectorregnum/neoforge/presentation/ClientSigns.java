@@ -56,7 +56,7 @@ final class ClientSigns {
         if (level == null || !ClientDrawnEffects.available()) return;
         if (KNOWN.size() >= MAX_KNOWN) KNOWN.removeFirst();
         KNOWN.addLast(sent.id());
-        long time = level.getGameTime();
+        long time = ClientClock.now();
         if (sent.kind() == Kind.SEEPING) for (var sign : SIGNS) if (sign.sent.kind() == Kind.SEEPING && sign.sent.out() == sent.out() && sign.sent.at().equals(sent.at())) {
             sign.until = time + KEPT;
             // It swells and drops slowly, as the pressure does.
@@ -85,7 +85,7 @@ final class ClientSigns {
     static void collect(List<Shown> shown, Vec3 eye, double partial) {
         if (SIGNS.isEmpty()) return;
         if (Minecraft.getInstance().level != level) { clear(); return; }
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         var settings = ClientPresentationRuntime.accessibility();
         boolean still = settings.reducedMotion();
         double bright = settings.photosensitive() ? .7 : 1;

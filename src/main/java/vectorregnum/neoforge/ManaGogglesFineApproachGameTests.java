@@ -61,7 +61,7 @@ public final class ManaGogglesFineApproachGameTests {
     @net.minecraft.gametest.framework.AfterBatch(batch = "goggles_fine_oblique_approach_isolated")
     public static void releaseGround(net.minecraft.server.level.ServerLevel world) { LooseMana.get(world).release(); }
 
-    @GameTest(template = "empty", timeoutTicks = 95, batch = "goggles_fine_oblique_approach_isolated")
+    @GameTest(template = "empty", timeoutTicks = 101, batch = "goggles_fine_oblique_approach_isolated")
     public void wearingFineRefocusesAfterRealApproachWithoutChangingListenerBlockOrSavedMode(GameTestHelper test) {
         var f = new Rig(test);
         f.guard(() -> {
@@ -105,7 +105,7 @@ public final class ManaGogglesFineApproachGameTests {
                 f.chargedAfterApproach = moved;
                 f.setCharge(f.hiddenNode, 0);
             });
-            f.at(72, () -> {
+            f.at(78, () -> {
                 var unchanged = f.fresh(Mode.FINE);
                 test.assertValueEqual(unchanged, f.chargedAfterApproach,
                         "draining only the still-occluded real node cannot signal through the moved aperture");
@@ -115,7 +115,7 @@ public final class ManaGogglesFineApproachGameTests {
                 f.face(EAST);
                 f.replaceEmbeddedTeleport();
             });
-            f.at(84, () -> {
+            f.at(90, () -> {
                 f.focus(f.fresh(Mode.FINE), f.station.offset(4, 1, 0), EAST);
                 test.assertValueEqual(ManaGogglesPreferences.defaultMode(f.wearer), Mode.FINE,
                         "ordinary translation and head turn never reset the last successful selection");

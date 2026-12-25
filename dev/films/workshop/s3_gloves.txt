@@ -1,0 +1,32 @@
+# Threaded Gloves while a flame leaves the open hand
+at workshop
+say time set 14500
+say weather clear
+do land
+wait 7
+do build_workshop
+do gloves
+stand Dev 1.5 0 0.2 90 3
+stand Mira 3.3 0 8.8 160 15
+camera 0 0.35 1.6 -1.3 -29 13
+camera 6 0.55 1.45 -1.0 -28 10
+ready
+wait 8
+use Dev
+wait 1
+do empty_hand
+wait 1
+roll 6
+until 1
+as Dev vectorregnum circle cast
+until 3.4
+as Dev vectorregnum mana refill
+until 3.6
+as Dev vectorregnum circle cast
+until 6
+cut
+wait 1
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+wait 0.7
+still gloves

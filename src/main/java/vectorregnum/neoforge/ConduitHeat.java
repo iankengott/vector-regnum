@@ -35,6 +35,7 @@ public final class ConduitHeat {
                     warmed += heat.warm(world, pos, share);
             }
         }
+        heat.warmedByConduits(warmed / HEAT_PER_MANA);
         if (warmed < units) LooseMana.get(world).spill(Vec3.atCenterOf(store), (units - warmed) / (double) HEAT_PER_MANA);
         return warmed;
     }

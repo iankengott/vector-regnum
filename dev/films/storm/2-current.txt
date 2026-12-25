@@ -1,0 +1,29 @@
+# Dev sends a current down the old copper line on the bank. It lights three lamps and goes into the river.
+at storm
+ready
+# New land needs a moment, and nothing can be built before it is there
+wait 6
+do build_all
+do dusk
+do dress
+stand Dev -19.7 0 1.5 -90 24.9
+as Dev vectorregnum casting forget
+as Dev vectorregnum casting choose hand
+as Dev vectorregnum circle new storm_current
+as Dev vectorregnum circle size 1 8
+as Dev vectorregnum circle place 0 0 VM_CURRENT
+as Dev vectorregnum circle parameter 0 0 200
+as Dev vectorregnum circle place 0 1 EXECUTE
+camera 0 -4.6 1.5 4.3 115 5.6
+camera 8 -6.8 1.25 3.5 112.3 4.4
+wait 13
+as Dev vectorregnum mana refill
+roll 8
+until 1
+as Dev vectorregnum circle cast
+until 3.4
+say execute if block {x-13} {y} {z+1} minecraft:redstone_lamp[lit=true]
+until 4.4
+as Dev vectorregnum mana refill
+as Dev vectorregnum circle cast
+cut

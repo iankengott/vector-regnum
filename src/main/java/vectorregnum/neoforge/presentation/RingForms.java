@@ -216,6 +216,29 @@ final class RingForms {
         parts.flat(REACH, Vec3.ZERO, UP, radius * 2.5 + 4, t).seed(seed).speed(radius, 0, 2.6).grown(out(t / .35)).count(element.ordinal()).light(.95 * (1 - rise((t - lasts + .45) / .45)));
     }
 
+    /** Seconds inside a field that one wave takes from the middle to the rim. At the fastest rate that is two waves a second. */
+    static final double WAVE = 2;
+
+    /** How far a wave is on its way after this long outside, from 0 to 1. It runs at the rate of the field. */
+    static double wave(double t, double rate) { return Math.max(0, t) * rate / WAVE % 1; }
+
+    /**
+     * A place with its own rate of time. The edge is as wide as the field really is, and a wave runs out to it at the rate
+     * of the time inside, so it can be read from outside.
+     *
+     * @param still for whoever wants nothing to move. Only the edge is shown then
+     */
+    static void tempo(EffectParts parts, double radius, double rate, double t, double seed, boolean still) {
+        double inside = still ? 1 : t * rate;
+        edge(parts, radius, inside, seed).light(.95);
+        double on = wave(t, rate);
+        if (!still && radius * on > .25) edge(parts, radius * on, inside, seed).light(.7 * Math.sin(Math.PI * on));
+    }
+
+    private static EffectParts.Part edge(EffectParts parts, double radius, double t, double seed) {
+        return parts.flat(REACH, Vec3.ZERO, UP, radius * 2.5 + 4, t).seed(seed).speed(radius, 0, 2.6).grown(1).count(PresentationElement.TIME.ordinal());
+    }
+
     /** A place on the ground where ice may stand, seen from the middle, and which share of the area lies within it. */
     record Spot(Vec3 at, double within) {}
 

@@ -47,7 +47,7 @@ final class ClientSensedMarks {
                         entity -> entity.getBoundingBox().getCenter().distanceToSqr(at))).orElse(null);
         double size = payload.radius() * 2;
         if (ACTIVE.size() >= MAX_MARKS) ACTIVE.removeFirst();
-        ACTIVE.addLast(new Mark(level, level.getGameTime(), payload.durationTicks(), found,
+        ACTIVE.addLast(new Mark(level, ClientClock.now(), payload.durationTicks(), found,
                 AABB.ofSize(at, size, size, size)));
     }
 
@@ -55,7 +55,7 @@ final class ClientSensedMarks {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty()) return;
         var client = Minecraft.getInstance();
         if (client.level == null) { clear(); return; }
-        long now = client.level.getGameTime();
+        long now = ClientClock.now();
         ACTIVE.removeIf(mark -> mark.level != client.level || now < mark.birth
                 || now - mark.birth >= mark.duration || (mark.body != null && mark.body.isRemoved()));
         if (ACTIVE.isEmpty()) return;

@@ -1,0 +1,27 @@
+# An alloy staff, then a full orb
+at duel
+camera 0 9 1.6 17.1 -155.22 -2.00
+camera 3 8.7 1.7 17.3 -155.10 1.86
+camera 5 6.1 1.7 17.4 -159.23 3.69
+camera 8 6.3 1.7 17 -160.20 2.16
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_hands
+do gear_staff
+do gear_orb
+do bolt {who:"Dev",element:"LIGHTNING",power:"3"}
+do burst {who:"Mira",element:"ARCANE",power:"4",radius:"3"}
+stand Dev 10.5 0 14.5 0 2.72
+stand Mira 7.5 0 14.5 0 2.72
+ready
+wait 16
+roll 8
+until .7
+do cast {who:"Dev"}
+until 4.6
+do cast {who:"Mira"}
+cut

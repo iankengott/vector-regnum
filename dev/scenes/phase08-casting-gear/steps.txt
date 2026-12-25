@@ -1,0 +1,193 @@
+size 1280 720
+players 2
+# Ring, linked rings, gloves and orb: slot, frame, ground, both hands, worn with skin, robe and armor, and on a body of double size.
+server execute as @a[name=Dev] at @s run function scene:setup
+wait 5
+mate key F1
+server execute as @a[name=Dev] at @s run function scene:bar
+server execute as @a[name=Dev] at @s run function scene:show
+server tp @a[name=Dev] 200.5 -60 201.6 0 22
+wait 2
+shot shelf
+server gamemode survival @a[name=Dev]
+key e
+wait 1
+shot slots
+key Escape
+wait .5
+server gamemode creative @a[name=Dev]
+server execute as @a[name=Dev] at @s run function scene:away
+server execute as @a[name=Dev] at @s run function scene:bare
+server tp @a[name=Dev] 200.5 -60 200.5 0 3
+server tp @a[name=Mate] 199.3 -60 203.3 -157 14
+server execute as @a[name=Dev] at @s run function scene:ring
+wait 1
+wait .5
+shot ring
+mate shot ring-seen
+server execute as @a[name=Dev] at @s run function scene:ring_left
+wait 1
+shot ring-left
+mate shot ring-left-seen
+server execute as @a[name=Dev] at @s run function scene:rings
+wait 1
+wait .5
+shot rings
+mate shot rings-seen
+server execute as @a[name=Dev] at @s run function scene:rings_left
+wait 1
+shot rings-left
+mate shot rings-left-seen
+server execute as @a[name=Dev] at @s run function scene:gloves
+wait 1
+wait .5
+shot gloves
+mate shot gloves-seen
+server execute as @a[name=Dev] at @s run function scene:gloves_left
+wait 1
+shot gloves-left
+mate shot gloves-left-seen
+server execute as @a[name=Dev] at @s run function scene:orb
+wait 1
+wait .5
+shot orb
+mate shot orb-seen
+server execute as @a[name=Dev] at @s run function scene:orb_left
+wait 1
+shot orb-left
+mate shot orb-left-seen
+server tp @a[name=Mate] 198.9 -60 202 -141 24
+server execute as @a[name=Dev] at @s run function scene:finger
+server execute as @a[name=Dev] at @s run function scene:bare
+server execute as @a[name=Dev] at @s run function scene:ring
+wait 1
+use
+wait .8
+server item replace entity @a[name=Dev] weapon.mainhand with air
+wait .5
+wait .5
+shot worn-ring
+mate shot worn-ring-seen
+key F5
+wait .5
+shot worn-ring-back
+key F5
+key F5
+server execute as @a[name=Dev] at @s run function scene:bare
+server execute as @a[name=Dev] at @s run function scene:rings
+wait 1
+use
+wait .8
+server item replace entity @a[name=Dev] weapon.mainhand with air
+wait .5
+wait .5
+shot worn-rings
+mate shot worn-rings-seen
+key F5
+wait .5
+shot worn-rings-back
+key F5
+key F5
+server tick rate 4
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 1.5
+shot worn-rings-cast-0
+mate shot worn-rings-cast-0-seen
+wait 1.5
+shot worn-rings-cast-1
+mate shot worn-rings-cast-1-seen
+wait 1.5
+shot worn-rings-cast-2
+mate shot worn-rings-cast-2-seen
+wait .6
+shot worn-rings-cast-3
+mate shot worn-rings-cast-3-seen
+wait .6
+shot worn-rings-cast-4
+mate shot worn-rings-cast-4-seen
+wait .6
+shot worn-rings-cast-5
+mate shot worn-rings-cast-5-seen
+wait 4
+server tick rate 20
+wait 1
+server execute as @a[name=Dev] at @s run function scene:hand
+server execute as @a[name=Dev] at @s run function scene:bare
+server execute as @a[name=Dev] at @s run function scene:gloves
+wait 1
+use
+wait .8
+server item replace entity @a[name=Dev] weapon.mainhand with air
+wait .5
+wait .5
+shot worn-gloves
+mate shot worn-gloves-seen
+key F5
+wait .5
+shot worn-gloves-back
+key F5
+key F5
+server tp @a[name=Mate] 199.3 -60 203.3 -157 14
+server tick rate 4
+server execute as @a[name=Dev] at @s run function scene:cast
+wait 1.5
+shot worn-gloves-cast-0
+mate shot worn-gloves-cast-0-seen
+wait 1.5
+shot worn-gloves-cast-1
+mate shot worn-gloves-cast-1-seen
+wait 1.5
+shot worn-gloves-cast-2
+mate shot worn-gloves-cast-2-seen
+wait .6
+shot worn-gloves-cast-3
+mate shot worn-gloves-cast-3-seen
+wait .6
+shot worn-gloves-cast-4
+mate shot worn-gloves-cast-4-seen
+wait .6
+shot worn-gloves-cast-5
+mate shot worn-gloves-cast-5-seen
+wait 4
+server tick rate 20
+wait 1
+# The other width of arm.
+server execute as @a[name=Dev] at @s run function scene:mate_gloves
+wait 1
+mate use
+wait .8
+server item replace entity @a[name=Mate] weapon.mainhand with air
+server tp @a[name=Dev] 200.5 -60 200.5 25 30
+wait .8
+shot mate-gloves
+mate shot mate-gloves-own
+server tp @a[name=Dev] 200.5 -60 200.5 0 3
+server execute as @a[name=Dev] at @s run function scene:holding
+wait .5
+wait .5
+shot worn-gloves-holding
+mate shot worn-gloves-holding-seen
+server item replace entity @a[name=Dev] weapon.mainhand with air
+server item replace entity @a[name=Dev] weapon.offhand with air
+server tp @a[name=Mate] 198.9 -60 202 -141 24
+server execute as @a[name=Dev] at @s run function scene:wear_starfall
+wait 1
+wait .5
+shot worn-gloves-starfall
+mate shot worn-gloves-starfall-seen
+server execute as @a[name=Dev] at @s run function scene:wear_diamond
+wait 1
+wait .5
+shot worn-gloves-diamond
+mate shot worn-gloves-diamond-seen
+server attribute @a[name=Dev,limit=1] minecraft:generic.scale base set 2
+server tp @a[name=Mate] 197.8 -60 203.6 -139 0
+wait 1.5
+wait .5
+shot worn-gloves-giant
+mate shot worn-gloves-giant-seen
+server execute as @a[name=Dev] at @s run function scene:orb
+wait 1
+wait .5
+shot orb-giant
+mate shot orb-giant-seen

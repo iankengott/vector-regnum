@@ -4,6 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import vectorregnum.core.physics.LooseManaPockets.Cell;
 import vectorregnum.core.vm2.Vector3;
@@ -144,5 +150,136 @@ class LooseManaPocketsTest {
         assertTrue(LooseManaPockets.mana(world.at(spill)) < 600, "left: " + LooseManaPockets.mana(world.at(spill)));
         assertEquals(total, world.total());
         assertTrue(world.view().size() <= LooseManaPockets.MAX_POCKETS);
+    }
+
+    /** The rules as plain walks over every pocket, to compare with. */
+    private static final class Plain {
+        final Map<Cell, Long> pockets = new HashMap<>();
+
+        long at(Cell cell) { return pockets.getOrDefault(cell, 0L); }
+
+        void set(Cell cell, long quanta) { if (quanta == 0) pockets.remove(cell); else pockets.put(cell, quanta); }
+
+        void add(Cell cell, long quanta) {
+            if (!pockets.containsKey(cell) && pockets.size() >= LooseManaPockets.MAX_POCKETS) fold(thinnest(pockets, cell, Set.of()));
+            pockets.merge(cell, quanta, Math::addExact);
+        }
+
+        void fold(Cell thinnest) {
+            long quanta = pockets.remove(thinnest);
+            pockets.merge(pockets.keySet().stream().min(Comparator.<Cell>comparingLong(c -> apart(thinnest, c))
+                    .thenComparing(Cell.ORDER)).orElseThrow(), quanta, Math::addExact);
+        }
+
+        static Cell thinnest(Map<Cell, Long> pockets, Cell place, Set<Cell> busy) {
+            var order = Map.Entry.<Cell, Long>comparingByValue().thenComparing(Map.Entry.comparingByKey(Cell.ORDER));
+            var idle = pockets.entrySet().stream().filter(p -> !busy.contains(p.getKey())).toList();
+            return idle.stream().filter(p -> apart(p.getKey(), place) > 64).min(order)
+                    .or(() -> idle.stream().min(order)).map(Map.Entry::getKey).orElse(null);
+        }
+
+        static long apart(Cell a, Cell b) {
+            long x = a.x() - b.x(), y = a.y() - b.y(), z = a.z() - b.z();
+            return x * x + y * y + z * z;
+        }
+    }
+
+    /** Few different amounts, so that many pockets tie. Some are dense, some lie just at the edge. */
+    private static long stock(Random random) {
+        return switch (random.nextInt(4)) {
+            case 0 -> 1 + random.nextInt(3);
+            case 1 -> LooseManaPockets.LEVEL - 1 + random.nextInt(3);
+            case 2 -> LooseManaPockets.LEVEL * (1 + random.nextInt(3));
+            default -> 1 + random.nextInt((int) LooseManaPockets.LEVEL * 2);
+        };
+    }
+
+    private static Cell place(Random random, int size) {
+        return new Cell(random.nextInt(size) - size / 2, random.nextInt(size) - size / 2, random.nextInt(size) - size / 2);
+    }
+
+    @Test
+    void theThinnestPocketIsTheOneAPlainWalkFinds() {
+        var random = new Random(8);
+        int near = 0, dense = 0, none = 0;
+        for (int run = 0; run < 400; run++) {
+            var pockets = new LooseManaPockets();
+            // In a small space every pocket may be close to the place.
+            int size = 4 + random.nextInt(24), kind = random.nextInt(3);
+            for (int i = random.nextInt(120); i >= 0; i--)
+                pockets.add(place(random, size), kind == 0 ? LooseManaPockets.LEVEL + random.nextInt(4) : stock(random));
+            for (int step = 0; step < 25; step++) {
+                var busy = new HashSet<Cell>();
+                int share = random.nextInt(5);
+                for (var cell : pockets.view().keySet()) if (random.nextInt(4) < share) busy.add(cell);
+                var place = place(random, size + 8);
+                var expected = Plain.thinnest(pockets.view(), place, busy);
+                assertEquals(expected, pockets.thinnest(place, busy));
+                if (expected == null) none++;
+                else {
+                    if (Plain.apart(expected, place) <= 64) near++;
+                    if (pockets.at(expected) >= LooseManaPockets.LEVEL) dense++;
+                }
+                // The next search must know about every change since.
+                for (int i = 0; i < 6; i++) {
+                    var cell = place(random, size);
+                    if (random.nextBoolean()) pockets.add(cell, stock(random));
+                    else pockets.take(cell, random.nextBoolean() ? Long.MAX_VALUE : stock(random));
+                }
+                assertEquals(pockets.view().entrySet().stream().filter(p -> p.getValue() >= LooseManaPockets.LEVEL)
+                        .map(Map.Entry::getKey).sorted(Cell.ORDER).toList(), pockets.dense());
+            }
+        }
+        assertTrue(near > 100 && dense > 100 && none > 100, "every kind of answer came up: " + near + " " + dense + " " + none);
+    }
+
+    @Test
+    void aFullWorldFoldsTheSamePocketsAsPlainWalks() {
+        var random = new Random(9);
+        for (int run = 0; run < 3; run++) {
+            var pockets = new LooseManaPockets();
+            var plain = new Plain();
+            // Crowded at first, so the nearest pocket is a neighbour, then so sparse that it hardly ever is.
+            int size = 20 + 30 * run;
+            while (plain.pockets.size() < LooseManaPockets.MAX_POCKETS) {
+                var cell = place(random, size);
+                long quanta = stock(random);
+                pockets.add(cell, quanta);
+                plain.add(cell, quanta);
+            }
+            for (int i = 0; i < 400; i++) {
+                var cell = place(random, size + 10);
+                long quanta = stock(random);
+                if (random.nextInt(4) > 0) {
+                    pockets.add(cell, quanta);
+                    plain.add(cell, quanta);
+                } else {
+                    long taken = Math.min(plain.at(cell), quanta);
+                    assertEquals(taken, pockets.take(cell, quanta));
+                    plain.set(cell, plain.at(cell) - taken);
+                }
+                assertEquals(plain.pockets, pockets.view());
+            }
+        }
+    }
+
+    @Test
+    void whatDetailLeavesOverTheLimitFoldsBackAndNothingIsLost() {
+        var pockets = new LooseManaPockets();
+        var detailed = new HashSet<Cell>();
+        for (int i = 0; i < LooseManaPockets.MAX_POCKETS + 100; i++) {
+            var cell = new Cell(i % 70, i / 70, 0);
+            // As one-block detail does, which does not look at the limit. Its own cubes are the thinnest here.
+            pockets.write(cell, i < 50 ? 1 : 1000 + i);
+            if (i < 50) detailed.add(cell);
+        }
+        long total = pockets.total();
+        for (int step = 0; step < 4; step++) {
+            pockets.trim(detailed);
+            assertEquals(total, pockets.total());
+        }
+        assertEquals(LooseManaPockets.MAX_POCKETS, pockets.view().size());
+        assertEquals(0, pockets.trim(detailed));
+        assertTrue(pockets.view().keySet().containsAll(detailed), "cubes with detail stay");
     }
 }

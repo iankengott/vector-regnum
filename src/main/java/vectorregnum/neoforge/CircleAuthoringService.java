@@ -92,21 +92,21 @@ public final class CircleAuthoringService {
 
     public static void newCircle(ServerPlayer player, String id) {
         replace(player, MagicCircle.empty(id, displayName(id), 3, 8));
-        player.sendSystemMessage(Component.literal("New 3-ring circle: " + id)
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.new", id)
                 .withStyle(ChatFormatting.GOLD));
         showEditorPreview(player, session(player).current());
     }
 
     public static void loadStarter(ServerPlayer player) {
         replace(player, starterCircle());
-        player.sendSystemMessage(Component.literal("Loaded the editable Fire Aura example")
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.loaded_aura")
                 .withStyle(ChatFormatting.GOLD));
         show(player);
     }
 
     public static void loadVmStarter(ServerPlayer player) {
         replace(player, vmStarterCircle());
-        player.sendSystemMessage(Component.literal("Loaded a typed delayed Vector Step circle")
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.loaded_vector_step")
                 .withStyle(ChatFormatting.GOLD));
         show(player);
     }
@@ -120,22 +120,22 @@ public final class CircleAuthoringService {
     }
 
     /** Draws a copy of the held design inside one position. Returns why it could not, or null. */
-    public static String nestHeld(ServerPlayer player, int ring, int slot) {
+    public static Component nestHeld(ServerPlayer player, int ring, int slot) {
         var held = heldDesign(player);
-        String refusal = held.problem() == null ? null : held.problem().message();
+        Component refusal = held.problem() == null ? null : held.problem().component();
         if (refusal == null) {
             var session = session(player);
             var result = session.place(new CircleCoordinate(ring, slot), NestedCircle.TYPE,
                     List.of(new CircleValue.DesignValue(held.circle())));
             if (result.changed() && CirclePersistence.encode(result.circle()).length() > MAX_COPY_SNAPSHOT_CHARS) {
                 session.undo();
-                refusal = "This page is too full for that design. Split the spell over more pages.";
+                refusal = Component.translatable("message.vector_regnum.circle.page_full");
             } else {
                 finishEdit(player, result);
-                return result.changed() ? null : result.diagnostics().getFirst().message();
+                return result.changed() ? null : PlayerText.of(result.diagnostics().getFirst().message());
             }
         }
-        player.sendSystemMessage(Component.literal(refusal).withStyle(ChatFormatting.RED));
+        player.sendSystemMessage(refusal.copy().withStyle(ChatFormatting.RED));
         return refusal;
     }
 
@@ -145,7 +145,7 @@ public final class CircleAuthoringService {
         var inner = session(player).current().sigils().stream().filter(sigil -> sigil.coordinate().equals(at))
                 .map(NestedCircle::in).filter(Objects::nonNull).findFirst();
         if (inner.isEmpty() || !mayReplaceDraft(player)) {
-            player.sendSystemMessage(Component.literal("No nested circle is drawn there.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.no_nested").withStyle(ChatFormatting.RED));
             return false;
         }
         return replaceWithCopy(player, inner.orElseThrow());
@@ -158,7 +158,7 @@ public final class CircleAuthoringService {
             result = session(player).parameterize(new CircleCoordinate(ring, slot),
                     List.of(new CircleValue.NumberValue(canonicalNumber)));
         } catch (RuntimeException exception) {
-            player.sendSystemMessage(Component.literal("Invalid finite number: " + canonicalNumber)
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.invalid_number", canonicalNumber)
                     .withStyle(ChatFormatting.RED));
             return false;
         }
@@ -177,7 +177,7 @@ public final class CircleAuthoringService {
             finishEdit(player, result);
             return result.changed();
         } catch (RuntimeException exception) {
-            player.sendSystemMessage(Component.literal("Invalid parameter list: " + exception.getMessage())
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.invalid_parameters", PlayerText.of(String.valueOf(exception.getMessage())))
                     .withStyle(ChatFormatting.RED));
             return false;
         }
@@ -199,12 +199,12 @@ public final class CircleAuthoringService {
     }
 
     /** Redraws the page with more or fewer rings and positions. A wider rim carries more mana a tick. */
-    public static String resize(ServerPlayer player, int rings, int slots) {
+    public static Component resize(ServerPlayer player, int rings, int slots) {
         CircleEditorSession.EditResult result = session(player).resize(rings, slots);
         finishEdit(player, result);
-        return result.changed() ? rings + (rings == 1 ? " ring of " : " rings of ") + slots + ". The rim carries "
-                + vectorregnum.core.casting.RimCapacity.perTick(slots) + " mana a tick."
-                : result.diagnostics().getFirst().message();
+        return result.changed() ? Component.translatable(rings == 1 ? "message.vector_regnum.circle.resized_one"
+                : "message.vector_regnum.circle.resized", rings, slots, vectorregnum.core.casting.RimCapacity.perTick(slots))
+                : PlayerText.of(result.diagnostics().getFirst().message());
     }
 
     /** Turns to an empty page as one edit, so Undo brings the old page back. */
@@ -249,12 +249,12 @@ public final class CircleAuthoringService {
     public static EditorAnchorResult captureEditorAnchor(ServerPlayer player) {
         HitResult rawHit = player.pick(EDITOR_ANCHOR_RANGE, 1.0F, false);
         if (!(rawHit instanceof BlockHitResult hit) || rawHit.getType() != HitResult.Type.BLOCK) {
-            return EditorAnchorResult.rejected("Look at a block face within 8 blocks, then try again");
+            return EditorAnchorResult.rejected(Component.translatable("message.vector_regnum.editor.anchor_result.look"));
         }
         BlockPos position = hit.getBlockPos();
         if (!player.serverLevel().hasChunkAt(position)
                 || player.serverLevel().getBlockState(position).isAir()) {
-            return EditorAnchorResult.rejected("The targeted block face is not loaded or solid");
+            return EditorAnchorResult.rejected(Component.translatable("message.vector_regnum.editor.anchor_result.not_solid"));
         }
         CircleEditorAnchor anchor = new CircleEditorAnchor(
                 player.serverLevel().dimension().location().toString(),
@@ -262,19 +262,27 @@ public final class CircleAuthoringService {
                 CircleEditorAnchor.Face.valueOf(hit.getDirection().name()));
         EDITOR_ANCHORS.put(player.getUUID(), anchor);
         showEditorPreview(player, session(player).current());
-        return EditorAnchorResult.accepted("Anchored to " + anchor.description());
+        return EditorAnchorResult.accepted(Component.translatable("message.vector_regnum.editor.anchor_result.anchored", anchorText(anchor)));
     }
 
     public static EditorAnchorResult clearEditorAnchor(ServerPlayer player) {
         CircleEditorAnchor removed = EDITOR_ANCHORS.remove(player.getUUID());
         showEditorPreview(player, session(player).current());
         return removed == null
-                ? EditorAnchorResult.rejected("No editor anchor was set")
-                : EditorAnchorResult.accepted("World-face anchor cleared");
+                ? EditorAnchorResult.rejected(Component.translatable("message.vector_regnum.editor.anchor_result.none"))
+                : EditorAnchorResult.accepted(Component.translatable("message.vector_regnum.editor.anchor_result.cleared"));
     }
 
-    public static String editorAnchorDescription(ServerPlayer player) {
-        return validEditorAnchor(player).map(CircleEditorAnchor::description).orElse("");
+    /** Where the circle is fixed, or an empty message when it is not. */
+    public static Component editorAnchorDescription(ServerPlayer player) {
+        return validEditorAnchor(player).map(CircleAuthoringService::anchorText).orElse(Component.empty());
+    }
+
+    private static Component anchorText(CircleEditorAnchor anchor) {
+        return Component.translatable("message.vector_regnum.editor.anchor", anchor.dimension(),
+                String.valueOf(anchor.x()), String.valueOf(anchor.y()), String.valueOf(anchor.z()),
+                Component.translatable("message.vector_regnum.editor.anchor_face."
+                        + anchor.face().name().toLowerCase(java.util.Locale.ROOT)));
     }
 
     public static boolean cast(ServerPlayer player) {
@@ -304,6 +312,11 @@ public final class CircleAuthoringService {
     }
 
     private static Optional<CastQuote> quote(ServerPlayer player, CastingMethod method, boolean aloud) {
+        if (method.requiresOffering() && CastingResourceService.staged(player).offeringUnits() == 0) {
+            if (aloud) player.sendSystemMessage(Component.translatable("message.vector_regnum.reagents.offering_first")
+                    .withStyle(ChatFormatting.YELLOW), false);
+            return Optional.empty();
+        }
         MagicCircle circle = session(player).current();
         if (Vm2CircleCompiler.isVm2Circle(circle)) {
             Vm2CircleCompilation compilation = Vm2CircleCompiler.compile(circle,
@@ -315,7 +328,7 @@ public final class CircleAuthoringService {
             if (jumps > 1) return Optional.empty();
             double spatial = jumps == 0 ? 0 : SemanticSpellExecutor.teleportSurcharge(player);
             if (!Double.isFinite(spatial)) {
-                if (aloud) player.sendSystemMessage(Component.literal("No valid teleport destination to quote")
+                if (aloud) player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.no_destination")
                         .withStyle(ChatFormatting.YELLOW), true);
                 return Optional.empty();
             }
@@ -378,13 +391,13 @@ public final class CircleAuthoringService {
     }
 
     /** Why this circle cannot be cast from pooled mana, in words for its leader. */
-    public static String cooperativeProblem(ServerPlayer player, MagicCircle circle, boolean oneExecution) {
+    public static Component cooperativeProblem(ServerPlayer player, MagicCircle circle, boolean oneExecution) {
         if (Vm2CircleCompiler.isVm2Circle(circle)) {
             var program = Vm2CircleCompiler.compile(circle, vmContext(player, player.getEyePosition())).compiledProgram();
-            String problem = program.map(p -> NeoForgeVmService.pooledProblem(p, oneExecution)).orElse(null);
+            Component problem = program.map(p -> NeoForgeVmService.pooledProblem(p, oneExecution)).orElse(null);
             if (problem != null) return problem;
         }
-        return "The current circle does not compile for a cooperative ritual";
+        return Component.translatable("message.vector_regnum.circle.not_cooperative");
     }
 
     /** The energy one copy of this circle puts into others. Everyone's price has it, and no offering takes it off. */
@@ -435,12 +448,10 @@ public final class CircleAuthoringService {
 
     public static void show(ServerPlayer player) {
         MagicCircle circle = session(player).current();
-        player.sendSystemMessage(Component.literal(circle.name() + " • " + circle.ringCount() + " rings • "
-                        + circle.sigils().size() + " sigils")
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.summary", circle.name(), circle.ringCount(), circle.sigils().size())
                 .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
         if (circle.sigils().isEmpty()) {
-            player.sendSystemMessage(Component.literal(
-                    "Empty — use /vectorregnum circle place <ring> <slot> <sigil>"));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.empty"));
         } else {
             for (int index = 0; index < circle.executionOrder().size(); index++) {
                 PlacedSigil sigil = circle.executionOrder().get(index);
@@ -466,8 +477,7 @@ public final class CircleAuthoringService {
             case TABLET -> SpellMediaContent.carvedTabletItem();
         });
         if (!player.isCreative() && !consumeBlank(player, blank)) {
-            player.sendSystemMessage(Component.literal("Craft a blank " + medium.name().toLowerCase()
-                            + " before binding")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.need_blank", Component.translatable("message.vector_regnum.medium." + medium.name().toLowerCase(java.util.Locale.ROOT)))
                     .withStyle(ChatFormatting.RED));
             return false;
         }
@@ -488,8 +498,7 @@ public final class CircleAuthoringService {
             // inventory, not a creative copy, devkit, or item dropped on overflow.
             TutorialProgress.awardForSurvival(player, TutorialProgress.Step.BOUND_SPELLBOOK);
         }
-        player.sendSystemMessage(Component.literal("Bound " + circle.name() + " into a "
-                        + medium.name().toLowerCase())
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.bound", circle.name(), Component.translatable("message.vector_regnum.medium." + medium.name().toLowerCase(java.util.Locale.ROOT)))
                 .withStyle(ChatFormatting.GOLD));
         return true;
     }
@@ -508,6 +517,9 @@ public final class CircleAuthoringService {
 
         CopyHeldResult(String message) { this.message = message; }
         public String message() { return message; }
+        public Component component() {
+            return Component.translatable("message.vector_regnum.editor.copy." + name().toLowerCase(java.util.Locale.ROOT));
+        }
     }
 
     /** Copies only an actual held spell design into the owner's editable draft, without casting. */
@@ -605,7 +617,7 @@ public final class CircleAuthoringService {
         }
         Optional<SpellArtifact> decoded = readReadyPortableArtifact(stack);
         if (decoded.isEmpty()) {
-            serverPlayer.sendSystemMessage(Component.literal("This item does not contain a ready spell for this medium")
+            serverPlayer.sendSystemMessage(Component.translatable("message.vector_regnum.cast.medium_not_ready")
                     .withStyle(ChatFormatting.RED), true);
             return InteractionResultHolder.fail(stack);
         }
@@ -624,10 +636,8 @@ public final class CircleAuthoringService {
                 }
             }
             if (outcome.consumesResources() && artifact.medium() == SpellMedium.SCROLL) {
-                serverPlayer.sendSystemMessage(Component.literal(
-                                outcome == ResourceEscrow.Outcome.SUCCESS
-                                        ? "The successful scroll burns into silver ash"
-                                        : "The fault consumes the committed scroll")
+                serverPlayer.sendSystemMessage(Component.translatable(outcome == ResourceEscrow.Outcome.SUCCESS
+                                ? "message.vector_regnum.cast.scroll_burned" : "message.vector_regnum.cast.scroll_fault")
                         .withStyle(ChatFormatting.GOLD));
             }
         };
@@ -727,6 +737,8 @@ public final class CircleAuthoringService {
                     for (var sigil : sigils) {
                         if (sigil.type().equals("VM_HEAT")) return Element.FIRE;
                         if (sigil.type().equals("VM_PUMP")) return Element.ICE;
+                        if (sigil.type().equals("VM_CURRENT") || sigil.type().equals("VM_DYNAMO")) return Element.LIGHTNING;
+                        if (sigil.type().equals("VM_TEMPO")) return Element.TIME;
                     }
                     return Element.ARCANE;
                 });
@@ -823,8 +835,7 @@ public final class CircleAuthoringService {
     private static void finishEdit(ServerPlayer player, CircleEditorSession.EditResult result) {
         if (result.changed()) {
             persist(player);
-            player.sendSystemMessage(Component.literal(
-                    "Circle updated • " + result.circle().sigils().size() + " sigils")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.updated", result.circle().sigils().size())
                     .withStyle(ChatFormatting.AQUA), true);
             showEditorPreview(player, result.circle());
         } else {
@@ -839,12 +850,10 @@ public final class CircleAuthoringService {
 
     private static void sendCompilation(ServerPlayer player, CircleCompilation compilation) {
         if (compilation.hasErrors()) {
-            player.sendSystemMessage(Component.literal("CIRCLE REJECTED • " + compilation.diagnostics().size()
-                            + " diagnostic(s)").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.rejected", compilation.diagnostics().size()).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
             sendDiagnostics(player, compilation.diagnostics());
         } else {
-            player.sendSystemMessage(Component.literal("CIRCLE COMPILED • clockwise/outside-in • "
-                            + compilation.executionOrder().size() + " instructions")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.compiled", compilation.executionOrder().size())
                     .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
         }
     }
@@ -852,29 +861,29 @@ public final class CircleAuthoringService {
     private static void sendVmCompilation(
             ServerPlayer player, Vm2CircleCompilation compilation) {
         if (compilation.hasErrors()) {
-            player.sendSystemMessage(Component.literal("VM2 CIRCLE REJECTED • "
-                            + compilation.diagnostics().size() + " diagnostic(s)")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.vm_rejected", compilation.diagnostics().size())
                     .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
             sendDiagnostics(player, compilation.diagnostics());
             return;
         }
         var cost = compilation.compiledProgram().orElseThrow().manaCost();
-        player.sendSystemMessage(Component.literal(String.format(java.util.Locale.ROOT,
-                        "VM2 CIRCLE COMPILED • %d instructions • %.2f μ "
-                                + "[work %.2f, range %.2f, time %.2f, rarity %.2f, "
-                                + "memory %.2f, perception %.2f, control %.2f]",
-                        compilation.executionOrder().size(), cost.total(), cost.physicalWork(),
-                        cost.range(), cost.duration(), cost.rarity(), cost.memory(),
-                        cost.perception(), cost.controlFlow()))
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.vm_compiled",
+                        compilation.executionOrder().size(), twoPlaces(cost.total()), twoPlaces(cost.physicalWork()),
+                        twoPlaces(cost.range()), twoPlaces(cost.duration()), twoPlaces(cost.rarity()),
+                        twoPlaces(cost.memory()), twoPlaces(cost.perception()), twoPlaces(cost.controlFlow()))
                 .withStyle(ChatFormatting.GREEN));
+    }
+
+    private static String twoPlaces(double value) {
+        return String.format(java.util.Locale.ROOT, "%.2f", value);
     }
 
     private static void sendDiagnostics(ServerPlayer player, List<CircleDiagnostic> diagnostics) {
         for (CircleDiagnostic diagnostic : diagnostics) {
             String location = diagnostic.location().map(coordinate ->
                     " r" + coordinate.ring() + ":s" + coordinate.clockwiseSlot()).orElse("");
-            player.sendSystemMessage(Component.literal(
-                    diagnostic.code() + location + " — " + diagnostic.message())
+            player.sendSystemMessage(Component.literal(diagnostic.code() + location + " — ")
+                    .append(PlayerText.of(diagnostic.message()))
                     .withStyle(diagnostic.severity() == CircleDiagnostic.Severity.ERROR
                             ? ChatFormatting.RED : ChatFormatting.YELLOW));
         }
@@ -997,18 +1006,18 @@ public final class CircleAuthoringService {
         }
     }
 
-    public record EditorAnchorResult(boolean accepted, String message) {
+    public record EditorAnchorResult(boolean accepted, Component message) {
         public EditorAnchorResult {
-            if (message == null || message.isBlank() || message.length() > 256) {
+            if (message == null || message.getString().isBlank()) {
                 throw new IllegalArgumentException("anchor result needs a bounded message");
             }
         }
 
-        public static EditorAnchorResult accepted(String message) {
+        public static EditorAnchorResult accepted(Component message) {
             return new EditorAnchorResult(true, message);
         }
 
-        public static EditorAnchorResult rejected(String message) {
+        public static EditorAnchorResult rejected(Component message) {
             return new EditorAnchorResult(false, message);
         }
     }

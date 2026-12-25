@@ -8,6 +8,25 @@ registered enchanting table: the Engraved Spell Circle is the carved
 worktable-like object in this set. Vanilla enchanting tables, written journals
 and lecterns are intentionally untouched.
 
+## Still needing a model
+
+Everything a player holds, wears or places has a finished model or stays plain on purpose.
+The ring, linked rings, gloves and orb got theirs on December 24. 3D modeling work starts only when Ian asks for it. Vector-Regnum registers no
+custom entities. `vector_regnum:mana_glow` (`src/main/resources/assets/vector_regnum/models/block/mana_glow.json`)
+uses `minecraft:block/air` on purpose and needs no model.
+
+| ID | What it has now | What is wanted |
+| --- | --- | --- |
+| `vector_regnum:alloy_ingot` | Flat tinted sprite (`src/main/resources/assets/vector_regnum/models/item/alloy_ingot.json`, `minecraft:item/generated` with `neoforge:item_layers`). | Kept flat on purpose like vanilla ingots unless Ian asks to sculpt it. |
+| `vector_regnum:iron_shard` | Flat sprite (`src/main/resources/assets/vector_regnum/models/item/iron_shard.json`, `minecraft:item/generated`). | Kept flat like vanilla nuggets unless Ian asks. |
+| `vector_regnum:mana_thread` | Flat provisional sprite (`src/main/resources/assets/vector_regnum/models/item/mana_thread.json`, `minecraft:item/generated`). | Kept flat like vanilla string, or a finished sprite or spool if Ian asks. |
+| `vector_regnum:created_stone`, `created_ice`, `created_water`, `created_fire`, `created_light`, `created_arcane_force` | Vanilla full cubes (`src/main/resources/assets/vector_regnum/models/block/created_*.json`, `minecraft:block/cube_all` with vanilla textures). | Currently kept as vanilla cubes for clear material cues. Optional custom formed-matter models if Ian asks, keeping collision and danger cues clear. |
+| `vector_regnum:starfall_*`, `rootbound_*`, `emberglass_*` (`hat`, `robe`, `skirts`, `boots`, `staff`) | Sculpted Priority 36 item models (`src/main/resources/assets/vector_regnum/models/item/{starfall,rootbound,emberglass}_*.json`) and worn armor models (`src/main/java/vectorregnum/neoforge/wardrobe/WizardRobeLayers.java`, `src/main/resources/assets/vector_regnum/textures/models/armor/{starfall,rootbound,emberglass}_layer_{1,2}.png`). | Open check in [ROADMAP priority 36](../ROADMAP.md#priority-36-enchanted-shapes-2026-12-23): live check with two real players viewing each other and Ian's final 3D art approval. |
+
+Note: `vector_regnum:automation_relay` already has a sculpted block model and a
+separate rune model (`src/main/resources/assets/vector_regnum/models/block/automation_relay_rune.json`),
+but the rune does not turn yet because no block entity renderer drives it.
+
 ## Fantasy model rework
 
 [Priority 36](../ROADMAP.md#next-priorities-canonical-order) changes the
@@ -66,17 +85,20 @@ texture files are retained separately from the new ones.
 
 Registry source: `src/main/resources/data/vector_regnum/registration_parity.json`,
 which is independently checked against the live registries and creative tabs.
-There are **21 item IDs**: eleven handheld/media/tool IDs and ten BlockItems.
+There are **46 item IDs**. Ten of them are BlockItems.
 Alloys are flat like vanilla ingots, drawn in grey by `scripts/art/alloy-ingot.js`
 and tinted in the game. Mana Thread is flat on purpose, like vanilla string, and `scripts/art/mana-thread.js` draws it.
-The Casting Ring, Linked Rings, Threaded Gloves and Casting Orb are flat items from `scripts/art/casting-tools.js`.
-Worn gloves are paint on the arm. Worn rings are shapes on the fingers, drawn by `WornRings.java`, because the chains have
-to follow the hand. Ian asked for them on December 24. Shapes for the gloves and the orb wait for Ian.
+The Casting Ring, Linked Rings, Threaded Gloves and Casting Orb are sculpted. `scripts/art/casting-rings.js`,
+`casting-gloves.js` and `casting-orb.js` build them from the parts in `casting-kit.js`. Ring metal is grey and takes the
+colour of its alloy. The orb has no render type, because NeoForge's translucent one hides the back of an item frame.
+On the hand, rings and gloves are shapes drawn by `WornRings.java` and `WornGloves.java`, because they have to follow every
+finger. `worn-gloves.js` makes the glove swatches. Thread and stones are dull until mana passes through them.
+Opus made these models at Ian's request. `dev/scenes/phase08-casting-gear` shows them all.
 Those ten are the player-placeable members of the **19 block IDs**. One more,
 `mana_glow`, is invisible light. The remaining eight are visible scheduled
 spell effects without a corresponding BlockItem; they are listed separately rather than disappearing from the pass.
 
-The dedicated **Vector Regnum** Creative tab collects all 21 item icons in
+The dedicated **Vector Regnum** Creative tab collects all item icons in
 one place. Existing entries retain their vanilla Creative categories and order.
 The eight itemless spell props do not appear on the new tab.
 
@@ -103,7 +125,7 @@ items, not screenshots of a modeling program.
 Run `python3 scripts/check-item-block-art.py` to enumerate and resolve the
 registered graph. `--require-sculpted ID` checks the art-candidate subset for
 multi-part geometry and deliberate item display contexts. The catalog gate
-`--all-player-content` requires both across all 21 item IDs, including every
+`--all-player-content` requires both across all item IDs except the three flat ones, including every
 paired world model of a player-placeable block. The script cannot
 establish visual readability, correct occlusion, gameplay parity, or resource
 reload in the real client. Those require Hermes. Do not call the overhaul

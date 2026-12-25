@@ -1,0 +1,29 @@
+# A bolt of ice at the moment it breaks
+at duel
+camera 0 -3.4 1.75 2.9 -53.25 7.31
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do gear_duel
+do barrier
+do bolt {who:"Dev",element:"ICE",power:"3.5"}
+stand Dev 0.5 0 -5.5 0 2.24
+stand Mira 0.5 0 6.5 -180 2.24
+ready
+wait 16
+do cast {who:"Mira"}
+wait 2.5
+say tick rate 5
+wait .6
+do cast {who:"Dev"}
+wait 6.1
+still bolt_on_barrier
+wait 0.6
+still bolt_on_barrier_2
+wait 0.6
+still bolt_on_barrier_3
+wait 1
+say tick rate 20

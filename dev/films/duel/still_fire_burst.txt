@@ -1,0 +1,27 @@
+# Fire, close
+at duel
+camera 0 -11.2 1.8 18.4 -44.53 2.01
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_row
+do gear_hands
+do burst {who:"Dev",element:"FIRE",power:"3",radius:"3"}
+stand Dev 3.5 0 13.5 39.29 2.3
+stand Mira -14.5 0 15.5 -90 0
+ready
+wait 16
+say tick rate 5
+wait .6
+do cast {who:"Dev"}
+wait 6.3
+still fire_burst
+wait 0.6
+still fire_burst_2
+wait 0.6
+still fire_burst_3
+wait 1
+say tick rate 20

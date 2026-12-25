@@ -1,0 +1,31 @@
+# The snap, with the ring
+at duel
+camera 0 -8.7 1.6 16.5 -144.64 3.61
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_hands
+do gear_ring
+wait 1
+use Dev
+wait .8
+say item replace entity Dev weapon.mainhand with air
+do bolt {who:"Dev",element:"FIRE",power:"1.5"}
+stand Dev -7.5 0 14.5 0 2.72
+stand Mira 0.5 0 14.5 180 0
+ready
+wait 16
+say tick rate 5
+wait .6
+do cast {who:"Dev"}
+wait 0.8
+still finger_snap_ring
+wait 0.7
+still finger_snap_ring_2
+wait 0.5
+still finger_snap_ring_3
+wait 1
+say tick rate 20

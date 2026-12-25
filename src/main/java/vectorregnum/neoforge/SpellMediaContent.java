@@ -1,5 +1,6 @@
 package vectorregnum.neoforge;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -11,11 +12,13 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /** Registered spell media backed by checksummed authored-circle payloads. */
 public final class SpellMediaContent {
@@ -23,6 +26,13 @@ public final class SpellMediaContent {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(VectorRegnumMod.MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(BuiltInRegistries.BLOCK_ENTITY_TYPE, VectorRegnumMod.MOD_ID);
+    private static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> LOOT_MODIFIERS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, VectorRegnumMod.MOD_ID);
+
+    static {
+        // Scrolls found in chests are ordinary written scrolls.
+        LOOT_MODIFIERS.register("library_scroll", () -> LibraryScrollLoot.CODEC);
+    }
 
     public static final DeferredItem<Item> SPELL_SCROLL = ITEMS.register("spell_scroll",
             () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
@@ -71,6 +81,7 @@ public final class SpellMediaContent {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
+        LOOT_MODIFIERS.register(modBus);
         modBus.addListener(SpellMediaContent::addCreativeTabItems);
     }
 

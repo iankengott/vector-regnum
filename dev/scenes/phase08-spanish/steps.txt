@@ -1,0 +1,81 @@
+size 854 480
+option lang:es_es
+# Spanish in the smallest window the grimoire supports: sigil names, search, the preview box, claims and the manual.
+wait 2
+run /vectorregnum security claim
+wait 1
+run /vectorregnum security
+wait 1
+shot claim
+run /vectorregnum security release
+wait 1
+shot released
+key v
+wait 2
+shot grimoire
+type fuego
+wait .5
+shot search-fuego
+key Escape
+type numero
+wait .5
+shot search-numero
+key Escape
+type VM_HEAT
+wait .5
+shot search-id
+key Escape
+key Escape
+wait .5
+# A page of its own for energy, which doesn't mix with the starter circle
+run /vectorregnum circle new prueba
+wait 1
+key v
+wait 1.5
+type ancho
+wait .5
+shot search-ancho
+wait .5
+key Return
+wait 1
+shot width-unset
+type 3
+wait .3
+key Return
+wait 1
+shot width-set
+type perfil
+wait .5
+key Return
+wait 1
+shot profile-unset
+type 2
+wait .3
+key Return
+wait 1
+shot profile-set
+key Escape
+wait 1
+server clear @a
+run /vectorregnum guide
+wait 1
+key 1
+wait .5
+use
+wait 1.5
+shot manual-01
+key Next
+key Next
+wait .5
+shot manual-02
+key Next
+key Next
+wait .5
+shot manual-03
+key Escape
+wait .5
+# The recipe book lists the mod's recipes once a material was found
+server give @a[name=Dev] vector_regnum:mana_crystal_shard 4
+server give @a[name=Dev] minecraft:amethyst_shard 4
+wait 2
+shot recipes-unlocked

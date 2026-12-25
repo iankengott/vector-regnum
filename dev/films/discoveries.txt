@@ -1,0 +1,13 @@
+# Things to find out, with the words of the listing
+fade .4
+title 3.2 | Nobody scripted this | Things to find out in Vector-Regnum
+storm/1-strike 2.4 4 gamma=1.35 | Catch a storm
+storm/2-current 1 4.5 gamma=1.3 | Copper is an easy road
+storm/5-lined 0 9.3 gamma=1.25 | Overfill a dam. Then think about the lining
+storm/3-river .5 6 gamma=1.35 | Too much mana makes you hot. Find a river
+workshop/s4_machines 1 8.8 gamma=1.1 | Build a machine nobody named
+ruin/03_light 3 6 gamma=1.35 | Bend a beam
+workshop/s6_time_field 1 6.5 gamma=1.3 | Slow one furnace, not the other
+workshop/s2_rings 3.3 2.6 gamma=1.05 | Forge what you cast with
+workshop/s1_hammering 0 4.5 gamma=1.05 | Be a smith
+title 3.6 | What will you find? | Vector-Regnum, beta for Minecraft 1.21.1 and NeoForge

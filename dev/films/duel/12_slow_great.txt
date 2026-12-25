@@ -1,0 +1,26 @@
+# The great circle goes off, at a quarter of the speed. The camera counts game time
+at duel
+camera 0 -6 2.6 -9.4 -58.64 2.33
+camera 1.75 -5.4 2.4 -9 -58.78 1.48
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do targets_islet
+do gear_finale
+do great_circle
+stand Dev 0.5 0 -5.5 -69.44 5.25
+stand Mira 0.5 0 14.5 180 0
+ready
+wait 16
+as Dev vectorregnum circle show
+wait 3
+say tick rate 5
+wait .6
+do cast {who:"Dev"}
+wait 3.8
+roll 7
+cut
+say tick rate 20

@@ -20,11 +20,15 @@ spanish = json.loads((resources / 'lang/es_es.json').read_text())
 assert english.keys() == spanish.keys(), 'locale key sets differ'
 for key in english:
     pattern = r'%(?:\d+\$)?[sdif]'
-    assert re.findall(pattern, english[key]) == re.findall(pattern, spanish[key]), key
+    here, there = re.findall(pattern, english[key]), re.findall(pattern, spanish[key])
+    # Numbered values may come in another order in another language.
+    if all('$' in value for value in here + there):
+        here, there = sorted(here), sorted(there)
+    assert here == there, key
 manual = json.loads((resources / 'guide/field_manual.json').read_text())
 translated = json.loads((resources / 'guide/field_manual_es_es.json').read_text())
 assert manual['version'] == translated['version'] == 16
-assert 'CURRENT_GUIDE_VERSION = 25' in (root / 'src/main/java/vectorregnum/neoforge/TutorialGuide.java').read_text()
+assert 'CURRENT_GUIDE_VERSION = 27' in (root / 'src/main/java/vectorregnum/neoforge/TutorialGuide.java').read_text()
 def pages(book):
     return {p['id']: p for c in book['chapters'] for p in c['pages']}
 assert pages(manual).keys() == pages(translated).keys()

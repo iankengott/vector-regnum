@@ -37,6 +37,7 @@ public final class VectorRegnumCreativeTabs {
 
                     // Sources, conduits, reservoirs, and the relay.
                     output.accept(new ItemStack(ProgressionContent.manaCrystalShard()));
+                    output.accept(new ItemStack(ProgressionContent.IRON_SHARD.get()));
                     output.accept(new ItemStack(ProgressionContent.MANA_THREAD.get()));
                     // An alloy is nothing without its metals, so this shows one: three to one, sorted.
                     var alloy = vectorregnum.neoforge.progression.AlloyItem.stack(

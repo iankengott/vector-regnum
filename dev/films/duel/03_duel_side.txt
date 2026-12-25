@@ -1,0 +1,25 @@
+# Across the broken bridge: the barrier goes up, two bolts of ice break on it
+at duel
+camera 0 -9 2.3 -2.2 -74.69 5.80
+camera 7 -7.4 1.9 2.4 -100.75 4.27
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do setup
+do gear_duel
+do barrier
+do bolt {who:"Dev",element:"ICE",power:"2.5"}
+stand Dev 0.5 0 -5.5 0 2.24
+stand Mira 0.5 0 6.5 -180 2.24
+ready
+wait 16
+roll 7
+until .2
+do cast {who:"Mira"}
+until 1.6
+do cast {who:"Dev"}
+until 3.9
+do cast {who:"Dev"}
+cut

@@ -54,6 +54,7 @@
       "vector_regnum:engraved_spell_circle",
       "vector_regnum:alloy_ingot",
       "vector_regnum:mana_crystal_shard",
+      "vector_regnum:iron_shard",
       "vector_regnum:mana_thread",
       "vector_regnum:mana_crystal_node",
       "vector_regnum:raw_crystal_conduit",
@@ -97,6 +98,7 @@
   "attachments": [
     "vector_regnum:mana",
     "vector_regnum:mana_capacity",
+    "vector_regnum:iron_capacity",
     "vector_regnum:mana_affinity",
     "vector_regnum:natural_element",
     "vector_regnum:attuned_source",
@@ -152,6 +154,7 @@
     ],
     "minecraft:ingredients": [
       "vector_regnum:mana_crystal_shard",
+      "vector_regnum:iron_shard",
       "vector_regnum:mana_thread"
     ],
     "minecraft:functional_blocks": [
@@ -179,6 +182,7 @@
       "vector_regnum:recording_crystal",
       "vector_regnum:elemental_prism",
       "vector_regnum:mana_crystal_shard",
+      "vector_regnum:iron_shard",
       "vector_regnum:mana_thread",
       "vector_regnum:alloy_ingot",
       "vector_regnum:alloy_staff",

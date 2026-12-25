@@ -55,7 +55,7 @@ final class ClientOpticalBeams {
             from = to;
         }
         if (legs.isEmpty()) return;
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         double width = payload.radius() > 0 ? Math.clamp(payload.radius(), .006, .035) : .018;
         WorldTraceRenderPolicy.OpticalTiming previousTiming = null;
         // Refresh a sustained ray rather than drawing stacked translucent copies
@@ -84,7 +84,7 @@ final class ClientOpticalBeams {
     static void collect(List<Shown> shown, Vec3 eye, double partial) {
         if (ACTIVE.isEmpty()) return;
         var client = Minecraft.getInstance();
-        long now = client.level.getGameTime();
+        long now = ClientClock.now();
         ACTIVE.removeIf(b -> b.level != client.level || !b.timing.isActive(now));
         var settings = ClientPresentationRuntime.accessibility();
         int near = (int) ACTIVE.stream().filter(b -> b.legs.getLast().to.distanceTo(eye) < LinkForms.DAZZLES).count();
@@ -120,7 +120,7 @@ final class ClientOpticalBeams {
         var client = Minecraft.getInstance();
         var level = client.level;
         if (level == null) { clear(); return; }
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         ACTIVE.removeIf(b -> b.level != level || !b.timing.isActive(now));
         if (ACTIVE.isEmpty()) return;
         var settings = ClientPresentationRuntime.accessibility();

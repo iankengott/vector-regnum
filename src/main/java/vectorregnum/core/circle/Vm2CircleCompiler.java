@@ -1,6 +1,7 @@
 package vectorregnum.core.circle;
 
 import vectorregnum.core.physics.Energy;
+import vectorregnum.core.physics.LocalTime;
 import vectorregnum.core.vm2.AdvancedOperand;
 import vectorregnum.core.vm2.Instruction;
 import vectorregnum.core.vm2.Program;
@@ -41,7 +42,8 @@ public final class Vm2CircleCompiler {
     private static final Set<String> PHYSICAL = Set.of("VM_TURN", "VM_ABOVE", "VM_BELOW", "VM_SPAN", "VM_LINK",
             "VM_HEAT", "VM_PUMP", "VM_CONDUCT", "VM_INSULATE", "VM_COLLIMATE", "VM_RADIATE", "VM_LIFT", "VM_BODY",
             "VM_AXIS", "VM_ANCHOR", "VM_FORCE", "VM_DRAG", "VM_SPIN", "VM_CAPTURE", "VM_DRIVE", "VM_THRUST",
-            "VM_GRAVITY", "VM_BEAM", "VM_FIELD_RADIUS", "VM_FIELD_PROFILE", "VM_CHANNEL_WIDTH");
+            "VM_GRAVITY", "VM_BEAM", "VM_FIELD_RADIUS", "VM_FIELD_PROFILE", "VM_CHANNEL_WIDTH", "VM_PRESS",
+            "VM_CURRENT", "VM_DYNAMO", "VM_TEMPO", "VM_LAST");
     private static final Set<String> CONTOUR_STYLES = Set.of("telegraph", "ward", "illusion");
 
     private Vm2CircleCompiler() {
@@ -144,6 +146,7 @@ public final class Vm2CircleCompiler {
             var shape = energyShapeFault(ordered, instructions.stream().map(Instruction::semantic)
                     .filter(step -> step != null && step.opcode() == SemanticOpcode.ENERGY).map(Energy.Step::read).toList());
             if (shape != null) return new Vm2CircleCompilation(ordered, null, List.of(shape));
+            payForTime(instructions);
             Program program = new Program(instructions);
             StackAnalysis analysis = StackTypeAnalyzer.analyze(program);
             for (StackDiagnostic diagnostic : analysis.diagnostics()) {
@@ -161,14 +164,33 @@ public final class Vm2CircleCompiler {
         }
     }
 
+    /** The price of a rate of time hangs on three steps, so it is only known once all of them are. The last one carries it. */
+    private static void payForTime(List<Instruction> instructions) {
+        var steps = instructions.stream().map(Instruction::semantic).filter(java.util.Objects::nonNull).toList();
+        var energies = SemanticCostModel.energies(steps);
+        for (int i = 0, step = 0; i < instructions.size(); i++) {
+            var semantic = instructions.get(i).semantic();
+            if (semantic == null) continue;
+            double price = energies[step++];
+            if (semantic.opcode() == SemanticOpcode.ENERGY && Energy.Step.read(semantic).op() == Energy.Op.LAST)
+                instructions.set(i, Instruction.semantic(semantic, SemanticCostModel.cost(semantic)
+                        .plus(new vectorregnum.core.vm2.ManaCostModel.Input(0, 0, 0, price / 4, 0, 0, 0))));
+        }
+    }
+
     /** Width, field and collimation sigils only make sense in certain places of the physical part. */
     private static CircleDiagnostic energyShapeFault(List<PlacedSigil> ordered, List<Energy.Step> energy) {
         for (int i = 0; i < ordered.size(); i++) {
             String type = ordered.get(i).type();
             boolean profile = type.equals("VM_FIELD_PROFILE");
+            if (LocalTime.timed(energy) && !LocalTime.valid(energy)
+                    && Set.of("VM_FIELD_RADIUS", "VM_FIELD_PROFILE", "VM_TEMPO", "VM_LAST").contains(type)) return error("INVALID_TIME_FIELD",
+                    "Use Anchor, Field Radius, Tempo and Last in that order, and no other energy step", ordered.get(i).coordinate(), i);
             if (type.equals("VM_CHANNEL_WIDTH") && !Energy.validWidth(energy)) return error("INVALID_CHANNEL_WIDTH",
                     "Set a single unconditional Channel Width before the first Conduct or Pump",
                     ordered.get(i).coordinate(), i);
+            if ((type.equals("VM_CURRENT") || type.equals("VM_DYNAMO")) && !Energy.validDischarge(energy)) return error("INVALID_DISCHARGE",
+                    "Use one Current or Dynamo as the last energy step, without a condition", ordered.get(i).coordinate(), i);
             if (type.equals("VM_BODY") && !Energy.validEmptyField(energy)) return error("INVALID_EMPTY_FIELD",
                     "Body 4 selects nobody. Use Anchor and Field Radius, then end with Thrust and no other push",
                     ordered.get(i).coordinate(), i);
@@ -300,7 +322,7 @@ public final class Vm2CircleCompiler {
                 .map(Energy.Step::read)
                 .anyMatch(step -> switch (step.op()) {
                     case HEAT, PUMP, CONDUCT, INSULATE, RADIATE, LIFT, FORCE, DRAG, SPIN,
-                            CAPTURE, DRIVE, THRUST, GRAVITY, BEAM -> true;
+                            CAPTURE, DRIVE, THRUST, GRAVITY, BEAM, PRESS, CURRENT, DYNAMO -> true;
                     default -> false;
                 });
         if (!effectBearingEnergy) return error("CONTOUR_NEEDS_ENERGY",
@@ -477,7 +499,8 @@ public final class Vm2CircleCompiler {
             case "VM_TURN", "VM_ABOVE", "VM_SPAN", "VM_LINK", "VM_HEAT", "VM_PUMP", "VM_CONDUCT", "VM_INSULATE", "VM_BELOW",
                     "VM_COLLIMATE", "VM_RADIATE", "VM_PULSE", "VM_LIFT", "VM_BODY", "VM_AXIS", "VM_ANCHOR", "VM_FORCE", "VM_DRAG",
                     "VM_SPIN", "VM_CAPTURE", "VM_DRIVE", "VM_THRUST", "VM_GRAVITY", "VM_BEAM", "VM_FIELD_RADIUS",
-                    "VM_FIELD_PROFILE", "VM_CHANNEL_WIDTH", "VM_COUNTERFIELD", "VM_EXPOSED_LINK", "VM_MANA_COUPLING" -> {
+                    "VM_FIELD_PROFILE", "VM_CHANNEL_WIDTH", "VM_COUNTERFIELD", "VM_EXPOSED_LINK", "VM_MANA_COUPLING", "VM_PRESS",
+                    "VM_CURRENT", "VM_DYNAMO", "VM_TEMPO", "VM_LAST" -> {
                 requireCount(sigil, 1);
                 var op = vectorregnum.core.physics.Energy.Op.valueOf(type.substring(3));
                 var args = java.util.Map.<String, vectorregnum.core.semantic.SemanticValue>of(

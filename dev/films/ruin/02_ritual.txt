@@ -1,0 +1,25 @@
+# Two casters over one circle on the floor. Then both cast, and a shell of light and one of leaves open around them
+at ruin
+camera 0 9.8 7.4 7 126 12
+camera 9 6.9 6.8 5 126 9
+ready
+wait 2
+do build_ruin
+wait 3
+do setup
+say time set 13100
+do ward {who:"Dev",element:"LIGHT"}
+do ward {who:"Mira",element:"NATURE"}
+do staffs
+stand Dev 2.62 5 -2.53 35 24
+stand Mira -1.62 5 3.53 -145 24
+ready
+wait 17
+roll 9
+until .7
+do floor_page
+until 3
+do cast {who:"Dev"}
+do cast {who:"Mira"}
+cut
+still dusk_ritual

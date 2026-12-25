@@ -55,13 +55,12 @@ public final class LibrarySpellService {
         if ("chain_frost".equals(id)) id = "chain_ice";
         SpellDefinition spell = ProgressionSpellLibrary.BY_ID.get(id);
         if (spell == null || !IMPLEMENTED_SPELL_IDS.contains(id)) {
-            player.sendSystemMessage(Component.literal("Unknown library spell: " + id)
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.library.unknown", id)
                     .withStyle(ChatFormatting.RED), false);
             return false;
         }
         if (chargeMana && ManaData.isChannelLocked(player)) {
-            player.sendSystemMessage(Component.literal("Mana channel locked for "
-                            + ManaData.remainingLockTicks(player) + " more ticks")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.channel_locked", ManaData.remainingLockTicks(player))
                     .withStyle(ChatFormatting.RED), true);
             return false;
         }
@@ -69,7 +68,7 @@ public final class LibrarySpellService {
         try {
             if (!SemanticSpellExecutor.preflight(player, semantic.instructions())) return false;
         } catch (SemanticSpellExecutor.ExecutionRejection rejection) {
-            player.sendSystemMessage(Component.literal(rejection.getMessage())
+            player.sendSystemMessage(rejection.component().copy()
                     .withStyle(ChatFormatting.YELLOW), true);
             return false;
         }
@@ -88,8 +87,7 @@ public final class LibrarySpellService {
     }
 
     public static void list(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("VECTOR-REGNUM SPELL LIBRARY • "
-                        + ProgressionSpellLibrary.ALL.size() + " bounded programs")
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.library.header", ProgressionSpellLibrary.ALL.size())
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
         for (SpellDefinition spell : ProgressionSpellLibrary.ALL) {
             SemanticProgram semantic = LibrarySemanticAdapter.adapt(spell);
@@ -105,16 +103,17 @@ public final class LibrarySpellService {
                     ManaData.instability(player, element));
             double quoted = CastingResourceService.quote(player, CastingMethod.BARE, baseline, true)
                     .finalCost().mana() + strike;
-            String suffix = "";
+            Component suffix = Component.empty();
             if (vectorregnum.core.casting.SpatialCost.jumps(program) > 0) {
                 double spatial = SemanticSpellExecutor.teleportSurcharge(player);
                 quoted += Double.isFinite(spatial) ? spatial : vectorregnum.core.casting.SpatialCost.OPENING;
-                suffix = Double.isFinite(spatial) ? " at current aim" : " minimum + distance";
+                suffix = Component.translatable(Double.isFinite(spatial)
+                        ? "message.vector_regnum.library.at_aim" : "message.vector_regnum.library.plus_distance");
             }
             player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
                             "%-18s  T%d  %.0f μ  [%s]",
                             spell.id(), spell.tier(), quoted,
-                            spell.category().name().toLowerCase(Locale.ROOT)) + suffix)
+                            spell.category().name().toLowerCase(Locale.ROOT))).append(suffix)
                     .withStyle(ChatFormatting.AQUA), false);
         }
     }

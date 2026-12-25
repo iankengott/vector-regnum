@@ -141,7 +141,7 @@ final class ClientDrawnCircles {
         if (level == null || !available()) return;
         try {
             var drawn = DRAWN.stream().filter(old -> old.payload.instanceId() == payload.instanceId() && old.level == level).findFirst().orElse(null);
-            long now = level.getGameTime();
+            long now = ClientClock.now();
             var center = new Vec3(payload.centerX(), payload.centerY(), payload.centerZ());
             if (drawn == null) {
                 drawn = new Drawn();
@@ -183,7 +183,7 @@ final class ClientDrawnCircles {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || DRAWN.isEmpty()) return;
         var client = Minecraft.getInstance();
         if (client.level == null || !available()) { clear(); return; }
-        long now = client.level.getGameTime();
+        long now = ClientClock.now();
         DRAWN.removeIf(drawn -> {
             boolean over = drawn.level != client.level || now >= drawn.ends;
             if (over) drawn.close();

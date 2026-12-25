@@ -126,6 +126,8 @@ class Priority29LocalizationTest {
         List<String> arguments = new ArrayList<>();
         var matcher = FORMAT_ARGUMENT.matcher(value);
         while (matcher.find()) arguments.add(matcher.group());
+        // Another language may put numbered arguments in another order.
+        if (arguments.stream().allMatch(argument -> argument.contains("$"))) arguments.sort(null);
         return arguments;
     }
 

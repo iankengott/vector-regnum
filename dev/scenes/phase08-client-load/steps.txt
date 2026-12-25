@@ -1,0 +1,21 @@
+size 1920 1080
+option maxFps:120
+option enableVsync:false
+# Eight minutes of a casting crowd, for whole frames, memory and garbage collection over time. Read the `FRAMES` lines
+# and the two `held` ones. Costs only count with VR_SCENE_GPU=1 or on Hermes: otherwise NixOS draws in software.
+server function scene:setup
+wait 4
+key F3
+wait 1
+shot card
+key F3
+key F1
+server function scene:load
+wait 40
+held first
+wait 200
+shot casting
+wait 240
+held last
+wait 8
+shot over

@@ -1,0 +1,24 @@
+# Pictures of the strike. A bolt lasts only a moment, so there are four tries.
+at storm
+ready
+# New land needs a moment, and nothing can be built before it is there
+wait 6
+do build_all
+do storm_night
+do dress
+stand Dev -4.5 0 -13.5 150 -12
+camera 0 -1 1.9 2.6 178.6 -18.2
+wait 13
+say summon lightning_bolt {x-8.5} {y+19} {z-22.5}
+still storm-strike-1
+wait 1.5
+say summon lightning_bolt {x-8.5} {y+19} {z-22.5}
+still storm-strike-2
+wait 1.5
+say summon lightning_bolt {x-8.5} {y+19} {z-22.5}
+still storm-strike-3
+wait 1.5
+say summon lightning_bolt {x-8.5} {y+19} {z-22.5}
+still storm-strike-4
+wait 1.5
+still storm-lamps-lit

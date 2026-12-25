@@ -1,0 +1,4 @@
+# A broken ring of pillars on a hill, from dusk into the night
+actors Dev Mira
+seed 6
+place ruin 480 97 -992

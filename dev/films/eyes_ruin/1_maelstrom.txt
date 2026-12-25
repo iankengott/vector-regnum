@@ -1,0 +1,25 @@
+# In the middle of the whirling horde
+at ruin
+ready
+wait 2
+say tick rate 20
+do build_ruin
+wait 3
+do me
+stand Eye 0.5 5 0.5 180 30
+room Eye 14
+do maelstrom {who:"Eye"}
+do horde
+do thick_staff {who:"Eye"}
+stand Eye 0.5 5 0.5 180 -8
+as Eye vectorregnum mana refill
+wait 17
+say tick rate 10
+wait .5
+roll 20
+until .5
+do cast {who:"Eye"}
+until 5
+turn 9 900 -115
+cut
+say tick rate 20

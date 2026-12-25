@@ -67,6 +67,10 @@ def main():
         trial = ROOT / 'run' / name
         if trial.resolve(strict=True) != trial or not (trial / 'before/player.dat').is_file():
             raise SystemExit('missing or unsafe upgrade snapshot')
+    elif profile in ('pack-client', 'alpha-chain'):
+        trial = ROOT / 'run' / {'pack-client': 'pack-client-trial'}.get(profile, profile)
+        if trial.resolve(strict=True) != trial or not (trial / 'launcher/client.args').is_file():
+            raise SystemExit('missing or unsafe pack client trial')
     elif profile not in ('default', 'priority28-pack'):
         raise SystemExit('unexpected test profile')
     client_cgroup = None

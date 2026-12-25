@@ -25,6 +25,7 @@ import vectorregnum.neoforge.LooseMana;
 import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.progression.ManaAffinity;
 import vectorregnum.neoforge.progression.ManaCrystalNodeBlock;
+import vectorregnum.neoforge.progression.ManaVesselItem;
 import vectorregnum.neoforge.progression.ProgressionContent;
 import vectorregnum.neoforge.progression.StoredMana;
 
@@ -36,7 +37,6 @@ public final class CastingOrbItem extends Item {
     /** Twice a vial, for a ball of twice its volume. Provisional. */
     public static final int CAPACITY = 400;
     private static final double PERMEABILITY = .01;
-    private static final int LEAK_INTERVAL = 200;
     /** Mana that passes between hand and orb in a quarter of a second. */
     private static final int POURED = 10;
 
@@ -93,14 +93,14 @@ public final class CastingOrbItem extends Item {
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity holder, int slot, boolean selected) {
-        if (level instanceof ServerLevel world && world.getGameTime() % LEAK_INTERVAL == 0) leak(world, holder.position(), stack);
+        if (level instanceof ServerLevel world && world.getGameTime() % ManaVesselItem.LEAK_INTERVAL == 0) leak(world, holder.position(), stack);
     }
 
     @Override
     public boolean onEntityItemUpdate(ItemStack stack, ItemEntity entity) {
         if (!(entity.level() instanceof ServerLevel world)) return false;
         if (entity.getY() < world.getMinBuildHeight() - 32) spill(entity);
-        else if (entity.tickCount % LEAK_INTERVAL == LEAK_INTERVAL - 1) leak(world, entity.position(), stack);
+        else if (entity.tickCount % ManaVesselItem.LEAK_INTERVAL == ManaVesselItem.LEAK_INTERVAL - 1) leak(world, entity.position(), stack);
         return false;
     }
 

@@ -6,6 +6,9 @@ import vectorregnum.core.ElementalAffinityMatrix;
 public final class ManaDrawRules {
     public static final int DEFAULT_BASE_DRAW = 100;
     public static final int CAPACITY_PER_SHARD = 300;
+    /** Mana passes iron only so well, so an iron shard gives that much of the room. */
+    public static final int CAPACITY_PER_IRON_SHARD =
+            (int) (CAPACITY_PER_SHARD * vectorregnum.core.physics.Energy.Material.IRON.openness);
 
     private ManaDrawRules() {
     }

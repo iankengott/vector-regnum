@@ -52,7 +52,7 @@ public final class CastService {
         }
         if (chargeMana && ManaData.isChannelLocked(player)) {
             long ticks = ManaData.remainingLockTicks(player);
-            player.sendSystemMessage(Component.literal("Mana channel locked for " + ticks + " more ticks")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.channel_locked", ticks)
                     .withStyle(ChatFormatting.RED), true);
             return new CastResult.EngineFailure("CHANNEL_LOCKED", "Caster is temporarily unable to channel mana");
         }
@@ -99,7 +99,7 @@ public final class CastService {
             VectorRegnumApi.publishSpellTerminalEvent(player, storyEventId,
                     "compatibility", spellElement, "engine_failure");
             VectorRegnumMod.LOGGER.error("Engine failure {}: {}", failure.code(), failure.message());
-            player.sendSystemMessage(Component.literal("Vector-Regnum engine fault: " + failure.code())
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.cast.engine_fault", String.valueOf(failure.code()))
                     .withStyle(ChatFormatting.DARK_RED), false);
             publishPonder(player, sigils, program, result);
             return result;
@@ -132,9 +132,8 @@ public final class CastService {
                 ManaData.lockChannel(player, ManaData.stabilityLockTicks(
                         100L, reservation.quote().finalCost().instability()));
             }
-            player.sendSystemMessage(Component.literal("WILD MAGIC: "
-                            + failure.fault().wildMagicCategory() + " at sigil "
-                            + failure.fault().sourceIndex())
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.cast.wild_magic",
+                            String.valueOf(failure.fault().wildMagicCategory()), failure.fault().sourceIndex())
                     .withStyle(ChatFormatting.LIGHT_PURPLE), false);
         }
         publishPonder(player, sigils, program, result);

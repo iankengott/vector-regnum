@@ -35,6 +35,13 @@ public final class PlayerAttachmentContent {
                     .copyOnDeath()
                     .build());
 
+    /** How much of the capacity came from iron shards. */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Double>> IRON_CAPACITY =
+            ATTACHMENTS.register("iron_capacity", () -> AttachmentType.<Double>builder(() -> 0.0)
+                    .serialize(Codec.DOUBLE)
+                    .copyOnDeath()
+                    .build());
+
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<String>> MANA_AFFINITY =
             ATTACHMENTS.register("mana_affinity", () -> AttachmentType.<String>builder(
                             () -> vectorregnum.neoforge.progression.ManaAffinity.ARCANE.name())

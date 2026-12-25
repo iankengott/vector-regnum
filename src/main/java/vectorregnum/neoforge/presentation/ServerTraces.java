@@ -155,6 +155,13 @@ public final class ServerTraces {
                 other == null ? SpellLinkPayload.NOBODY : other.getId(), place, List.of(new SpellLinkPayload.End(body.getId(), at, (float) Math.clamp(strength, 0, 1)))));
     }
 
+    /** A current that ran from one place to others, each as strong as the energy that went that way. */
+    public static void current(ServerLevel level, Vec3 from, List<SpellLinkPayload.End> ends) {
+        long id = nextInstanceId();
+        await(level, from, new SpellLinkPayload(id, SpellLinkPayload.Kind.STRUCK, PresentationElement.LIGHTNING, SpellLinkPayload.NOBODY, from, ends));
+        for (var end : ends) beam(level, id, from, end.at(), PresentationParticleStyle.SPARK, PresentationElement.LIGHTNING, .02F, 8, end.strength());
+    }
+
     /**
      * Something quiet happened to a block. The answer is its number, for the older traces of the same thing.
      *

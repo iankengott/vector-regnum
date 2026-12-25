@@ -1,0 +1,2 @@
+# The third robe, on a stand
+summon armor_stand ~1.6 ~5 ~2.5 {Tags:["ruin"],Rotation:[78f,0f],ShowArms:1b,NoBasePlate:1b,Invulnerable:1b,Pose:{RightArm:[-70f,10f,0f],LeftArm:[-12f,0f,-8f],Head:[4f,-6f,0f]},ArmorItems:[{id:"vector_regnum:emberglass_boots",count:1},{id:"vector_regnum:emberglass_skirts",count:1},{id:"vector_regnum:emberglass_robe",count:1},{id:"vector_regnum:emberglass_hat",count:1}],HandItems:[{id:"vector_regnum:emberglass_staff",count:1},{}]}

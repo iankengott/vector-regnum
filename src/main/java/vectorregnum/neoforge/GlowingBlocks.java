@@ -1,9 +1,10 @@
 package vectorregnum.neoforge;
 
-import java.util.ArrayDeque;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.LongPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
@@ -35,8 +36,9 @@ import vectorregnum.neoforge.progression.ProgressionContent;
  * and what was seen there stays until somebody comes by again.
  */
 public final class GlowingBlocks {
-    private static final int RADIUS = 8, MAX_PLAYERS = 8, CHUNKS_A_TICK = 2;
-    private static final Map<ServerLevel, ArrayDeque<Long>> LOADED = new WeakHashMap<>();
+    private static final int RADIUS = 8, MAX_PLAYERS = 8;
+    static final int CHUNKS_A_TICK = 2, TRIED_A_TICK = 32;
+    private static final Map<ServerLevel, LongLinkedOpenHashSet> LOADED = new WeakHashMap<>();
 
     private GlowingBlocks() {}
 
@@ -96,7 +98,29 @@ public final class GlowingBlocks {
     @SubscribeEvent
     public static void onChunkLoad(ChunkEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel world && event.getChunk() instanceof LevelChunk chunk)
-            LOADED.computeIfAbsent(world, ignored -> new ArrayDeque<>()).add(chunk.getPos().toLong());
+            LOADED.computeIfAbsent(world, ignored -> new LongLinkedOpenHashSet()).add(chunk.getPos().toLong());
+    }
+
+    @SubscribeEvent
+    public static void onChunkUnload(ChunkEvent.Unload event) {
+        var loaded = event.getLevel() instanceof ServerLevel world ? LOADED.get(world) : null;
+        if (loaded != null) loaded.remove(event.getChunk().getPos().toLong());
+    }
+
+    /** Chunks here that nobody has looked at yet. */
+    static int waiting(ServerLevel world) {
+        var loaded = LOADED.get(world);
+        return loaded == null ? 0 : loaded.size();
+    }
+
+    /** Looks at the next chunks. One that is not at hand goes to the back, until it is or until it unloads. */
+    static void next(LongLinkedOpenHashSet loaded, LongPredicate look) {
+        int looked = 0;
+        for (int left = Math.min(TRIED_A_TICK, loaded.size()); left > 0 && looked < CHUNKS_A_TICK; left--) {
+            long chunk = loaded.removeFirstLong();
+            if (look.test(chunk)) looked++;
+            else loaded.add(chunk);
+        }
     }
 
     @SubscribeEvent
@@ -106,11 +130,11 @@ public final class GlowingBlocks {
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel world)) return;
         var loaded = LOADED.get(world);
-        for (int i = 0; loaded != null && i < CHUNKS_A_TICK && !loaded.isEmpty(); i++) {
-            long next = loaded.remove();
-            var chunk = world.getChunkSource().getChunkNow(ChunkPos.getX(next), ChunkPos.getZ(next));
+        if (loaded != null) next(loaded, at -> {
+            var chunk = world.getChunkSource().getChunkNow(ChunkPos.getX(at), ChunkPos.getZ(at));
             if (chunk != null) first(world, chunk);
-        }
+            return chunk != null;
+        });
         if (world.getGameTime() % 20 != 5) return;
         var players = world.players();
         long second = world.getGameTime() / 20;

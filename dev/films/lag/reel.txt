@@ -1,0 +1,4 @@
+# A check, not for the videos: spells must look the same when a slow server sets the clock of the client back
+actors Dev Mira
+seed 6
+place duel 288 65 1484

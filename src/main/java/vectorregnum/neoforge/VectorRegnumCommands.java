@@ -48,7 +48,8 @@ public final class VectorRegnumCommands {
         var root = Commands.literal("vectorregnum")
                 .executes(context -> status(context.getSource()));
 
-        var cast = Commands.literal("cast");
+        // Ready-made spells and demonstrations skip the circle a player has to write, so they are for testing.
+        var cast = Commands.literal("cast").requires(source -> source.hasPermission(2));
         for (Map.Entry<String, List<Sigil>> entry : SpellPresets.CASTABLE.entrySet()) {
             cast.then(Commands.literal(entry.getKey())
                     .executes(context -> cast(context.getSource(), entry.getValue(), true)));
@@ -312,7 +313,7 @@ public final class VectorRegnumCommands {
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack>
             vmCommands() {
-        return Commands.literal("vm")
+        return Commands.literal("vm").requires(source -> source.hasPermission(2))
                 .then(Commands.literal("demo")
                         .executes(context -> vmDemo(context.getSource())))
                 .then(Commands.literal("probe")
@@ -490,16 +491,16 @@ public final class VectorRegnumCommands {
             source.sendSuccess(() -> Component.literal("Vector-Regnum is loaded; use a live player to view mana"), false);
             return 1;
         }
-        player.sendSystemMessage(Component.literal(String.format(
-                        "Vector-Regnum mana: %.2f / %.2f μ • natural %s • channel %s",
-                        ManaData.available(player), ManaData.capacity(player),
-                        ManaData.naturalElement(player).id(),
-                        ManaData.channelAffinity(player).name().toLowerCase()))
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.status.mana",
+                        String.format(java.util.Locale.ROOT, "%.2f", ManaData.available(player)),
+                        String.format(java.util.Locale.ROOT, "%.2f", ManaData.capacity(player)),
+                        Component.translatable("message.vector_regnum.element_word." + ManaData.naturalElement(player).id()),
+                        Component.translatable("message.vector_regnum.element_word." + ManaData.channelAffinity(player).name().toLowerCase(java.util.Locale.ROOT)))
                 .withStyle(ChatFormatting.AQUA), false);
         BlockPos crystal = ManaData.attunedSource(player);
         if (crystal != null) {
-            player.sendSystemMessage(Component.literal("Attuned crystal source: " + ManaData.attunedDimension(player)
-                            + " " + crystal.toShortString())
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.status.crystal",
+                            String.valueOf(ManaData.attunedDimension(player)), crystal.toShortString())
                     .withStyle(ChatFormatting.GRAY), false);
         }
         return 1;
@@ -510,20 +511,20 @@ public final class VectorRegnumCommands {
         if (player == null) return noPlayer(source);
         List<PersistentEffectContract> effects = PersistentEffectService.ownedBy(player);
         if (effects.isEmpty()) {
-            player.sendSystemMessage(Component.literal("No persistent effects are owned by you")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.effect.none")
                     .withStyle(ChatFormatting.GRAY), false);
             return 1;
         }
         long now = player.serverLevel().getGameTime();
-        player.sendSystemMessage(Component.literal("Persistent effects • " + effects.size())
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.effect.header", effects.size())
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
         for (PersistentEffectContract effect : effects) {
             long remaining = Math.max(0L, effect.effectiveDeadlineTick() - now);
-            player.sendSystemMessage(Component.literal(String.format(java.util.Locale.ROOT,
-                            "%s • %s • %d handle(s) • %dt left • %.2f μ upkeep",
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.effect.entry",
                             effect.effectId().toString().substring(0, 8),
                             effect.state().name().toLowerCase(java.util.Locale.ROOT),
-                            effect.handles().size(), remaining, effect.prepaidUpkeep()))
+                            effect.handles().size(), remaining,
+                            String.format(java.util.Locale.ROOT, "%.2f", effect.prepaidUpkeep()))
                     .withStyle(effect.state() == PersistentEffectContract.State.ACTIVE
                             ? ChatFormatting.AQUA : ChatFormatting.LIGHT_PURPLE), false);
         }
@@ -553,8 +554,7 @@ public final class VectorRegnumCommands {
         ServerPlayer player = targetPlayer(source);
         if (player == null) return noPlayer(source);
         ManaData.setChannelAffinity(player, affinity);
-        player.sendSystemMessage(Component.literal("Channel tuned to " + affinity.name().toLowerCase()
-                        + " resonance")
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.attune.tuned", Component.translatable("message.vector_regnum.element_word." + affinity.name().toLowerCase(java.util.Locale.ROOT)))
                 .withStyle(ChatFormatting.AQUA), false);
         return 1;
     }
@@ -566,7 +566,7 @@ public final class VectorRegnumCommands {
             CircleAuthoringService.newCircle(player, id);
             return 1;
         } catch (IllegalArgumentException exception) {
-            player.sendSystemMessage(Component.literal(exception.getMessage()).withStyle(ChatFormatting.RED), false);
+            player.sendSystemMessage(PlayerText.of(exception.getMessage()).copy().withStyle(ChatFormatting.RED), false);
             return 0;
         }
     }
@@ -649,7 +649,7 @@ public final class VectorRegnumCommands {
             return CooperativeRitualService.create(player, mode,
                     new CooperativeRitual.Terms(maxMana, maxReagents, maxUpkeep)).isPresent() ? 1 : 0;
         } catch (IllegalArgumentException exception) {
-            source.sendFailure(Component.literal(exception.getMessage()));
+            source.sendFailure(PlayerText.of(exception.getMessage()));
             return 0;
         }
     }
@@ -662,7 +662,7 @@ public final class VectorRegnumCommands {
             return CooperativeRitualService.invite(leader, id, contributor,
                     new CooperativeRitual.Terms(maxMana, maxReagents, maxUpkeep)) ? 1 : 0;
         } catch (IllegalArgumentException exception) {
-            source.sendFailure(Component.literal(exception.getMessage()));
+            source.sendFailure(PlayerText.of(exception.getMessage()));
             return 0;
         }
     }
@@ -705,7 +705,7 @@ public final class VectorRegnumCommands {
     private static int resizeCircle(CommandSourceStack source, int rings, int slots) {
         ServerPlayer player = targetPlayer(source);
         if (player == null) return noPlayer(source);
-        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(CircleAuthoringService.resize(player, rings, slots)), false);
+        player.sendSystemMessage(CircleAuthoringService.resize(player, rings, slots), false);
         return 1;
     }
 
@@ -777,22 +777,22 @@ public final class VectorRegnumCommands {
         AutomationRelayBlockEntity relay = automationRelay(source, pos);
         if (relay == null) return 0;
         if (!SpellSecurityPolicy.canModifyBlock(player, pos, relay.getBlockState())) {
-            player.sendSystemMessage(Component.literal("Spawn protection or the world border prevents programming this relay")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.automation.protected_program")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
         }
         if (CircleAuthoringService.compile(player).hasErrors()) {
-            player.sendSystemMessage(Component.literal("Fix the current circle before programming a relay")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.automation.fix_circle")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
         }
         if (!relay.configure(player, CircleAuthoringService.session(player).current(),
                 AutomationRule.risingEdge())) {
-            player.sendSystemMessage(Component.literal("Only the relay owner may replace its program")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.automation.owner_only")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
         }
-        player.sendSystemMessage(Component.literal("Relay programmed with the current circle • rising edge • 20t cooldown")
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.automation.programmed")
                 .withStyle(ChatFormatting.GREEN), false);
         return 1;
     }
@@ -812,17 +812,16 @@ public final class VectorRegnumCommands {
         AutomationRelayBlockEntity relay = automationRelay(source, pos);
         if (relay == null) return 0;
         if (!SpellSecurityPolicy.canModifyBlock(player, pos, relay.getBlockState())) {
-            player.sendSystemMessage(Component.literal("Spawn protection or the world border prevents changing this relay")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.automation.protected_change")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
         }
         if (!relay.reconfigureRule(player, new AutomationRule(mode, threshold, cooldown))) {
-            player.sendSystemMessage(Component.literal("Program and own this relay before changing its rule")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.automation.program_first")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
         }
-        player.sendSystemMessage(Component.literal("Relay rule updated: " + mode.name().toLowerCase()
-                        + " at " + threshold + ", cooldown " + cooldown + "t")
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.automation.rule_updated", mode.name().toLowerCase(java.util.Locale.ROOT), threshold, cooldown)
                 .withStyle(ChatFormatting.GREEN), false);
         return 1;
     }
@@ -833,16 +832,16 @@ public final class VectorRegnumCommands {
         AutomationRelayBlockEntity relay = automationRelay(source, pos);
         if (relay == null) return 0;
         if (!SpellSecurityPolicy.canModifyBlock(player, pos, relay.getBlockState())) {
-            player.sendSystemMessage(Component.literal("Spawn protection or the world border prevents triggering this relay")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.automation.protected_trigger")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
         }
         if (!relay.requestRemote(player)) {
-            player.sendSystemMessage(Component.literal("Remote request rejected: relay is unprogrammed, foreign, or busy")
+            player.sendSystemMessage(Component.translatable("message.vector_regnum.automation.remote_rejected")
                     .withStyle(ChatFormatting.RED), false);
             return 0;
         }
-        player.sendSystemMessage(Component.literal("Remote activation queued at " + pos.toShortString())
+        player.sendSystemMessage(Component.translatable("message.vector_regnum.automation.remote_queued", pos.toShortString())
                 .withStyle(ChatFormatting.AQUA), false);
         return 1;
     }
@@ -869,7 +868,7 @@ public final class VectorRegnumCommands {
         if (AutomationRelayBlockEntity.isDiagnosticRecipient(player, source.getLevel())) return player;
         // Do not send to an already detached player or substitute the first online player.
         if (player == null || AutomationRelayBlockEntity.isDiagnosticRecipient(player, player.serverLevel())) {
-            source.sendFailure(Component.literal("Automation control requires a connected player in this dimension"));
+            source.sendFailure(Component.translatable("message.vector_regnum.automation.need_player"));
         }
         return null;
     }
@@ -877,16 +876,16 @@ public final class VectorRegnumCommands {
     private static AutomationRelayBlockEntity automationRelay(CommandSourceStack source, BlockPos pos) {
         var world = source.getLevel();
         if (world.isOutsideBuildHeight(pos) || !world.getWorldBorder().isWithinBounds(pos)) {
-            source.sendFailure(Component.literal("Automation target is outside world bounds"));
+            source.sendFailure(Component.translatable("message.vector_regnum.automation.out_of_bounds"));
             return null;
         }
         var chunk = world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
         if (chunk == null) {
-            source.sendFailure(Component.literal("Automation refuses unloaded target chunks"));
+            source.sendFailure(Component.translatable("message.vector_regnum.automation.unloaded"));
             return null;
         }
         if (!(chunk.getBlockEntity(pos) instanceof AutomationRelayBlockEntity relay)) {
-            source.sendFailure(Component.literal("No automation relay exists at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("message.vector_regnum.automation.no_relay", pos.toShortString()));
             return null;
         }
         return relay;
@@ -919,7 +918,7 @@ public final class VectorRegnumCommands {
     }
 
     private static int noPlayer(CommandSourceStack source) {
-        source.sendFailure(Component.literal("This command needs a connected player in this dimension."));
+        source.sendFailure(Component.translatable("message.vector_regnum.command.need_player"));
         return 0;
     }
 

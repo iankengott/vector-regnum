@@ -1,5 +1,6 @@
 package vectorregnum.core.effect;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,11 @@ public final class PersistentEffectLedger {
             copy.put(id, contract);
         });
         this.entries = Map.copyOf(copy);
+    }
+
+    private PersistentEffectLedger(Map<UUID, PersistentEffectContract> checked, int size) {
+        if (size > MAX_WORLD_EFFECTS) throw new IllegalArgumentException("persistent-effect world cap exceeded");
+        entries = Collections.unmodifiableMap(checked);
     }
 
     public Map<UUID, PersistentEffectContract> entries() {
@@ -195,10 +201,10 @@ public final class PersistentEffectLedger {
     }
 
     private Change replaceInternal(PersistentEffectContract contract, boolean addition) {
-        LinkedHashMap<UUID, PersistentEffectContract> changed = new LinkedHashMap<>(entries);
-        changed.put(contract.effectId(), contract);
-        PersistentEffectLedger replacement = new PersistentEffectLedger(changed);
-        return new Change(replacement, addition || !replacement.equals(this));
+        // Everything else was checked when this ledger was made, and forces come here every tick.
+        var changed = new java.util.HashMap<>(entries);
+        var before = changed.put(contract.effectId(), contract);
+        return new Change(new PersistentEffectLedger(changed, changed.size()), addition || !contract.equals(before));
     }
 
     @Override

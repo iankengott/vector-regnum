@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:base_stone_overworld",
+    "#minecraft:base_stone_nether",
+    "minecraft:bedrock",
+    "minecraft:calcite",
+    "minecraft:end_stone",
+    "minecraft:sandstone",
+    "minecraft:red_sandstone"
+  ]
+}

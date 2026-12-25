@@ -111,6 +111,8 @@ public final class ClientPresentationRuntime {
     public static void initialize() {
         if (initialized) return;
         initialized = true;
+        FrameTimes.listen();
+        NeoForge.EVENT_BUS.addListener(ClientClock::tick);
         NeoForge.EVENT_BUS.addListener(vectorregnum.neoforge.channel.CastingGestures::tick);
         loadAccessibility();
         OptionalPresentationBackend.initialize();
@@ -328,6 +330,7 @@ public final class ClientPresentationRuntime {
         ClientLinks.clear();
         ClientMotes.clear();
         ClientRings.clear();
+        TimeFieldPayload.Near.clear();
         ClientBursts.clear();
         ClientSigns.clear();
         OptionalPresentationBackend.clear();

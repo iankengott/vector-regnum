@@ -15,9 +15,10 @@ public final class PresentationNetworking {
      * {@link ClientPresentationRuntime#register(PayloadRegistrar)} instead.
      */
     public static void register(PayloadRegistrar registrar) {
-        registrar.playToClient(CircleEditorSnapshotPayload.TYPE, CircleEditorSnapshotPayload.CODEC,
-                PresentationNetworking::ignoreCircleSnapshot)
-                .playToClient(PonderTracePayload.TYPE, PonderTracePayload.CODEC,
+        registrar.versioned(CircleEditorSnapshotPayload.VERSION).playToClient(
+                CircleEditorSnapshotPayload.TYPE, CircleEditorSnapshotPayload.CODEC,
+                PresentationNetworking::ignoreCircleSnapshot);
+        registrar.playToClient(PonderTracePayload.TYPE, PonderTracePayload.CODEC,
                         PresentationNetworking::ignorePonderTrace)
                 .playToClient(PresentationStartPayload.TYPE, PresentationStartPayload.CODEC,
                 PresentationNetworking::ignoreStart)

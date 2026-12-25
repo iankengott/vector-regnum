@@ -82,7 +82,7 @@ public final class ClientFieldSight {
         }
         if (visible.isEmpty()) clear();
         else {
-            snapshot = new Snapshot(level, level.getGameTime(), List.copyOf(visible));
+            snapshot = new Snapshot(level, ClientClock.now(), List.copyOf(visible));
             baked = null;
         }
     }
@@ -97,7 +97,7 @@ public final class ClientFieldSight {
         var level = client.level;
         var view = snapshot;
         if (level == null || client.player == null || client.player.level() != level || level != view.level
-                || !WorldTraceRenderPolicy.fieldActive(level.getGameTime(), view.birth)) {
+                || !WorldTraceRenderPolicy.fieldActive(ClientClock.now(), view.birth)) {
             clear();
             return;
         }
@@ -107,7 +107,7 @@ public final class ClientFieldSight {
         var style = FieldFlowStyle.detail(settings.effectiveParticleDensity(),
                 settings.reducedMotion(), settings.photosensitive());
         if (baked == null || baked.view != view || baked.cap != style.lines()
-                || level.getGameTime() - baked.tick >= FieldFlowStyle.CACHE_TICKS
+                || ClientClock.now() - baked.tick >= FieldFlowStyle.CACHE_TICKS
                 || eye.distanceToSqr(baked.eye) >= EYE_REBUILD_SQUARED) {
             baked = bake(client, view, eye, style.lines());
         }
@@ -116,7 +116,7 @@ public final class ClientFieldSight {
         var buffers = client.renderBuffers().bufferSource();
         var type = RenderType.debugQuads();
         var pose = event.getPoseStack().last().pose();
-        double time = (level.getGameTime() % 1440) + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double time = (ClientClock.now() % 1440) + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         // One depth-tested, two-quad budget per segment. A quiet dark
         // flank reads against daylight while the bright seam reads in shadow.
         var out = buffers.getBuffer(type);
@@ -182,7 +182,7 @@ public final class ClientFieldSight {
             if (paths.size() == FieldFlowStyle.MAX_TRAJECTORIES) break;
             paths.add(line);
         }
-        return new Baked(view, view.level.getGameTime(), eye, cap, List.copyOf(paths));
+        return new Baked(view, ClientClock.now(), eye, cap, List.copyOf(paths));
     }
 
     private static boolean loadedSightline(ClientLevel level, Vec3 eye, Vec3 point) {

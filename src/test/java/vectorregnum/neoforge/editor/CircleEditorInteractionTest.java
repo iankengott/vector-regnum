@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import vectorregnum.core.circle.CircleCoordinate;
 import vectorregnum.core.circle.CircleValue;
 import vectorregnum.core.circle.MagicCircle;
+import vectorregnum.core.circle.NestedCircle;
 
 class CircleEditorInteractionTest {
     @Test
@@ -87,6 +88,22 @@ class CircleEditorInteractionTest {
                 () -> CircleEditorInteraction.parseParameterInput("text:\"unfinished"));
         assertThrows(IllegalArgumentException.class,
                 () -> CircleEditorInteraction.parseParameterInput("text:unfinished\\"));
+    }
+
+    @Test
+    void notesOnANestedCircleAreTranslatableAndKeepTheSigilIds() {
+        var inner = MagicCircle.empty("inner", "My own name", 1, 4);
+        CircleEditorController controller = controller();
+        CircleCoordinate at = new CircleCoordinate(0, 0);
+        var model = controller.handle(new CircleEditorRequest.Place(at, "EXECUTE"), 800, 500);
+        assertTrue(CircleEditorInteraction.nestedLines(model.slots().getFirst()).isEmpty());
+
+        var slot = new CircleEditorScreenModel.Slot(at, NestedCircle.TYPE,
+                List.of(new CircleValue.DesignValue(inner)), true, List.of());
+        var lines = CircleEditorInteraction.nestedLines(slot);
+        assertEquals("Inside: My own name", lines.getFirst().getString());
+        SigilPaletteTest.translated(lines.getFirst());
+        SigilPaletteTest.translated(lines.getLast());
     }
 
     private static CircleEditorController controller() {

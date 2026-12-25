@@ -2,6 +2,7 @@ package vectorregnum.neoforge.progression;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -159,6 +161,25 @@ public final class ManaReservoirBlock extends BaseEntityBlock implements vectorr
         var chunk = server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
         return chunk != null && chunk.getBlockEntity(pos) instanceof ManaReservoirBlockEntity reservoir
                 ? reservoir : null;
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from, boolean moved) {
+        super.neighborChanged(state, level, pos, neighbor, from, moved);
+        wake(level, pos);
+    }
+
+    /** Redstone opens a conduit without a neighbour update. This is all that the store beside it hears. */
+    @Override
+    protected BlockState updateShape(BlockState state, Direction side, BlockState beside, LevelAccessor level,
+            BlockPos pos, BlockPos besidePos) {
+        wake(level, pos);
+        return super.updateShape(state, side, beside, level, pos, besidePos);
+    }
+
+    private static void wake(LevelAccessor level, BlockPos pos) {
+        var store = level instanceof ServerLevel world ? loadedReservoir(world, pos) : null;
+        if (store != null) store.wake();
     }
 
     /** Only a player who properly harvests a store carries its mana away. */

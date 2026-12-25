@@ -1,0 +1,4 @@
+# Two casters at a broken bridge under the full moon
+actors Dev Mira
+seed 6
+place duel 288 65 1484

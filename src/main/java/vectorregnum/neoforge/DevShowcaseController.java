@@ -313,7 +313,7 @@ public final class DevShowcaseController {
                         + "persistence_claim={} player_schema={} create_renderer_probe={} "
                         + "element_palette_count=14 affinity_matrix=100,75,50,25 opposed_floor=25 "
                         + "natural_element=server_authoritative channel_attunement={} "
-                        + "casting_methods=6 reagent_kinds=4 ritual_offering=quartz field_manual=17 "
+                        + "casting_methods=6 reagent_kinds=4 ritual_offering=quartz field_manual=" + TutorialGuide.CURRENT_GUIDE_VERSION + " "
                         + "persistent_contracts=queued five_spell_expansion=5",
                 player.getGameProfile().getName(),
                 circle.sigils().size(),
@@ -342,7 +342,7 @@ public final class DevShowcaseController {
                             + "shared_stack=atomic branch_order=stable_server_tick "
                             + "variables=64 iterators=16 iterator_steps=1024 "
                             + "active_branches=8 total_branches=32 signals=128 "
-                            + "outputs=64 output_chars=256 field_manual=17 "
+                            + "outputs=64 output_chars=256 field_manual=" + TutorialGuide.CURRENT_GUIDE_VERSION + " "
                             + "command=\"/vectorregnum vm control_demo\"",
                     player.getGameProfile().getName());
             launchPriority25Showcase(player);
@@ -365,7 +365,7 @@ public final class DevShowcaseController {
                 "VISUAL_CHECKPOINT_READY milestone=priority_25 player={} source=authored_contract "
                         + "minimum_participants=2 modes=split,replicate exact_terms=true "
                         + "atomic_escrow=true restart_safe=true prestart_refund=exactly_once "
-                        + "multiplayer_execution_proof=5_gametests field_manual=17 "
+                        + "multiplayer_execution_proof=5_gametests field_manual=" + TutorialGuide.CURRENT_GUIDE_VERSION + " "
                         + "command=\"/vectorregnum ritual status\"",
                 player.getGameProfile().getName());
         launchPriority26Showcase(player);
@@ -386,7 +386,7 @@ public final class DevShowcaseController {
                         + "capabilities=render_only,spell_disruption,forced_attention,wild_magic "
                         + "range=32 duration_ticks=1200 targets=16 attention_ticks=40 "
                         + "disruption_window=10 deterministic=true truth_telegraph=true "
-                        + "accessibility=local_versioned field_manual=17 "
+                        + "accessibility=local_versioned field_manual=" + TutorialGuide.CURRENT_GUIDE_VERSION + " "
                             + "gametest_proof=3 command=\"/vectorregnum ritual status\"",
                 player.getGameProfile().getName());
         launchPriority27Showcase(player);
@@ -406,7 +406,7 @@ public final class DevShowcaseController {
                 "VISUAL_CHECKPOINT_READY milestone=priority_27 player={} api_version=1 "
                         + "domains=6 optional=true companion_dependencies=0 providers=8 "
                         + "story_listeners=8 query_radius=64 query_entries=256 "
-                        + "server_authoritative=true gametest_proof=6 field_manual=17",
+                        + "server_authoritative=true gametest_proof=6 field_manual=" + TutorialGuide.CURRENT_GUIDE_VERSION,
                 player.getGameProfile().getName());
         launchPriority28Showcase(player);
     }
@@ -445,8 +445,8 @@ public final class DevShowcaseController {
                 .withStyle(ChatFormatting.GRAY), false);
         VectorRegnumMod.LOGGER.info(
                 "VISUAL_CHECKPOINT_READY milestone=priority_29 player={} "
-                        + "library_spells={} field_manual=17 locales=en_us,es_es "
-                        + "release_channel=alpha survival=guided art=original",
+                        + "library_spells={} field_manual=" + TutorialGuide.CURRENT_GUIDE_VERSION + " locales=en_us,es_es "
+                        + "release_channel=beta survival=guided art=original",
                 player.getGameProfile().getName(), ProgressionSpellLibrary.ALL.size());
     }
 
@@ -476,7 +476,7 @@ public final class DevShowcaseController {
                     .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), false);
             VectorRegnumMod.LOGGER.info(
                     "PERSISTENT_EFFECT_CHECKPOINT_READY player={} contracts={} upkeep_remaining={} "
-                    + "saved_data={} field_manual=17 command=\"/vectorregnum effect status\"",
+                    + "saved_data={} field_manual=" + TutorialGuide.CURRENT_GUIDE_VERSION + " command=\"/vectorregnum effect status\"",
                     player.getGameProfile().getName(), contracts.size(), upkeep,
                     vectorregnum.neoforge.effect.PersistentEffectSavedData.FILE_ID);
             launchPriority24Showcase(player);

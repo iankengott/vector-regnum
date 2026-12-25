@@ -103,6 +103,7 @@ final class ClientDrawnEffects {
             ClientHeatFlows.collect(shown, eye, partial);
             ClientMotes.collect(shown, eye, partial);
             ClientRings.collect(shown, eye, partial);
+            ClientTimeFields.collect(shown, eye);
             ClientBursts.collect(shown, eye, partial);
             ClientSigns.collect(shown, eye, partial);
             if (shown.isEmpty()) return;

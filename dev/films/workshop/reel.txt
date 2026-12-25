@@ -1,0 +1,4 @@
+# A smith-wizard's open workshop at night. The spot must be whole numbers.
+actors Dev Mira
+seed 6
+place workshop 1468 102 80

@@ -1,0 +1,31 @@
+# A finger snap at full speed. The moment it cracks, the world drops to a fifth of its speed
+at duel
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 6
+do me
+wait 1
+stand Eye -8.5 0 15.5 -5 1
+room Eye 8
+do targets_hands
+say execute as Eye at @s run vectorregnum casting choose finger
+say item replace entity Eye weapon.mainhand with vector_regnum:casting_ring[vector_regnum:alloy={ingots:{gold:2},order:1.0d}]
+wait 1
+use Eye
+wait 1.5
+say item replace entity Eye weapon.mainhand with air
+do burst {who:"Eye",element:"FIRE",power:"5",radius:"4"}
+stand Eye -8.5 0 15.5 -5 1
+as Eye vectorregnum circle compile
+as Eye vectorregnum circle quote bare
+as Eye vectorregnum mana refill
+wait 17
+roll 11
+until 1.2
+do cast {who:"Eye"}
+until 1.5
+say tick rate 4
+cut
+say tick rate 20

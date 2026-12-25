@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:redstone_wire",
+    "minecraft:redstone_lamp",
+    "minecraft:repeater",
+    "minecraft:comparator",
+    "vector_regnum:automation_relay"
+  ]
+}

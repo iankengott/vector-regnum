@@ -63,6 +63,8 @@ public final class CommittedManaTransportQuietGameTests {
             assertReachable(test, true);
             // The production block ticker runs synchronously once so its explicitly
             // tick-local receipt and actual source/receiver changes can be read together.
+            // Nothing beside the store changed, so it would look again within its wait.
+            reopened.wake();
             ManaReservoirBlockEntity.tick(level, pos, test.getBlockState(VIAL), reopened);
             var current = reopened.committedTransport().orElseThrow();
             var path = List.of(test.absolutePos(NODE), test.absolutePos(BEND), test.absolutePos(INLET), pos);

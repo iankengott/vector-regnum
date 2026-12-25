@@ -12,7 +12,7 @@
         {
           "id": "survival_path",
           "title": "From Zero Mana to a First Spell",
-          "body": "Start with 0 mana and 0 capacity. Find a natural source underground between Y -56 and 20, or craft and place a source using the linked recipe. Sources are immovable: do not try to mine one for shards. Craft a capacity shard from an amethyst shard, lapis lazuli and glowstone dust. Use the capacity shard on a source, then use that source with an empty hand to draw mana. Stay close for a stronger draw. Try /vectorregnum circle vm_starter, then /vectorregnum circle cast to try the editable starter design. The source, capacity, and draw advancements record successful server actions. The supplied Sigil Tome is another first-cast option. The advancement tab is a teaching checklist, not proof that every spell or every later ritual has been mastered. When you want a hands-on practice exercise, opt in with /vectorregnum lesson begin. Near a librarian, cartographer, or cleric, you can ask for a clue with /vectorregnum lesson ask. Or look at a bookshelf and use /vectorregnum lesson inspect. To accept one private clue from a nearby player, use /vectorregnum lesson listen; /vectorregnum lesson listen stop cancels it. If you are enrolled, look at a consenting learner and use /vectorregnum lesson show. Listening does not enroll anyone. For the direction exercise, try one paid push on yourself from rest, then try a different axis. A cast that does not change your own motion, or a delayed field or relay pulse, does not count.",
+          "body": "Start with 0 mana and 0 capacity. Find a natural source underground between Y -56 and 20, or craft and place a source using the linked recipe. A crafted source starts empty and fills slowly, so a natural one is quicker to draw from. Sources are immovable: do not try to mine one for shards. Craft a capacity shard from an amethyst shard, lapis lazuli and glowstone dust. Without glowstone, use an iron ingot in its place. That makes an Iron Shard. It works the same way, but adds only 75, a quarter as much, and mana held in that room leaks faster. You need two or more for your first spell. Use the capacity shard on a source, then use that source with an empty hand to draw mana. Stay close for a stronger draw. Try /vectorregnum circle vm_starter, then /vectorregnum circle cast to try the editable starter design. The source, capacity, and draw advancements record successful server actions. The supplied Sigil Tome is another first-cast option. The advancement tab is a teaching checklist, not proof that every spell or every later ritual has been mastered. When you want a hands-on practice exercise, opt in with /vectorregnum lesson begin. Near a librarian, cartographer, or cleric, you can ask for a clue with /vectorregnum lesson ask. Or look at a bookshelf and use /vectorregnum lesson inspect. To accept one private clue from a nearby player, use /vectorregnum lesson listen; /vectorregnum lesson listen stop cancels it. If you are enrolled, look at a consenting learner and use /vectorregnum lesson show. Listening does not enroll anyone. For the direction exercise, try one paid push on yourself from rest, then try a different axis. A cast that does not change your own motion, or a delayed field or relay pulse, does not count.",
           "required_unlocks": [],
           "elements": [
             {
@@ -161,7 +161,7 @@
         {
           "id": "quick_cast",
           "title": "Your First Cast",
-          "body": "Build and draw from a mana source, hold the Firebolt Sigil Tome, aim, and use it. Casting is server-authoritative: the server resolves collision, mana, damage, and the final result. The first time you cast you choose how, once and for good. Finger: a snap for quick small spells, and a ring helps with larger ones. Hand: good for most, and gloves help. Staff: slow to start, but metal carries great spells. Orb: fill it ahead of time and its mana leaves at once. Staff and orb casters have to make theirs before they can cast by hand, and hold it in either hand. Scrolls and tablets work for everyone.",
+          "body": "Draw from a mana source, hold the Firebolt Sigil Tome, aim, and use it. Casting is server-authoritative: the server resolves collision, mana, damage, and the final result. The first time you cast you choose how, once and for good. Finger: a snap for quick small spells, and a ring helps with larger ones. Hand: good for most, and gloves help. Staff: slow to start, but metal carries great spells. Orb: fill it ahead of time and its mana leaves at once. Staff and orb casters have to make theirs before they can cast by hand, and hold it in either hand. Scrolls, tablets and rituals need no staff or orb. /vectorregnum casting shows how you cast. If you chose to decide later, /vectorregnum casting ask asks again, or bind the How you cast key.\n\nA large cast warms what it passes through, so the next one takes longer.",
           "required_unlocks": [],
           "elements": [
             {
@@ -180,6 +180,30 @@
               "metadata": {
                 "scene": "spell_cast_success",
                 "trace": "actual_vm_events"
+              }
+            },
+            {
+              "type": "LINK",
+              "label": "Rings, gloves, staffs and orbs",
+              "alt": "Rings, gloves, staffs and orbs",
+              "metadata": {
+                "target": "casting_gear"
+              }
+            }
+          ]
+        },
+        {
+          "id": "casting_gear",
+          "title": "Rings, Gloves, Staffs and Orbs",
+          "body": "Mana heats what it passes through. Each way of casting has something that helps.\n\nFinger snap: a Casting Ring is an amethyst shard above a lump of alloy of up to two ingots. Linked Rings are chain, amethyst shard and chain above a lump of three or four. More metal carries more.\n\nOpen hand: Threaded Gloves are two mana threads above two leather.\n\nUse a ring or gloves to put them on. /vectorregnum casting take_off removes them.\n\nStaff: two sticks on a diagonal, topped with lapis lazuli, orange stained glass or a moss block, make a plain wooden staff. A lump of alloy in that place makes an Alloy Staff, which carries far more.\n\nOrb: four glass around a mana crystal shard. It holds 400 mana. Hold use to fill it from yourself, or use it on a charged crystal. Crouch and hold use to take mana back. It leaks a little.\n\nWizard hats, robes, skirts and boots are sewn from wool. They are for looks only.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "About lumps of alloy",
+              "alt": "About lumps of alloy",
+              "metadata": {
+                "target": "alloys"
               }
             }
           ]
@@ -240,7 +264,7 @@
         {
           "id": "mana_sources",
           "title": "Finite Crystal Sources",
-          "body": "You begin with zero mana and zero capacity. Craft a source and shards. Each shard you use on a source adds 300 capacity, with no limit. But packed mana shines and heats. Above a few thousand it leaves you fast, and near 7,000 it burns you unless you stand in water. Constructed sources hold eight finite charges. Buried natural crystals mature and recharge only while loaded and supported by conductive geology; nearby natural sources slow one another. Draw from or tune a crystal, or use a capacity shard on it, only while it is loaded, within your normal block reach and outside spawn protection. Attuned remote draw does not need contact reach, but the source must still be loaded in your dimension at the time of the draw. Mana that does not reach you is not destroyed. It hangs in the air along the way, or heats a source tuned to a different element. A jump that lands short leaves its unused mana where you land, and a jump blocked after it starts spills all of its mana where you stand. Loose mana makes the area denser and slowly spreads. Crouch in it to gather it into your free capacity.",
+          "body": "You begin with zero mana and zero capacity. Craft a source and shards. Each shard you use on a source adds 300 capacity, with no limit. An Iron Shard, made with an iron ingot instead of glowstone dust, adds 75. Iron holds mana badly, so the more of your room comes from iron, the faster your mana leaks. But packed mana shines and heats. Above a few thousand it leaves you fast, and near 7,000 it burns you unless you stand in water. A crafted source starts empty. It holds up to eight charges of 100 mana, and each draw takes one. It fills slowly from the ley, only while loaded and touching stone, deepslate, tuff or calcite. Buried natural crystals fill the same way and also grow. Sources close together slow one another. Draw from or tune a crystal, or use a capacity shard on it, only while it is loaded, within your normal block reach and outside spawn protection. Attuned remote draw does not need contact reach, but the source must still be loaded in your dimension at the time of the draw. Mana that does not reach you is not destroyed. It hangs in the air along the way, or heats a source tuned to a different element. A jump that lands short leaves its unused mana where you land, and a jump blocked after it starts spills all of its mana where you stand. Loose mana makes the area denser and slowly spreads. Crouch in it to gather it into your free capacity.",
           "required_unlocks": [],
           "elements": [
             {
@@ -292,13 +316,21 @@
               "metadata": {
                 "target": "mana_infrastructure"
               }
+            },
+            {
+              "type": "LINK",
+              "label": "Loose mana and heat",
+              "alt": "Loose mana and heat",
+              "metadata": {
+                "target": "mana_around_you"
+              }
             }
           ]
         },
         {
           "id": "mana_infrastructure",
           "title": "Storage and Conduits",
-          "body": "Route one loaded source through a matching conduit tier into persistent storage. Crystal Vials hold 200 μ through Raw Crystal Conduits (8 blocks, 25 μ/tick, 80% efficient). Runed Cells hold 1,000 μ through Runed Conduits (24 blocks, 100 μ/tick, 95%). Resonant Vaults hold 8,000 μ through Resonant Conduits (64 blocks, 400 μ/tick, lossless). Those are the rates for a full crystal; a nearly empty one pushes more slowly. Mana lost on the way warms the conduits. Sneak-use an amethyst shard on one to read its heat. Use a store for status; sneak-use to draw up to 100 μ. Inspection, drawing and tuning need a loaded store within reach and outside spawn protection. A claim does not lock a store. Retuning requires an empty, idle store. Mine a store with a suitable tool to carry its mana with you; broken any other way, it spills. Vials and Runed Cells slowly exchange mana with the loose mana around them, placed or carried. Vaults are sealed. A redstone signal closes a conduit and darkens it. An upgrade recipe needs an empty store. Loose mana drifts with the currents your goggles show, and some blocks hold it back better than others. A current turns aside in front of what it cannot cross. Crops use loose mana to grow. This does not change passive conduit transfer or comparator output. Use a Mana Meter in the air. Your first reading shows your mana and capacity. Use the same meter again in the same dimension within 1,200 ticks to see the change, elapsed ticks and average net rate in μ per game second. Two readings in one tick show only the change, with no rate. After a longer gap, a dimension change or reconnecting, start a fresh reading. No reading follows a traded meter. Use the meter on a visible, permitted reservoir within reach for a separate reading without drawing mana, even while sneaking. Read the same reservoir with the same meter to measure the net change and average rate over 1 to 1,200 ticks. In the same tick you see only the change. After a refused reading or a different block, start a fresh comparison. This does not measure conduit throughput. Use a Resonance Lens on a surface you can reach. It compares how readily different blocks conduct heat and whether a light ray can pass through, reflect, or stop. Try glass, copper, and a different metal side by side. The lens reads one visible face and leaves everything untouched. Aim at the actual surface of a dry glass pane: clear transmits, stained filters, and waterlogged panes block. A light ray can pass beside a dry pane without touching it; comparing both aims is a useful test. To compare readings over time, look at a copper block or a sample placed directly on top of one and use /vectorregnum experiment mark. Look at the same face of the same block before 1,200 ticks elapse and use /vectorregnum experiment compare. It reports the net heat change and average heat units per game second, or just the change if both readings were in one tick. Use /vectorregnum experiment clear to discard your baseline. Use a Thaumometer in the air to check whether you can observe nearby field activity. It does not show where the activity is or what produced it.\n\nOptional: craft Mana Goggles and wear them in your head slot. They give no armor or night vision. Press G to toggle the view and Shift + G to cycle detail while it is on. The setting is saved, but reequipping or reconnecting does not turn the view on. Coarse shows the region all around you, Middle samples ahead, and Fine follows your gaze up close. Middle and Fine can respond to charge in visible, permitted crystal sources. The density percentage is not stored mana; separate lines show the direction of flow. The goggles only observe and do not replace learned Field Sight (J). In first person, faint corner etching appears only while the view is active. Set Darkness / fog to 0 to hide it. Reduced motion and Photosensitive mode keep the etching static.",
+          "body": "Route one loaded source through a matching conduit tier into persistent storage. Crystal Vials hold 200 μ through Raw Crystal Conduits (8 blocks, 25 μ/tick, 80% efficient). Runed Cells hold 1,000 μ through Runed Conduits (24 blocks, 100 μ/tick, 95%). Resonant Vaults hold 8,000 μ through Resonant Conduits (64 blocks, 400 μ/tick, lossless). Those are the rates for a full crystal; a nearly empty one pushes more slowly. Mana lost on the way warms the conduits. Sneak-use an amethyst shard on one to read its heat. Use a store for status; sneak-use to draw up to 100 μ. If your channel does not match the store, you get less and the rest is lost, so tune first. Conduits only carry mana from a fuller place to an emptier one. Inspection, drawing and tuning need a loaded store within reach and outside spawn protection. A claim does not lock a store. Retuning requires an empty, idle store. Mine a store with a suitable tool to carry its mana with you; broken any other way, it spills. Vials and Runed Cells slowly exchange mana with the loose mana around them, placed or carried. Vaults are sealed. A redstone signal closes a conduit and darkens it. An upgrade recipe needs an empty store. Loose mana drifts with the currents your goggles show, and some blocks hold it back better than others. A current turns aside in front of what it cannot cross. Crops use loose mana to grow. This does not change passive conduit transfer or comparator output. Use a Mana Meter in the air. Your first reading shows your mana and capacity. Use the same meter again in the same dimension within 1,200 ticks to see the change, elapsed ticks and average net rate in μ per game second. Two readings in one tick show only the change, with no rate. After a longer gap, a dimension change or reconnecting, start a fresh reading. No reading follows a traded meter. Use the meter on a visible, permitted reservoir within reach for a separate reading without drawing mana, even while sneaking. Read the same reservoir with the same meter to measure the net change and average rate over 1 to 1,200 ticks. In the same tick you see only the change. After a refused reading or a different block, start a fresh comparison. This does not measure conduit throughput. Use a Resonance Lens on a surface you can reach. It compares how readily different blocks conduct heat and whether a light ray can pass through, reflect, or stop. Try glass, copper, and a different metal side by side. The lens reads one visible face and leaves everything untouched. Aim at the actual surface of a dry glass pane: clear transmits, stained filters, and waterlogged panes block. A light ray can pass beside a dry pane without touching it; comparing both aims is a useful test. To compare readings over time, look at a copper block or a sample placed directly on top of one and use /vectorregnum experiment mark. Look at the same face of the same block before 1,200 ticks elapse and use /vectorregnum experiment compare. It reports the net heat change and average heat units per game second, or just the change if both readings were in one tick. Use /vectorregnum experiment clear to discard your baseline. Use a Thaumometer in the air to check whether you can observe nearby field activity. It does not show where the activity is or what produced it.\n\nOptional: craft Mana Goggles and wear them in your head slot. They give no armor or night vision. Press G to toggle the view and Shift + G to cycle detail while it is on. The setting is saved, but reequipping or reconnecting does not turn the view on. Coarse shows the region all around you, Middle samples ahead, and Fine follows your gaze up close. Middle and Fine can respond to charge in visible, permitted crystal sources. The density percentage is not stored mana; separate lines show the direction of flow. The goggles only observe and do not replace learned Field Sight (J). In first person, faint corner etching appears only while the view is active. Set Darkness / fog to 0 to hide it. Reduced motion and Photosensitive mode keep the etching static.",
           "required_unlocks": [],
           "elements": [
             {
@@ -395,9 +427,57 @@
           ]
         },
         {
+          "id": "mana_around_you",
+          "title": "Loose Mana and Heat",
+          "body": "Spilled mana hangs where it fell and slowly spreads. Crouch in it to gather it. Very dense mana shines, heats and dims other light. A hard pull can leave a ring cold enough to freeze water.\n\nMana you hold leaves you as light and heat, faster the more you hold. Below 2,000 you hardly notice. At 5,000 you glow and lose about 54 a minute. Near 7,000 it burns unless you stand in water. Nothing leaves while you are offline.\n\nStrong natural currents may warm the ground they cross. Sneak-use an amethyst shard on the ground to read it, or watch for faint steam.\n\nWater and rain cool hot blocks. Wool, hay and packed snow hold heat in.\n\nObsidian walls shut mana out, up to a limit. Past it the excess seeps through, then the wall closes again. Far past it, the wall cracks. Thicker walls, or diamond or netherite linings, hold more. A Resonance Lens reads a wall's limit and load.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Finite crystal sources",
+              "alt": "Finite crystal sources",
+              "metadata": {
+                "target": "mana_sources"
+              }
+            }
+          ]
+        },
+        {
+          "id": "alloys",
+          "title": "Hot Metal and Alloys",
+          "body": "Copper, gold, iron and netherite can run together. Drop two to sixteen ingots on a block, then heat that block with your own spell. With heat enough, they become one lump.\n\nWater quenches a lump hard and brittle. Cooling slowly in air opens it to mana. Hold a Resonance Lens in your other hand and use the lump to read it.\n\nCrouch and hold use to pour your own mana in. Hold use without crouching to take mana back. Warm it while it is full and it sets for you: it opens to you and resists others. Warmed in dense mana, it weaves some into its grain and gets better.\n\nA hammer works a lump lying on a block. Hot metal sorts itself and takes in mana sooner. Cold metal grows harder and more brittle. The work makes you hungry. Anyone who may build there can strike your lump, and ruin it.\n\nSmith's Hammer: a lump above two sticks. Alloy Staff: a lump and two sticks on a diagonal. Goliath Maul: a lump of eight ingots or more above two sticks, with leather beside the upper one. It slows anyone under three blocks tall.\n\nRunecarver's Hammer: gold ingot, amethyst shard and iron ingot in a row, over two sticks. Melting an alloy tool gives the lump back.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Rings, gloves, staffs and orbs",
+              "alt": "Rings, gloves, staffs and orbs",
+              "metadata": {
+                "target": "casting_gear"
+              }
+            }
+          ]
+        },
+        {
+          "id": "strain_current_time",
+          "title": "Strain, Current and Time",
+          "body": "Water on very hot stone cracks it. Hard blows and far too much mana behind a wall crack blocks too. Cracks add up until the block breaks. Metal heals when it is nearly hot enough to melt. Press puts work straight into the block you aim at.\n\nElectric current runs to the ground by every way at once, and most of it takes the easiest. Copper and gold carry it best, then iron. Water carries it to everybody in it. A copper line into damp earth draws most of it away. Glass, wool and dry wood keep it out. What a block takes makes it hot, and a redstone lamp on the way lights.\n\nCurrent turns mana into electricity in a solid block. Dynamo takes the heat of a hot block instead. Lightning, yours or a storm's, follows the same rules.\n\nAnchor, Field Radius, Tempo and Last, in that order, make a place with its own rate of time. Things inside keep their own speed and strength, they only get more or fewer moments. A furnace there smelts faster and burns its fuel just as much faster. Large fields and extreme rates cost far more. Stay within 24 blocks, or it ends.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Loose mana and heat",
+              "alt": "Loose mana and heat",
+              "metadata": {
+                "target": "mana_around_you"
+              }
+            }
+          ]
+        },
+        {
           "id": "mana_quote",
           "title": "Reading a Mana Quote",
-          "body": "The compiler quotes base, physical work, squared range, duration, rarity, memory, perception, and repeated control-flow work before execution. A Ponder fills each segment from the Program's real ManaCostModel breakdown.",
+          "body": "The compiler quotes base, physical work, squared range, duration, rarity, memory, perception, and repeated control-flow work before execution. A Ponder fills each segment from the Program's real ManaCostModel breakdown.\n\nEnergy that a spell delivers is paid in full. A harder strike, a faster push, more heat or light and a thicker barrier all cost more. Strikes on several creatures share their energy. Reagents and discounts can make the working cheaper, never what comes out of it.",
           "required_unlocks": [],
           "elements": [
             {
@@ -417,6 +497,14 @@
                 "scene": "mana_breakdown",
                 "trace": "program_mana_cost"
               }
+            },
+            {
+              "type": "LINK",
+              "label": "Barriers, light and strikes",
+              "alt": "Barriers, light and strikes",
+              "metadata": {
+                "target": "wards_and_light"
+              }
             }
           ]
         }
@@ -430,7 +518,7 @@
         {
           "id": "circle_order",
           "title": "Build and Compile",
-          "body": "Use the circle commands to create, place, parameterize, remove, undo, show, compile, and cast. Press V in a connected world for the server-backed graphical editor; press K for the latest Ponder. Ring 0 is outermost. Slot 0 is north. Exact diagnostics retain both this physical coordinate and the lowered instruction pointer. Aimed block spells stop at the first loaded, visible face; they do not cast through a nearer block or an unloaded gap. Unloaded terrain beyond a confirmed near face does not block the cast. VM_CREATE_FORM makes temporary forms only: use false for its final boolean; true is refused. VM_SEM_CREATE_FORM is always temporary and has no such parameter. To compare geometry, try VM_FIELD_PROFILE after Field Radius and before the final Thrust or Gravity: 1 linear, 2 quadratic, 3 uniform. Keep the same body and radius. For heat routes, put VM_CHANNEL_WIDTH 1–8 before the first Conduct or Pump and compare how much heat moves when branching. Use each modifier only once and outside heat conditions. VM_LINK uses world directions: 1 down, 2 up, 3 north, 4 south, 5 west, 6 east. The heat arrow shows which way heat actually moved; a wider arrow means more net heat, not higher temperature or the chosen Channel Width. Even a tiny transfer gets an arrow; if nothing moves, there is no transfer arrow.",
+          "body": "Use the circle commands to create, place, parameterize, remove, undo, show, compile, and cast. Press V in a connected world for the grimoire; press K for the latest Ponder. Ring 0 is outermost. Slot 0 is north. Exact diagnostics retain both this physical coordinate and the lowered instruction pointer. Aimed block spells stop at the first loaded, visible face; they do not cast through a nearer block or an unloaded gap. Unloaded terrain beyond a confirmed near face does not block the cast. VM_CREATE_FORM makes temporary forms only: use false for its final boolean; true is refused. VM_SEM_CREATE_FORM is always temporary and has no such parameter. To compare geometry, try VM_FIELD_PROFILE after Field Radius and before the final Thrust or Gravity: 1 linear, 2 quadratic, 3 uniform. Keep the same body and radius. For heat routes, put VM_CHANNEL_WIDTH 1–8 before the first Conduct or Pump and compare how much heat moves when branching. Use each modifier only once and outside heat conditions. VM_LINK uses world directions: 1 down, 2 up, 3 north, 4 south, 5 west, 6 east. The heat arrow shows which way heat actually moved; a wider arrow means more net heat, not higher temperature or the chosen Channel Width. Even a tiny transfer gets an arrow; if nothing moves, there is no transfer arrow.\n\nA gap in the line leaks mana there. A wider rim carries more mana each tick, so a small circle may wind up longer. One place can hold a whole smaller circle, which works as if its steps were written out. A working too large for one circle can be shared between relays that pass it along.",
           "required_unlocks": [],
           "elements": [
             {
@@ -490,7 +578,7 @@
         {
           "id": "shared_memory_control",
           "title": "Shared Memory and Branches",
-          "body": "Advanced programs can store typed variables, iterate immutable lists one item per server tick, test bounded entity/point collisions, and publish watcher signals or owner-visible output. Logical FORK branches share the same Push/Pop stack and variable map. They advance in stable creation order on the authoritative server tick; shared operations are atomic and traced. JOIN waits for active children and CANCEL_BRANCH is idempotent. Work, lifetime, active and total branches, messages, iterator steps, and stack depth remain hard-capped. Active control state is ephemeral and never resumes after restart. Run /vectorregnum vm control_demo for the bounded teaching program.",
+          "body": "Advanced programs can store typed variables, iterate immutable lists one item per server tick, test bounded entity/point collisions, and publish watcher signals or owner-visible output. Logical FORK branches share the same Push/Pop stack and variable map. They advance in stable creation order on the authoritative server tick; shared operations are atomic and traced. JOIN waits for active children and CANCEL_BRANCH is idempotent. Work, lifetime, active and total branches, messages, iterator steps, and stack depth remain hard-capped. Active control state is ephemeral and never resumes after restart. An operator can run /vectorregnum vm control_demo to show a bounded teaching program.",
           "required_unlocks": [],
           "elements": [
             {
@@ -731,7 +819,7 @@
         {
           "id": "resource_escrow",
           "title": "Quotes, reagents, and escrow",
-          "body": "The compiler shows the undiscounted quote, each reagent contribution, requested and applied discounts, clipping, and the final bounded quote before approval. Stage discount reagents with /vectorregnum reagents stage mana|casting_time|upkeep|instability <count>. Stage quartz separately with /vectorregnum reagents stage offering <count>; quartz=ritual_offering and grants no discount. Use /vectorregnum reagents clear to remove both pools. The discount mappings are amethyst_shard=mana, sugar=casting_time (casting time), glowstone_dust=upkeep, and fermented_spider_eye=instability. The methods are BARE, RITUAL, ENGRAVING, SPELLBOOK, SCROLL, and INSTALLED_CIRCLE. Use /vectorregnum circle quote <method> to price your current draft for one caster, for example /vectorregnum circle quote spellbook, /vectorregnum circle quote scroll or /vectorregnum circle quote installed_circle. This is a preview, not a binding, payment or permission to cast. For a solo ritual, stage the offering, then use /vectorregnum circle quote ritual and /vectorregnum circle ritual. Bind accepted construction materials with /vectorregnum circle bind engraving. Escrow reserves resources before execution. Success and genuine spell fault/Wild Magic consume escrow and scroll. Policy, unloaded-target, rate, shutdown, owner-lifecycle, and internal failures refund or never withdraw it. If the server crashes during a cast, your next login returns what it held. A jump blocked after it starts spills its mana around you instead. A SPELLBOOK and both anchored forms remain reusable. Cooperative approval transfers each contributor's exact bounded commitment into a separate checksummed ritual escrow.",
+          "body": "The compiler shows the undiscounted quote, each reagent contribution, requested and applied discounts, clipping, and the final bounded quote before approval. Stage discount reagents with /vectorregnum reagents stage mana|casting_time|upkeep|instability <count>. Stage quartz separately with /vectorregnum reagents stage offering <count>; quartz=ritual_offering and grants no discount. Use /vectorregnum reagents clear to remove both pools. The discount mappings are amethyst_shard=mana, sugar=casting_time (casting time), glowstone_dust=upkeep, and fermented_spider_eye=instability. The methods are BARE, RITUAL, ENGRAVING, SPELLBOOK, SCROLL, and INSTALLED_CIRCLE. Use /vectorregnum circle quote <method> to price your current draft for one caster, for example /vectorregnum circle quote spellbook, /vectorregnum circle quote scroll or /vectorregnum circle quote installed_circle. This is a preview, not a binding, payment or permission to cast. For a solo ritual, stage the offering, then use /vectorregnum circle quote ritual and /vectorregnum circle ritual. Bind accepted construction materials with /vectorregnum circle bind engraving. Escrow reserves resources before execution. Success and genuine spell fault/Wild Magic consume escrow and scroll. A spell that breaks off keeps what it had finished. Mana it could not use spills around you, where you can gather it. Policy, unloaded-target, rate, shutdown, owner-lifecycle, and internal failures refund or never withdraw it. If the server crashes during a cast, your next login returns what it held. A jump blocked after it starts spills its mana around you instead. A SPELLBOOK and both anchored forms remain reusable. Cooperative approval transfers each contributor's exact bounded commitment into a separate checksummed ritual escrow.",
           "required_unlocks": [],
           "elements": [
             {
@@ -827,7 +915,7 @@
         {
           "id": "movement_school",
           "title": "Movement Weaving",
-          "body": "Movement programs use typed points, vectors, entities, durations, and validated world effects. Speeding a body up costs the energy it gains, one mana for one, and heavier bodies need more. Slowing one down is free. The first number of a force sigil is the energy it may spend, and you pay for all of it. Vector Step and Kinetic Ward are the first live VM examples; Teleport adds a server-validated blink to the safe face of a visible block.",
+          "body": "Movement programs use typed points, vectors, entities, durations, and validated world effects. Speeding a body up costs the energy it gains, one mana for one, and heavier bodies need more. Slowing one down stays cheap. When a force has spent its energy, it ends. No force speeds a body past 3.8 blocks per tick. The first number of a force sigil is the energy it may spend, and you pay for all of it. Vector Step and Kinetic Ward are the first live VM examples; Teleport adds a server-validated blink to the safe face of a visible block.",
           "required_unlocks": [],
           "elements": [
             {
@@ -862,7 +950,7 @@
         {
           "id": "five_spell_expansion",
           "title": "Five New Programs",
-          "body": "The library now contains 20 server-authoritative programs. Fireball detonates a bounded non-block-breaking impact, Storm Arc strikes at most six nearby hostiles, Tidal Prison slows at most six hostiles for six seconds, Stone Aegis raises an eight-second self barrier, and Teleport blinks to a loaded collision-free block face. To cast a library example, author the design or copy it from a shared spellbook or scroll first. Use /vectorregnum circle compile and /vectorregnum circle quote bare to review your draft. /vectorregnum library cast only accepts the matching design. Use /vectorregnum circle cast for your own variations.",
+          "body": "The library now contains 20 server-authoritative programs. Fireball detonates a bounded non-block-breaking impact, Storm Arc strikes at most six nearby hostiles, Tidal Prison slows at most six hostiles for six seconds, Stone Aegis raises an eight-second self barrier, and Teleport blinks to a loaded collision-free block face. To cast a library example, author the design or copy it from a shared spellbook or scroll first. Old libraries, temples and some village houses keep written scrolls. Use /vectorregnum circle compile and /vectorregnum circle quote bare to review your draft. /vectorregnum library cast only accepts the matching design. Use /vectorregnum circle cast for your own variations.\n\nLife Sense and Ore Resonance outline what they find for five seconds. Ore shows through stone.",
           "required_unlocks": [],
           "elements": [
             {
@@ -880,6 +968,22 @@
               "type": "LINK",
               "label": "Review mana quotes",
               "alt": "Return to the mana quote explanation.",
+              "metadata": {
+                "target": "mana_quote"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wards_and_light",
+          "title": "Barriers, Light and Strikes",
+          "body": "A barrier holds the power you write into it. About 2.56 mana stops one point of damage. With no power written it stops little. It dims, thins and opens in holes as it wears. What no blow used spills out as loose mana.\n\nLight costs the mana it gives off. Mage Light has a power: 1 is a full lamp at 2 mana a second. Less is dimmer and cheaper.\n\nThrown fire, water, ice, earth, air and nature take time to arrive and can be dodged. A miss is not refunded. Light, lightning and raw mana strike at once.\n\nElements differ by their physics. Stone and water push. Fire goes on burning. Ice in place slows. Lightning weakens with distance. Sound spreads.\n\nA field can push back against somebody else's field, for as long as it lasts.",
+          "required_unlocks": [],
+          "elements": [
+            {
+              "type": "LINK",
+              "label": "Reading a mana quote",
+              "alt": "Reading a mana quote",
               "metadata": {
                 "target": "mana_quote"
               }

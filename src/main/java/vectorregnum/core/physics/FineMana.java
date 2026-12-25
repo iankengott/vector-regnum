@@ -71,10 +71,16 @@ public final class FineMana {
     public interface Force {
         /** Blocks a second along the axis at a point. */
         double speed(double x, double y, double z, int axis);
+        /** The same along all three axes. */
+        default Vector3 speed(double x, double y, double z) {
+            return new Vector3(speed(x, y, z, 0), speed(x, y, z, 1), speed(x, y, z, 2));
+        }
         /** Where the field gathers mana, or null. Points are kept there from the start. */
         default Vector3 center() { return null; }
         /** Work done in this step, in mana. */
         void spend(double work);
+        /** What it can still pay for. Work beyond that leaves no heat. */
+        default double budgetLeft() { return Double.POSITIVE_INFINITY; }
     }
 
     /** Mana that pressure forces through a sealed wall: where it comes out, which way it goes, and how much a second. */
@@ -110,6 +116,8 @@ public final class FineMana {
 
         /** Mana this cube owes to its glow, and heat it has yet to give off. */
         double owed, heat;
+        /** Work of each force here in this step, in parts. */
+        double[] done;
         int spot = -1;
         /** Stock written back after the last step, in quanta. */
         long written;
@@ -202,16 +210,27 @@ public final class FineMana {
     public boolean moves(int x, int y, int z) { return pointed(x, y, z); }
 
     /**
-     * A body pushes the mana it drags on, in mana times blocks a second, and warms it by rubbing. What walls
-     * and the speed limit stop goes to the surroundings, like the motion of dropped points.
+     * A body pushes the mana it drags on, in mana times blocks a second. What walls and the speed limit stop
+     * goes to the surroundings, like the motion of dropped points.
      */
-    public void stir(int x, int y, int z, Vector3 push, double heat) {
+    public void stir(int x, int y, int z, Vector3 push) {
         if (!pointed(x, y, z)) throw new IllegalArgumentException("No points here");
-        cubes.get(cell(x, y, z)).heat += heat;
         for (var box : points) {
             int b = box.block(x, y, z);
             if (b >= 0) givenUp = givenUp.plus(push.minus(box.stir(b, push.scaled(UNIT)).scaled(1 / UNIT)));
         }
+    }
+
+    /**
+     * A body here gained this much energy of motion from the mana around it, or gave it up when negative. The heat
+     * that work on the mana left here pays first. Returns what it could not pay.
+     */
+    public double trade(Cell cell, double work) {
+        var cube = cubes.get(cell);
+        if (cube == null) throw new IllegalArgumentException("No detail here");
+        double paid = Math.min(work, Math.max(0, cube.heat));
+        cube.heat -= paid;
+        return work - paid;
     }
 
     /** Keeps detail for these cubes, which a force acts on now. False if other forces leave no room for all of them. */
@@ -351,6 +370,7 @@ public final class FineMana {
         double moved = seep();
         for (var cube : cubes.values()) System.arraycopy(cube.now, 0, cube.next, 0, BLOCKS);
         double[] work = new double[forces.size()];
+        for (var cube : cubes.values()) cube.done = new double[work.length];
         var gathered = new float[forces.size()];
         for (int f = 0; f < gathered.length; f++) {
             int age = ages.merge(forces.get(f), 1, Integer::sum);
@@ -369,7 +389,12 @@ public final class FineMana {
             cube.now = cube.next;
             cube.next = spent;
         }
-        for (int i = 0; i < work.length; i++) forces.get(i).spend(work[i] * WORK_PER_MANA / UNIT);
+        for (int i = 0; i < work.length; i++) {
+            double asked = work[i] * WORK_PER_MANA / UNIT, left = Math.max(0, forces.get(i).budgetLeft());
+            // Nothing keeps the work of a pull, so it ends as heat where it was done, as far as it was paid for.
+            if (asked > 0) for (var cube : cubes.values()) cube.heat += cube.done[i] * WORK_PER_MANA / UNIT * Math.min(1, left / asked);
+            forces.get(i).spend(asked);
+        }
         writeBack(stock);
         retire();
         return moved / UNIT;
@@ -460,8 +485,7 @@ public final class FineMana {
                 if (own == 0) continue;
                 double done = Math.max(0, own * speed) * open / DIFFUSIVITY * STEP * (speed > 0 ? a : b);
                 work[f] += done;
-                // Nothing keeps the work of a pull, so it ends as heat where it was done.
-                cube.heat += done * WORK_PER_MANA / UNIT;
+                cube.done[f] += done;
             }
         }
         return moved;
@@ -736,7 +760,7 @@ public final class FineMana {
         }
         @Override public void worked(int x, int y, int z, int force, double parts) {
             work[force] += parts;
-            find(x, y, z).heat += parts * WORK_PER_MANA / UNIT;
+            find(x, y, z).done[force] += parts;
         }
     }
 }

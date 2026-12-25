@@ -1,0 +1,32 @@
+# The ice page from the first stroke, seen by the one who writes it. Then it goes off
+at duel
+ready
+wait 2
+say tick rate 20
+do build_valley
+wait 2
+do me
+do targets_islet
+stand Eye 0.5 0 -5.5 -69.44 30
+room Eye 8
+do frost {who:"Eye"}
+do thick_staff {who:"Eye"}
+stand Eye 0.5 0 -5.5 -69.44 -1
+as Eye vectorregnum circle compile
+as Eye vectorregnum circle quote bare
+as Eye vectorregnum mana refill
+wait 17
+say tick rate 5
+wait .6
+roll 24
+until .4
+as Eye vectorregnum circle show
+until 9.5
+turn 1 0 40
+until 11
+say tick rate 20
+do cast {who:"Eye"}
+until 15.5
+say tick rate 5
+cut
+say tick rate 20

@@ -125,7 +125,10 @@ final class PersonalCounterfield {
     double remaining() { return remaining; }
 
     void settle(double reserved, double acceptedFraction) {
-        remaining = Math.max(0, remaining - CounterfieldAttenuation.committed(reserved, acceptedFraction));
+        double used = Math.min(remaining, CounterfieldAttenuation.committed(reserved, acceptedFraction));
+        remaining -= used;
+        // Holding a push off moves nothing, so what that took comes loose around its owner.
+        if (paid && used > 0) LooseMana.get(world).spill(owner.getBoundingBox().getCenter(), energy * used / pool);
     }
 
     private void end() {

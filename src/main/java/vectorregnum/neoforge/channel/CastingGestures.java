@@ -18,8 +18,11 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import vectorregnum.core.casting.CastingType;
 import vectorregnum.neoforge.presentation.CastStagePayload;
+import vectorregnum.neoforge.presentation.ClientClock;
 import vectorregnum.neoforge.presentation.ClientPresentationRuntime;
 
 /**
@@ -29,6 +32,9 @@ import vectorregnum.neoforge.presentation.ClientPresentationRuntime;
 public final class CastingGestures {
     private static final int MOST = 64, LINGERS = 6, LOWERS = 8, LOST = 100;
     private static final Map<UUID, Gesture> GESTURES = new HashMap<>();
+    /** Where an empty right hand rests in front of the camera, the way its arm points and how far a snap rolls it. */
+    private static final Vector3f PALM = new Vector3f(.735F, -.479F, -1.138F), ALONG = new Vector3f(.333F, .470F, -.818F).normalize();
+    private static final float ROLL = 95 * Mth.DEG_TO_RAD;
 
     private static final class Gesture {
         long id, began, ended = -1;
@@ -51,7 +57,7 @@ public final class CastingGestures {
     public static void stage(CastStagePayload stage) {
         var level = Minecraft.getInstance().level;
         if (level == null) return;
-        long now = level.getGameTime();
+        long now = ClientClock.now();
         switch (stage.stage()) {
             case WIND_UP -> {
                 var held = GESTURES.get(stage.caster());
@@ -90,7 +96,7 @@ public final class CastingGestures {
     private static Pose pose(Player caster, float partial) {
         var held = GESTURES.get(caster.getUUID());
         if (held == null) return null;
-        double t = caster.level().getGameTime() - held.began + partial, after = held.ended < 0 ? 0 : caster.level().getGameTime() - held.ended + partial;
+        double t = ClientClock.now() - held.began + partial, after = held.ended < 0 ? 0 : ClientClock.now() - held.ended + partial;
         if (t < 0) return null;
         var type = Channels.of(caster).way();
         double snap = snap(held.ticks);
@@ -148,6 +154,12 @@ public final class CastingGestures {
                 stack.translate(side * (-.20F * raised - .24F * points), .20F * raised + .12F * points - .05F * pose.flick, -.04F * raised - .34F * points);
                 stack.mulPose(Axis.ZP.rotationDegrees(side * (10 * raised - 16 * pose.flick * up)));
                 stack.mulPose(Axis.XP.rotationDegrees(8 * raised - 14 * pose.flick * up));
+                // A bare hand rolls about its own arm, so its caster sees the finger against the thumb and not the back of the hand.
+                if (caster.getItemInHand(hand).isEmpty()) {
+                    stack.translate(side * PALM.x, PALM.y, PALM.z);
+                    stack.mulPose(new Quaternionf().rotationAxis(side * ROLL * raised, side * ALONG.x, ALONG.y, ALONG.z));
+                    stack.translate(side * -PALM.x, -PALM.y, -PALM.z);
+                }
             }
             case ORB -> stack.translate(side * -.20F * up, (.26F + .012F * Mth.sin(pose.time * .2F) - .06F * pose.push) * up, (-.10F - .12F * pose.push) * up);
             case STAFF -> {
@@ -183,7 +195,7 @@ public final class CastingGestures {
         var client = Minecraft.getInstance();
         if (client.level == null) GESTURES.clear();
         if (GESTURES.isEmpty()) return;
-        long now = client.level.getGameTime();
+        long now = ClientClock.now();
         GESTURES.entrySet().removeIf(entry -> {
             var held = entry.getValue();
             return held.ended >= 0 ? now - held.ended > LINGERS + LOWERS : now - held.began > held.ticks + LOST || now < held.began;

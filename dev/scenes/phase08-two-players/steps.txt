@@ -1,0 +1,85 @@
+size 854 480
+players 2
+# A gaze turns the view of a real client, and leaves it alone when its player has turned camera movement off.
+server function scene:setup
+wait 3
+use
+wait .3
+use
+wait .3
+use
+wait 1
+server function scene:open
+wait 1.5
+server execute if entity @a[name=Mate,y_rotation=144..146]
+answer Test passed
+mate shot before
+server function scene:go
+wait 1.6
+mate shot turning
+wait 4
+mate shot after
+server data get entity @a[name=Mate,limit=1] Rotation
+answer has the following
+server execute if entity @a[name=Mate,y_rotation=170..183]
+answer Test passed
+# It ended with its time: looking away again is free
+server function scene:aside
+wait 3
+server execute if entity @a[name=Mate,y_rotation=144..146]
+answer Test passed
+# Reduced motion: the view stays, the ring shows
+mate key o
+wait 1
+mate point 580 240
+mate attack
+wait .5
+mate shot settings
+mate key Escape
+wait 1
+server function scene:go
+wait 1.6
+mate shot still-turning
+wait 4
+server data get entity @a[name=Mate,limit=1] Rotation
+answer has the following
+server execute if entity @a[name=Mate,y_rotation=144..146]
+answer Test passed
+# A barrier outlives a short disconnect, stops a blow, and is gone when its time is up
+server function scene:barrier
+wait 3
+server data get entity @a[name=Mate,limit=1] AbsorptionAmount
+answer has the following
+shot barrier
+leave mate
+wait 2
+rejoin mate
+# The test server puts everybody who joins in creative mode
+server gamemode survival @a
+wait 2
+server function scene:bolt
+server data get entity @a[name=Mate,limit=1] AbsorptionAmount
+answer has the following
+shot barrier-back
+server function scene:strike
+wait 3
+server data get entity @a[name=Mate,limit=1] Health
+answer 20.0f
+server execute if entity @a[name=Mate,nbt=!{AbsorptionAmount:37.5f}]
+answer Test passed
+server data get entity @a[name=Mate,limit=1] AbsorptionAmount
+answer has the following
+wait 45
+server data get entity @a[name=Mate,limit=1] AbsorptionAmount
+answer has the following
+server execute if entity @a[name=Mate,nbt=!{active_effects:[{id:"minecraft:absorption"}]}]
+answer Test passed
+server data get entity @a[name=Mate,limit=1] "neoforge:attachments"
+answer has the following
+server function scene:strike
+wait 3
+shot barrier-over
+server data get entity @a[name=Mate,limit=1] Health
+answer has the following
+server execute if entity @a[name=Mate,nbt=!{Health:20.0f}]
+answer Test passed

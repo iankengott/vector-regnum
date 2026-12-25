@@ -1,0 +1,22 @@
+# Along the sigils of the great circle while it is written, with the small circle inside it
+at ruin
+camera 0 0.9 6.3 -1.7 90 -2
+camera 4 0.5 8.2 -1.2 84 -4
+camera 8 0.9 8.4 1.7 98 2
+ready
+wait 2
+do build_ruin
+wait 3
+do setup
+say time set 13200
+do ward {who:"Dev",element:"ARCANE"}
+do staffs
+stand Dev 3.5 5 0.5 90 -12
+stand Mira 0.5 5 -40 0 0
+ready
+wait 16
+roll 8
+until .6
+as Dev vectorregnum circle show
+cut
+still sigils
