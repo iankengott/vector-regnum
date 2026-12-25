@@ -1,6 +1,7 @@
-# Beta listing draft
+# Beta listing
 
 The page text and version notes for [beta 1](../ROADMAP.md#beta-1-package). Ian approved the trailer and the upload on December 25.
+Modrinth has them as version `h7ij6sDs`.
 
 ## Emergent things to discover
 
@@ -53,7 +54,7 @@ The other shots, `discoveries.mp4` and the gallery are from the build before the
   person and shows three huge pages form in slow motion. The older `trailer.mp4` is not for upload.
 - `discoveries.mp4` (55 s) has the sound of the game and a quiet chord. Both are 1080p at 60 pictures a second.
   Modrinth takes videos only as links: [trailer](https://youtu.be/ibaGsFbqzNI) and
-  [discoveries](https://youtu.be/OI41EspeWMw), both unlisted on YouTube.
+  [discoveries](https://youtu.be/OI41EspeWMw), both public on YouTube since December 25.
 - The page icon is the sigil tome Ian picked on December 25, `out/modrinth/icon/e-sigil-tome.png`.
 - `gallery/`: 20 pictures, 1920 by 1080. They and the videos are slightly brighter than the game showed them.
 - The reels are in `dev/films/`, and [the scripts guide](../scripts/README.md) tells how to film them again.

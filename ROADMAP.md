@@ -17,8 +17,10 @@ art, UX, or production hardening is complete.
 
 Beta 1 is alpha 8 plus [cracking blocks, electric current and fields of time](docs/BETA_PHYSICS.md), the Iron Shard,
 [shapes for the casting gear](docs/ITEM_BLOCK_ART.md#coverage-ledger), every sigil in English and Spanish, and the fixes of
-[Phase 08](#phase-08-readiness-2026-12-24). Ian saw the new trailer on December 25 and said to ship it. The
-[listing](docs/MODRINTH_BETA_DRAFT.md) goes to the unlisted project `P3Kp0yo9`.
+[Phase 08](#phase-08-readiness-2026-12-24). Ian saw the new trailer on December 25 and said to ship it. Modrinth
+lists [Beta 1](https://modrinth.com/mod/vector-regnum/version/0.1.0-beta.1) as version `h7ij6sDs` on unlisted project
+`P3Kp0yo9`, with a new [page text](docs/MODRINTH_BETA_DRAFT.md), gallery and icon. The hosted JAR is identical to the
+package. The source is commit `5dd8eb0`. Project review is pending.
 
 - Use `build/releases/0.1.0-beta.1/vector-regnum-0.1.0-beta.1.jar` only. SHA-256
   `801a42ae258275b7c01a3a73c92839284519611440a2d69e6a5efa2644d0741b`, 6,764,041 bytes. Two separate builds gave the
@@ -634,7 +636,7 @@ acceptance scope.
     clearly and keep the images, captions, and video consistent with the
     release build. Eight labeled images and a 65-second staged gameplay video
     are published on the Regnum Hub; see `docs/PRIORITY_30_VALIDATION.md`.
-30a. [ ] **Modrinth release open.** Alpha 8 is uploaded unlisted, with moderation, signed-out download verification and cinematic wizard shots still pending.
+30a. [ ] **Modrinth release open.** Beta 1 is uploaded unlisted. Moderation and Ian's approval of a public release are still pending.
 
      Release Vector-Regnum on Modrinth with the verified NeoForge build,
      installation details, description, labeled showcase images, and progression
@@ -643,7 +645,10 @@ acceptance scope.
        [Packaged, verified and uploaded](#alpha-7-package) the same day with Ian's approval.
      - [x] **Alpha 8 on Modrinth.** Ian asked for this on December 24.
        [Packaged, verified and uploaded](#alpha-8-package) the same day, with a new page description.
-     - [ ] **Cinematic wizard screenshots.** Use the same shaders for the
+     - [x] **Beta 1 on Modrinth.** [Packaged, verified and uploaded](#beta-1-package) on December 25 with Ian's approval.
+       The hosted JAR downloads signed out and matches.
+     - [x] **Cinematic wizard screenshots.** Done with the [beta gallery](docs/MODRINTH_BETA_DRAFT.md#new-media).
+       The preset inside the release pack is still unchecked. Use the same shaders for the
        Regnum modpack and the Modrinth gallery as on Evo Era. Ian’s Create
        Evo Era client has `LOW-ComplementaryUnbound + Euphoria` enabled in
        Iris. Match its shader settings and verify them in the release pack.
@@ -902,21 +907,23 @@ acceptance scope.
     - [ ] **Narrator user.** Someone who relies on narration tries the grimoire.
     - [ ] **3D art approval.** Ian approves the wizard collection and the casting gear.
     - [ ] **Public Modrinth release (30a).** Ian approves AI provenance, media and publication.
-    - [ ] **New videos and gallery.** Ian: "Make it so the last thing it does before publishing beta is record new
+    - [x] **New videos and gallery.** Ian: "Make it so the last thing it does before publishing beta is record new
       cinematic videos and remove the old images from the gallery and replace them with new ones." This is the last step,
       on the final beta build, after every engineering gate above. It also closes the cinematic wizard screenshots of 30a.
       Record with the Evo Era shaders (LOW-ComplementaryUnbound with Euphoria, in Iris) and without the HUD: robes, casting
       types, fingers and rings, circles, electricity, time, stress, a dusk ritual and light in a ruin. Ian reviews the
       videos and pictures first. Only then does the Modrinth gallery change. Ask Ian before Astra edits any video.
-      [Recorded](docs/MODRINTH_BETA_DRAFT.md#new-media) on December 25 with the beta JAR. It waits for Ian's review.
-    - [ ] **Emergent things to discover.** Ian: "On the modrinth page, you should list some emergent. Cool things for
+      [Recorded](docs/MODRINTH_BETA_DRAFT.md#new-media) on December 25 with builds of the beta. Ian approved them, and they are
+      on Modrinth and YouTube.
+    - [x] **Emergent things to discover.** Ian: "On the modrinth page, you should list some emergent. Cool things for
       players to look into." The beta listing gets a short section that hints and does not spoil. Candidates: a rod and a
       Dynamo in a storm, netherite behind a full pull, water against mana heat and as a conductor, glowstone behind a
       mana dam, warm ground over hidden ley lines, thermostats, lifts and light beams built from plain steps, alloys and
       their forging, and spells split over linked scrolls or nested circles. List only what was verified on the beta
       build. Ian sees [the draft](docs/MODRINTH_BETA_DRAFT.md) together with the new pictures before anything changes on
-      Modrinth.
+      Modrinth. Ian approved it, and it is live on the page.
     - [ ] **Beta, release candidate and 1.0.** Ian approves each version, commit and upload.
+      [Beta 1](#beta-1-package) is out. The release candidate waits for the playtests above.
     - [ ] **Publish Regnum SMP modpack on Modrinth.** Export and upload the
       Regnum SMP modpack (including Vector-Regnum) on Modrinth from
       `regnum-smp-modpack` once Vector-Regnum 1.0 and third-party
