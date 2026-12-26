@@ -128,6 +128,23 @@ public abstract class SpellWell {
         ServerTraces.sound(owner, sound, Strike.loudness(energy), .6F);
     }
 
+    /**
+     * A place that is kept open by what flows into it: more energy for this one, or a new one of space.
+     *
+     * @return the place, or null when there is no room for one
+     */
+    static SpellWell feed(SpellWell fed, ServerPlayer owner, Vec3 at, long quanta) {
+        if (fed == null || !ACTIVE.contains(fed)) {
+            if (!room(owner, 1)) return null;
+            fed = of(Element.SPACE, owner, at, quanta);
+            if (!fed.valid()) return null;
+            ACTIVE.add(fed);
+            fed.tell();
+        } else fed.inside += quanta;
+        Reserve.of(fed.world).setDirty();
+        return fed;
+    }
+
     private boolean valid() {
         return SpellCasters.isCurrent(owner) && owner.isAlive() && !owner.isRemoved() && !owner.isSpectator() && owner.serverLevel() == world
                 && world.isLoaded(BlockPos.containing(centre));

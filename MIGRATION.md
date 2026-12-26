@@ -7,11 +7,11 @@ Keep the Fabric instance, its saves and its mods together as an archive.
 Create a separate NeoForge 1.21.1 instance and world for this release. Do not
 copy Fabric attachments, mod JARs or generated development worlds into it.
 
-## From a NeoForge alpha
+## From a NeoForge alpha or beta
 
 Stop clients and the server. Make a restorable copy of the complete world,
 its `serverconfig/`, and the old mod JAR before replacing Vector-Regnum with
-`vector-regnum-0.1.0-beta.1.jar`. Keep only one Vector-Regnum JAR installed.
+`vector-regnum-0.1.0-beta.2.jar`. Keep only one Vector-Regnum JAR installed.
 Test a copy of the world first, using matching client and server versions.
 
 Use a fresh world for this beta if possible. Request the current manual with
@@ -19,6 +19,9 @@ Use a fresh world for this beta if possible. Request the current manual with
 
 Changes add up: read every entry that covers your old version.
 
+- From beta.1: nothing to do. Circles, items and stores load unchanged. Void, space, dark and time spells no longer hit:
+  they change the place where they land. Slow, Featherfall and Lift are forces now, and how well two elements go together
+  has changed, so try saved circles that use them before you rely on them.
 - From alpha.7 or alpha.8: nothing to do. Alloys, rings, capacity, circles and stores load unchanged.
   Blocks can now crack from heat, blows and extreme mana pressure, so look after walls that hold a lot of mana.
   `/vectorregnum cast` and `/vectorregnum vm` are for operators only.

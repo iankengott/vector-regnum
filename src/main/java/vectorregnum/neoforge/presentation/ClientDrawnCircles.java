@@ -51,6 +51,9 @@ final class ClientDrawnCircles {
         Map<String, Float> born = Map.of();
         long began, ends, litAt = NEVER;
         float load;
+        /** How many times larger than its page it is cut into the ground, or 0 for one that hangs in the air. How much flows through it. */
+        float cut, flow, told;
+        float[] tint = {1, 1, 1};
         Mesh page, motes, ground;
 
         void close() {
@@ -174,6 +177,43 @@ final class ClientDrawnCircles {
         }
     }
 
+    /** A page that is cut into the ground at a great size. */
+    static void carved(CarvingPayload told) {
+        var page = told.page();
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        if (!available()) {
+            dots(level, told);
+            return;
+        }
+        var known = DRAWN.stream().filter(old -> old.payload.instanceId() == page.instanceId() && old.level == level).findFirst();
+        // Nothing but the flow changes, and drawing it all again takes time.
+        if (known.isPresent() && known.get().payload.sigils().equals(page.sigils())) {
+            known.get().payload = page;
+            known.get().ends = ClientClock.now() + told.ticks();
+        } else start(page, told.ticks());
+        for (var one : DRAWN) if (one.payload == page) {
+            one.cut = told.size();
+            one.told = told.flow();
+            if (told.flow() > 0) {
+                var ink = CastForms.ink(told.element(), SettledImpactPayload.Medium.AIR).middle();
+                one.tint = new float[]{ink.r() / 255F, ink.g() / 255F, ink.b() / 255F};
+            }
+        }
+    }
+
+    private static void dots(ClientLevel level, CarvingPayload told) {
+        var page = told.page();
+        // Even when nothing flows it can be found.
+        int many = (int) Math.ceil((8 + told.flow() * 60) * ClientPresentationRuntime.accessibility().effectiveParticleDensity());
+        float[] ink = ElementInk.of(told.element(), 1);
+        var dot = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(ink[0], ink[1], ink[2]), 1.2F);
+        for (int i = 0; i < many; i++) {
+            double r = page.ringRadii().get(level.random.nextInt(page.ringRadii().size())) * told.size(), turn = level.random.nextDouble() * 2 * Math.PI;
+            ClientPresentationRuntime.dot(dot, new Vec3(page.centerX() + r * Math.cos(turn), page.centerY() + .1, page.centerZ() + r * Math.sin(turn)));
+        }
+    }
+
     static void clear() {
         DRAWN.forEach(Drawn::close);
         DRAWN.clear();
@@ -208,9 +248,13 @@ final class ClientDrawnCircles {
             shader.safeGetUniform("Flash").set(settings.photosensitive() ? 0F : (float) Math.min(1, settings.flashIntensity() * 1.5));
             DRAWN.sort(Comparator.comparingDouble(drawn -> -drawn.center.distanceToSqr(camera)));
             for (var drawn : DRAWN) {
-                double far = drawn.center.distanceTo(camera), size = drawn.drawing.rim + 1;
+                double cut = drawn.cut > 0 ? drawn.cut : 1, far = Math.max(0, drawn.center.distanceTo(camera) - (cut - 1) * drawn.drawing.rim), size = (drawn.drawing.rim + 1) * cut;
                 if (far > FARTHEST || !event.getFrustum().isVisible(AABB.ofSize(drawn.center, 2 * size + 6, 2 * size + 6, 2 * size + 6))) continue;
                 drawn.load += (drawn.payload.rimLoad() - drawn.load) * (float) (1 - Math.exp(-.18 * event.getPartialTick().getRealtimeDeltaTicks()));
+                drawn.flow += (drawn.told - drawn.flow) * (float) (1 - Math.exp(-.25 * event.getPartialTick().getRealtimeDeltaTicks()));
+                // An empty groove lies in its own shadow. What flows in it shines by the root of how much there is.
+                shader.safeGetUniform("Flow").set(drawn.cut > 0 ? (float) (.03 + 1.6 * Math.sqrt(drawn.flow)) : 1F);
+                shader.safeGetUniform("Tint").set(drawn.tint[0], drawn.tint[1], drawn.tint[2], drawn.cut > 0 ? Math.min(1F, 4 * drawn.flow) : 0F);
                 double left = drawn.ends - now - partial;
                 float fade = (float) (Math.clamp(left / FADE_TICKS, 0, 1) * Math.clamp((FARTHEST - far) / 16, 0, 1) * (settings.photosensitive() ? .7 : 1));
                 shader.safeGetUniform("Time").set((float) ((now - drawn.began + partial) / 20));
@@ -221,7 +265,7 @@ final class ClientDrawnCircles {
                 shader.safeGetUniform("PageUp").set((float) drawn.up.x, (float) drawn.up.y, (float) drawn.up.z);
                 var offset = drawn.center.subtract(camera);
                 var world = new Matrix4f(event.getModelViewMatrix()).translate((float) offset.x, (float) offset.y, (float) offset.z);
-                if (far < DETAIL) {
+                if (far < DETAIL && drawn.cut == 0) {
                     if (now - drawn.litAt >= 10) light(drawn, now);
                     drawn.ground.draw(world, event.getProjectionMatrix());
                 }
@@ -231,9 +275,9 @@ final class ClientDrawnCircles {
                 var page = world.mul(new Matrix4f(
                         (float) drawn.right.x, (float) drawn.right.y, (float) drawn.right.z, 0,
                         (float) drawn.up.x, (float) drawn.up.y, (float) drawn.up.z, 0,
-                        side * (float) out.x, side * (float) out.y, side * (float) out.z, 0, 0, 0, 0, 1));
+                        side * (float) out.x, side * (float) out.y, side * (float) out.z, 0, 0, 0, 0, 1)).scale((float) cut, (float) cut, 1);
                 drawn.page.draw(page, event.getProjectionMatrix());
-                if (far < DETAIL) drawn.motes.draw(page, event.getProjectionMatrix());
+                if (far < DETAIL && (drawn.cut == 0 || drawn.flow > .05)) drawn.motes.draw(page, event.getProjectionMatrix());
             }
         } catch (RuntimeException failure) {
             fail(failure);

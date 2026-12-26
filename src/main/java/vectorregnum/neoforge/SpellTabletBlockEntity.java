@@ -34,6 +34,45 @@ public final class SpellTabletBlockEntity extends BlockEntity {
     static final String PAYLOAD_KEY = "vector_regnum_artifact";
     private String payload = "";
     private Object loadedGeneration = new Object();
+    private static final String CARVED_KEY = "carved", BROKEN_KEY = "carved_broken";
+    /** Radius at which the circle was cut into the ground around here, or 0. */
+    private int carved;
+    /** Where its grooves are gone. */
+    private final java.util.Set<BlockPos> broken = new java.util.LinkedHashSet<>();
+    private GreatCarvings.Shape shape;
+    private final long pageId = vectorregnum.neoforge.presentation.ServerTraces.nextInstanceId();
+
+    int carvedSize() { return carved; }
+    long pageId() { return pageId; }
+    java.util.Set<BlockPos> broken() { return broken; }
+
+    GreatCarvings.Shape shape() {
+        if (carved == 0) return null;
+        if (shape == null) {
+            var circle = inscription();
+            if (circle != null) shape = GreatCarvings.Shape.of(worldPosition, carved, circle);
+        }
+        return shape;
+    }
+
+    void carve(int size) {
+        carved = size;
+        shape = null;
+        broken.clear();
+        setChanged();
+    }
+
+    void broke(BlockPos groove) { if (broken.add(groove.immutable())) setChanged(); }
+
+    @Override public void onLoad() {
+        super.onLoad();
+        if (getLevel() instanceof ServerLevel) GreatCarvings.loaded(this);
+    }
+
+    @Override public void setRemoved() {
+        super.setRemoved();
+        GreatCarvings.unloaded(this);
+    }
 
     public SpellTabletBlockEntity(BlockPos pos, BlockState state) {
         super(SpellMediaContent.tabletBlockEntity(), pos, state);
@@ -217,6 +256,10 @@ public final class SpellTabletBlockEntity extends BlockEntity {
         String next = nbt.getString(PAYLOAD_KEY);
         if (!next.equals(payload)) loadedGeneration = new Object();
         payload = next;
+        shape = null;
+        carved = Math.clamp(nbt.getInt(CARVED_KEY), 0, vectorregnum.core.casting.Carving.MOST);
+        broken.clear();
+        for (long at : nbt.getLongArray(BROKEN_KEY)) broken.add(BlockPos.of(at));
     }
 
     @Override
@@ -224,6 +267,10 @@ public final class SpellTabletBlockEntity extends BlockEntity {
         super.saveAdditional(nbt, registries);
         if (!payload.isBlank()) {
             nbt.putString(PAYLOAD_KEY, payload);
+        }
+        if (carved > 0) {
+            nbt.putInt(CARVED_KEY, carved);
+            nbt.putLongArray(BROKEN_KEY, broken.stream().mapToLong(BlockPos::asLong).toArray());
         }
     }
 }

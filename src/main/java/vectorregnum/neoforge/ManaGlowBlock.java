@@ -48,7 +48,7 @@ public final class ManaGlowBlock extends Block {
 
     @Override
     protected void tick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
-        int level = LooseMana.get(world).glow(pos);
+        int level = LooseMana.get(world).glow(world, pos);
         if (level == 0) world.removeBlock(pos, false);
         else {
             if (level != state.getValue(LEVEL)) world.setBlock(pos, state.setValue(LEVEL, level), UPDATE_CLIENTS);

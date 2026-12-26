@@ -10,7 +10,7 @@ hit 48.217   # the giant strikes the ground
 walk 53.617   # out through the arch
 ring 60.583   # joins the ring of wizards
 pour 65.150   # all pour their mana in
-open 76.917   # the opening bursts open
+open 76.850   # the opening bursts open
 cross 81.483   # they walk through
 far 85.400   # the far land
-end 97.400   # last chord. The file lasts 3 s longer
+end 97.583   # last chord. The file lasts 3 s longer

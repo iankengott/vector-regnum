@@ -155,6 +155,7 @@ public final class InkGlyphs {
         mark("EXPOSED_LINK", "M2,6 L2,10 M14,6 L14,10 M2,8 L6,8 M10,8 L14,8 M7,5 L7,2 M9,11 L9,14 M8,5 L8,3");
         mark("MANA_COUPLING", wave + " M4,12.5 L12,12.5 M4,2.5 L12,2.5");
         mark("PRESS", "M2,10 L14,10 L14,14 L2,14 L2,10 M8,1.5 L8,9 M5.5,6.5 L8,9 L10.5,6.5 M6,10 L7.5,12 L7,14");
+        mark("JET", "M8,14 L8,2 M5.5,4.5 L8,2 L10.5,4.5 M4,14 L5.5,8 M12,14 L10.5,8 M2,14.5 L14,14.5");
         mark("CURRENT", "M10,1.5 L5,8.5 L10.5,8.5 L6,14.5 M3,14.5 L13,14.5");
         mark("DYNAMO", "C8,8,5.5 M9,4.5 L6.5,8.2 L9.5,8.2 L7,11.5");
         mark("TEMPO", "C8,8,6 M8,8 L8,3.5 M8,8 L11.5,9.5");

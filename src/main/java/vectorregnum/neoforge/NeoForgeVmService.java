@@ -206,7 +206,7 @@ public final class NeoForgeVmService {
         } else if (method == CastingMethod.ENGRAVING || method == CastingMethod.INSTALLED_CIRCLE) {
             return false;
         }
-        return start(player, compilation, chargeMana, label,
+        return start(player, GreatCarvings.widened(player, compilation, anchor), chargeMana, label,
                 (owner, steps, effects) -> SemanticSpellExecutor.execute(owner, steps, false, effects, anchor),
                 method, useStaged, mediumStack, terminal, null, null, null, installedAuthority, anchor, null);
     }
@@ -782,6 +782,8 @@ public final class NeoForgeVmService {
         MotionCast.cancel(owner);
         TimeField.cancel(owner);
         SpellWell.cancel(owner);
+        ManaFountains.cancel(owner);
+        GreatCarvings.cancel(owner);
         long pending = java.util.stream.Stream.concat(ACTIVE_VMS.stream(), PENDING_VMS.stream())
                 .filter(active -> active.owner.equals(owner)).count();
         CANCELLED_OWNERS.add(owner);

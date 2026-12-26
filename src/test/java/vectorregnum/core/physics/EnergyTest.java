@@ -234,4 +234,17 @@ class EnergyTest {
         }
         assertThrows(IllegalArgumentException.class, () -> new Step(HEAT, 257));
     }
+
+    @Test void aJetComesLastAndOnlyBehindAnAxis() {
+        var jet = new Step(JET, 1);
+        assertTrue(Energy.validJet(List.of()));
+        assertTrue(Energy.validJet(List.of(new Step(HEAT, 8))));
+        assertTrue(Energy.validJet(List.of(jet)));
+        for (int axis = 1; axis <= 7; axis++) assertTrue(Energy.validJet(List.of(new Step(AXIS, axis), jet)));
+        assertFalse(Energy.validJet(List.of(new Step(AXIS, 8), jet)));
+        assertFalse(Energy.validJet(List.of(jet, new Step(AXIS, 2))));
+        assertFalse(Energy.validJet(List.of(new Step(HEAT, 8), jet)));
+        assertFalse(Energy.validJet(List.of(new Step(HEAT, 8), new Step(AXIS, 2), jet)));
+        assertFalse(Energy.validJet(List.of(jet, jet)));
+    }
 }

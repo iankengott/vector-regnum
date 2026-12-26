@@ -56,6 +56,26 @@ Every law says where each unit comes from and where it goes. What finds no use c
 - Damage shows as the ordinary cracks. Claims, protected blocks and mob griefing rules apply. New step: `PRESS`, work put
   into the aimed block.
 
+## Dense and flowing mana
+
+Mana is one field beside heat, charge and space, and touches each of them a little. Thin mana only loses light and heat, half
+each. The pull on the other fields grows faster than its density. At 64 mana in a block a quarter of what burns is charge, and
+at 640 a quarter is bent space (`ManaCascade`). Mana of one channel pulls in step, so mixed mana acts as if it were thinner.
+
+`ManaFountain` is bare mana sent one way, from the Jet sigil, as layers one block thick that move one block a tick. Currents
+that run the same way draw together, so a strong flow closes to a narrow core and turns faster as it does. It drags along what
+stands in it. Its light and heat fall on the ground, its charge leaps to whatever is easiest to reach, and bent space becomes
+a gravity well. All of that comes out of what was poured in. What is left comes loose far above.
+
+A **carving** is a placed circle cut into the ground, 3 to 24 blocks from the middle to the rim (`Carving`). Each groove is as
+deep and wide as the drawing is large. A circle twice the size lets twice as much mana through its rim and resists half as
+much, for any spell. Cutting takes an eighth of the bonds of each block. Where the ground under a groove is gone, one part in
+32 escapes. The flow can break its own ground: what its bent space hurls back down [dents it](#stress).
+
+A hand on the rim of a carved Jet circle is a small signal that opens a large flow. Every store that touches the rim empties
+through it, the faster the fuller it is. A wide carving takes longer to open. Nothing in the code knows about a column or a
+storm. The strengths are provisional.
+
 ## How the code is divided
 
 Pure arithmetic goes in `core/physics` with unit tests, and the world side in `neoforge` with GameTests. Every world side has

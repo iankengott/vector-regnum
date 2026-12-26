@@ -1,6 +1,6 @@
 # Vector-Regnum
 
-> **0.1.0-beta.1** is the first beta, for Minecraft 1.21.1 on NeoForge. See [installation](INSTALLING.md), [changes](CHANGELOG.md) and [save precautions](MIGRATION.md).
+> **0.1.0-beta.2** is the second beta, for Minecraft 1.21.1 on NeoForge. See [installation](INSTALLING.md), [changes](CHANGELOG.md) and [save precautions](MIGRATION.md).
 
 This is the active NeoForge repository. The Fabric alpha is deprecated and
 frozen in its own archived repository. See the [repository map](docs/REPOSITORY_MAP.md)
@@ -41,6 +41,16 @@ shared physical laws and invent circles they can teach to others. A new player
 receives a short note and starter tome. Use `/vectorregnum guide` to request the
 Field Manual. No research purchase or flag is required. All 20 library designs
 can be authored and edited; knowing a name alone does not supply a survival cast.
+
+### New in 0.1.0-beta.2
+
+- Several effects can share a circle and act in the order you draw them, with waits between.
+- A jump can be [held open as a portal](docs/EMERGENT_MAGIC.md#a-held-opening), and At Place leads it to any coordinates in the same world.
+- Slow, Featherfall and Lift are real forces. Void, space, dark and time [change the place where they land](docs/EMERGENT_MAGIC.md#places-that-a-spell-changes).
+- Two elements go together as well as their bands of mana overlap.
+- Jet sends mana out bare, and `/vectorregnum circle carve` cuts a placed circle into the ground up to 49 blocks wide.
+  Enough mana through one makes [a column with a storm around it](docs/BETA_PHYSICS.md#dense-and-flowing-mana).
+- Casters who share a ritual show their mana streaming into the circle, and one person can give up to 1,000,000.
 
 ### New in 0.1.0-beta.1
 
@@ -243,8 +253,8 @@ Routine casts omit the automatic quote and success chatter. Request
 
 ## What works
 
-The beta 1 source passed **1,094 JUnit tests** and **669 production NeoForge
-GameTests** ([release verification](ROADMAP.md#beta-1-package)). These are
+The beta 2 source passed **1,180 JUnit tests** and **722 production NeoForge
+GameTests** ([release verification](ROADMAP.md#beta-2-package)). These are
 automated and server tests, not a blind trial with human players.
 
 - Ordinary energy sigils can build a flashlight, refrigerator, furnace,

@@ -124,16 +124,18 @@ final class WellForms {
         double strength = (.20 + .80 * d) * Math.min(1, d * 4);
         double drawTime = still ? 0 : run;
         // Equatorial warped coordinate net: its inward distortion tracks live depth.
-        parts.flat(NET, Vec3.ZERO, UP, r, drawTime).grown(d).light(.80 * strength);
+        // What bends space over a wide reach bends it less at every place, so its frame gets fainter.
+        double thin = Math.min(1, Math.pow(7 / r, 2));
+        parts.flat(NET, Vec3.ZERO, UP, r, drawTime).grown(d).light(.80 * strength * thin);
 
         // Two orthogonal tilted meridian rings so the 3D gravity well is unmistakable from any angle.
         if (detail > .15) {
             double tilt = seed * TAU;
             var n1 = new Vec3(Math.cos(tilt), .35, Math.sin(tilt)).normalize();
-            parts.flat(RING, Vec3.ZERO, n1, r * .92, drawTime).grown(.5).light(.50 * strength);
+            parts.flat(RING, Vec3.ZERO, n1, r * .92, drawTime).grown(.5).light(.50 * strength * thin);
             if (detail >= .5) {
                 var n2 = new Vec3(-Math.sin(tilt), .35, Math.cos(tilt)).normalize();
-                parts.flat(RING, Vec3.ZERO, n2, r * .92, drawTime).grown(.5).light(.42 * strength);
+                parts.flat(RING, Vec3.ZERO, n2, r * .92, drawTime).grown(.5).light(.42 * strength * thin);
             }
         }
 

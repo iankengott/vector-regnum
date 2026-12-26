@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Open a world of every packaged alpha in a new build with a real client, then go back to the last alpha once.
+# Open a world of every packaged alpha and beta 1 in a new build with a real client, then go back to the last of them once.
 #
-#   scripts/hermes-alpha-chain.sh CANDIDATE.jar [alpha numbers, default 2 to 8]
+#   scripts/hermes-alpha-chain.sh CANDIDATE.jar [alpha numbers or beta.1, default 2 to 8 and beta.1]
 #
 # Uses the launcher and server files that hermes-pack-client.sh sent, without the pack's mods. Everything is in
 # run/alpha-chain on Hermes. What each side read is printed as ANSWER lines and compared at the end.
@@ -15,13 +15,15 @@ vr_require_remote_marker
 candidate=$1
 shift
 alphas=("$@")
-(( ${#alphas[@]} )) || alphas=(2 3 4 5 6 7 8)
+(( ${#alphas[@]} )) || alphas=(2 3 4 5 6 7 8 beta.1)
 there="$VR_REMOTE_DIR/run/alpha-chain"
 vr_ssh mkdir -p -- "$there/jars"
 rsync -a -- "$candidate" "$VR_HERMES_HOST:$there/jars/new.jar"
 for n in "${alphas[@]}"; do
-    [[ "$n" =~ ^[1-9]$ ]]
-    rsync -a -- "build/releases/0.1.0-alpha.$n/vector-regnum-0.1.0-alpha.$n.jar" "$VR_HERMES_HOST:$there/jars/$n.jar"
+    [[ "$n" =~ ^([1-9]|beta\.[1-9])$ ]]
+    version="0.1.0-alpha.$n"
+    [[ "$n" != beta.* ]] || version="0.1.0-$n"
+    rsync -a -- "build/releases/$version/vector-regnum-$version.jar" "$VR_HERMES_HOST:$there/jars/$n.jar"
 done
 rsync -a scripts/hermes-ui.py "$VR_HERMES_HOST:$VR_REMOTE_DIR/scripts/"
 
@@ -144,7 +146,7 @@ for alpha in "$@"; do
         for ((use = 0; use < 5; use++)); do python3 scripts/hermes-ui.py use-held </dev/null >/dev/null; sleep .4; done
         if ! ask 'data get entity @a[name=Dev,limit=1] "neoforge:attachments"."vector_regnum:mana_capacity"' try | grep -qE ': (0\.0d|none)$'; then grown=yes; break; fi
     done
-    [[ "$grown" == yes ]] || { echo "The player of alpha $alpha got no capacity, so a cast would prove nothing." >&2; exit 1; }
+    [[ "$grown" == yes ]] || { echo "The player of $alpha got no capacity, so a cast would prove nothing." >&2; exit 1; }
     say 'function chain:fill'
     sleep 1.5
     read_back

@@ -109,6 +109,7 @@ final class ClientDrawnEffects {
             ClientBursts.collect(shown, eye, partial);
             ClientSigns.collect(shown, eye, partial);
             ClientOpenings.collect(shown, eye, partial);
+            ClientFountains.collect(shown, eye, partial);
             if (shown.isEmpty()) return;
             // The nearest first, so what no longer fits is far away.
             shown.sort(Comparator.comparingDouble(Shown::distance));

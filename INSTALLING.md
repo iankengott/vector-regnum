@@ -1,6 +1,6 @@
 # Install Vector-Regnum
 
-Vector-Regnum 0.1.0-beta.1 is a NeoForge programming-magic beta for
+Vector-Regnum 0.1.0-beta.2 is a NeoForge programming-magic beta for
 Minecraft 1.21.1. Install the same Vector-Regnum version on the client and
 server. The Fabric alpha is a different, frozen mod and cannot be mixed with
 this release. See [what is new](CHANGELOG.md).
@@ -9,7 +9,7 @@ this release. See [what is new](CHANGELOG.md).
 
 - Minecraft Java Edition 1.21.1 and Java 21.
 - NeoForge 21.1.248, the tested loader version.
-- The binary `vector-regnum-0.1.0-beta.1.jar`. The `-sources.jar` is for
+- The binary `vector-regnum-0.1.0-beta.2.jar`. The `-sources.jar` is for
   developers and must not go in `mods/`.
 - Optional client renderer: Veil 4.4.1 for NeoForge 1.21.1 and its declared
   dependencies. Vector-Regnum works without Veil, including its essential
@@ -33,7 +33,7 @@ third-party SMP modpack.
 Keep `SHA256SUMS` beside the downloaded files. On Linux run
 `sha256sum --check --ignore-missing SHA256SUMS` to verify the files you
 downloaded; require an `OK` line for the binary JAR. On PowerShell use
-`Get-FileHash .\vector-regnum-0.1.0-beta.1.jar -Algorithm SHA256` and compare
+`Get-FileHash .\vector-regnum-0.1.0-beta.2.jar -Algorithm SHA256` and compare
 its result with the corresponding line. Check the manifest's Minecraft,
 NeoForge and mod versions before starting. A failed hash means the file is
 incomplete or different; obtain the intended artifact again.

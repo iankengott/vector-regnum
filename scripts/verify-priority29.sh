@@ -28,7 +28,7 @@ for key in english:
 manual = json.loads((resources / 'guide/field_manual.json').read_text())
 translated = json.loads((resources / 'guide/field_manual_es_es.json').read_text())
 assert manual['version'] == translated['version'] == 16
-assert 'CURRENT_GUIDE_VERSION = 27' in (root / 'src/main/java/vectorregnum/neoforge/TutorialGuide.java').read_text()
+assert 'CURRENT_GUIDE_VERSION = 28' in (root / 'src/main/java/vectorregnum/neoforge/TutorialGuide.java').read_text()
 def pages(book):
     return {p['id']: p for c in book['chapters'] for p in c['pages']}
 assert pages(manual).keys() == pages(translated).keys()

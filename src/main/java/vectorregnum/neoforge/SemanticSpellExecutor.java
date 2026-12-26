@@ -132,7 +132,7 @@ public final class SemanticSpellExecutor {
                     if (op == Energy.Op.BEAM || op == Energy.Op.PRESS) beams++;
                     effect |= switch (op) {
                         case HEAT, PUMP, CONDUCT, INSULATE, RADIATE, LIFT, FORCE, DRAG, SPIN,
-                                CAPTURE, DRIVE, THRUST, GRAVITY, BEAM, PRESS, CURRENT, DYNAMO -> true;
+                                CAPTURE, DRIVE, THRUST, GRAVITY, BEAM, PRESS, CURRENT, DYNAMO, JET -> true;
                         default -> false;
                     };
                 }
@@ -159,6 +159,8 @@ public final class SemanticSpellExecutor {
                 && Energy.Step.read(step).op() == Energy.Op.MANA_COUPLING)) {
             return operations == steps.size() && Energy.validManaCoupling(steps.stream().map(Energy.Step::read).toList());
         }
+        var jet = steps.stream().filter(step -> step.opcode() == SemanticOpcode.ENERGY).map(Energy.Step::read).toList();
+        if (!Energy.validJet(jet)) return false;
         return beams == 0 || beams == 1 && operations == 1;
     }
 
@@ -825,6 +827,10 @@ public final class SemanticSpellExecutor {
             if (!Energy.validExposedLink(energy)) rejectPolicy("Invalid exposed thermal route");
             if (!Energy.validDischarge(energy)) rejectPolicy("Current or Dynamo must be the last energy step, without a condition");
             if (!energy.isEmpty() && energy.getLast().op().discharge()) discharge = energy.removeLast();
+            if (!energy.isEmpty() && energy.getLast().op() == Energy.Op.JET) {
+                jet(energy, anchor);
+                return;
+            }
             if (energy.size() == 1 && energy.getFirst().op() == Energy.Op.BEAM) {
                 var storage = ThermalStorage.get(world);
                 long now = world.getGameTime();
@@ -1060,6 +1066,19 @@ public final class SemanticSpellExecutor {
             var on = ElectricCurrent.struck(player, target, hit.harm());
             if (on.flow().left() > 0) unspent(target.position(), on.flow().left());
             return new Strike.Hit(on.kept(), hit.lingering(), hit.motion(), hit.lost(), hit.speed());
+        }
+
+        /** Bare mana, sent off as fast as a page lets it through. What it does on its way is up to the mana. */
+        private void jet(List<Energy.Step> energy, BlockPos anchor) {
+            int mana = energy.getLast().amount(), axis = energy.size() == 2 ? energy.getFirst().amount() : anchor == null ? 7 : 2;
+            var way = axis == 7 ? anchor == null ? player.getViewVector(1) : new Vec3(0, 1, 0)
+                    : Vec3.atLowerCornerOf(Direction.from3DDataValue(axis - 1).getNormal());
+            var from = anchor == null ? player.getEyePosition().add(way) : Vec3.atBottomCenterOf(anchor.above());
+            settleEnergy(() -> {
+                if (!ManaFountains.room(player)) rejectPolicy("Too much bare mana is on its way already");
+            }, () -> {
+                if (!ManaFountains.send(player, from, way, ManaFountains.PAGE, mana)) unspent(from, mana);
+            }, anchor);
         }
 
         private void opticalBeam(int budget, BlockPos anchor, ThermalStorage storage, long now) {

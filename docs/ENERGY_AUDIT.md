@@ -145,6 +145,8 @@ Added late on December 24 with the [beta laws](BETA_PHYSICS.md). Tests check eac
 | A patch of dark | the strike's energy, which comes loose at 0.5 mana a second and keeps it open | what it soaked up goes into the ground as heat, in a burst into bodies too, the rest is loose |
 | A strike of time | the strike's energy, a hundredth of the rest in each tick | loose mana there, and strain in whoever stands across the rim |
 | A gravity well | the strike's energy | motion of what it draws in. The rest is loose mana as space relaxes |
+| Bare flowing mana, from Jet | the caster, or the stores at the rim of a carving | work on what it drags along, light and heat on the ground and in the air, bolts, bent space, and loose mana far above |
+| A carving | the caster pays for cutting it, and the stores pay for what flows | heat in the grooves, loose mana at broken places, and the rest is the flow |
 | Strain at the rim of a time field | a part of the field's own price | heat in a player, harm to others. What a full body cannot take is loose mana |
 | A driven landing | motion beyond what falling that far gives | half harms the body, half breaks the ground, and it was paid for as motion |
 | Strain in a block | the heat difference, the mana or the blow that presses | what breaks bonds is taken out of the load, and the rest goes on |

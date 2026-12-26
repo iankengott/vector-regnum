@@ -217,6 +217,9 @@ public final class VectorRegnumCommands {
                     .executes(context -> bindMedium(context.getSource(), medium)));
         }
         circle.then(bind);
+        circle.then(Commands.literal("carve")
+                .then(Commands.argument("radius", IntegerArgumentType.integer(vectorregnum.core.casting.Carving.LEAST, vectorregnum.core.casting.Carving.MOST))
+                        .executes(context -> carve(context.getSource(), IntegerArgumentType.getInteger(context, "radius")))));
         return circle;
     }
 
@@ -731,6 +734,13 @@ public final class VectorRegnumCommands {
         ServerPlayer player = targetPlayer(source);
         return player != null && CircleAuthoringService.giveMedium(player, medium)
                 ? 1 : noPlayerIfNull(source, player);
+    }
+
+    private static int carve(CommandSourceStack source, int radius) {
+        ServerPlayer player = targetPlayer(source);
+        if (player == null) return noPlayer(source);
+        return player.pick(player.blockInteractionRange(), 1, false) instanceof net.minecraft.world.phys.BlockHitResult hit
+                && GreatCarvings.carve(player, hit.getBlockPos(), radius) ? 1 : 0;
     }
 
     private static int listLibrary(CommandSourceStack source) {

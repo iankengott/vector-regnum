@@ -50,7 +50,7 @@ shot('p0_build', 'arena', camera((0, (0, 9, 30), (0, 2, 0)), (1, (0, 9, 30), (0,
      'wait 3', 'do build_arena', 'wait 25', *DRESS, 'stand Fay 0.5 0 5.5 180 30', 'room Fay 36', 'say gamerule sendCommandFeedback true', *HOLDS(['Fay']), 'say gamerule sendCommandFeedback false', 'still built', 'roll 1')
 for shot_name, who in (('p1_room', ('Mira', 'Kai')), ('p2_room', ('Sol', 'Ren')), ('p3_room', ('Fay',))):
     shot(shot_name, 'ring', camera((0, (0, 9, 20), (0, 0, 0)), (1, (0, 9, 20), (0, 0, 0))),
-         SKY, *[f'stand {n} {RING[n][0]:.2f} 0 {RING[n][1]:.2f} 0 30' for n in who], 'wait 2', *[f'room {n} {49 if n == "Fay" else 96}' for n in who],
+         SKY, *[f'stand {n} {RING[n][0]:.2f} 0 {RING[n][1]:.2f} 0 30' for n in who], 'wait 2', *[f'room {n} {55 if n == "Fay" else 96}' for n in who],
          'say gamerule sendCommandFeedback true', *HOLDS(who), 'say gamerule sendCommandFeedback false', 'roll 1')
 
 # --- The arena

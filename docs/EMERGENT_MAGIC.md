@@ -286,6 +286,10 @@ Three laws of the [beta](BETA_PHYSICS.md) let old things meet in new ways. None 
 - **Strain** builds where heat, mana or a blow presses on one side of a block. Too much leaves cracks that stay and add up.
   Water on hot stone needs no rule of its own.
 
+Mana that flows bare and dense also throws bolts and bends space, and a circle cut into the ground at a great size carries
+more of it. See [dense and flowing mana](BETA_PHYSICS.md#dense-and-flowing-mana). Nothing there is scripted: a column with a
+storm around it is what several hundred thousand mana does on its way up.
+
 ### One mountainside or thirty scrolls
 
 Imagine a circle large enough to cover a mountainside. One section gathers

@@ -271,3 +271,5 @@ inspection. Step 3 applies only after Ian explicitly approves a NixOS gate.
 - A held opening is Teleport with a radius and a duration, no operation of its own
   (`SpatialPlan`, `SpatialOpening`). It is paid before it opens, holds nothing after its
   mana is used up, and every unit of that ends as loose mana or as height.
+- Dense mana does more only because it is dense (`ManaCascade`). Never add a rule for a column, a storm or a large circle.
+  What a carving is given equals what it sent, warmed, faded and let out, and the flow's own books balance the same way.

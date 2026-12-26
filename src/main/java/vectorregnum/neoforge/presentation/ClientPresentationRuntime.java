@@ -134,6 +134,7 @@ public final class ClientPresentationRuntime {
         // First of what is drawn over the finished level, because the others are hidden by the depth it leaves.
         NeoForge.EVENT_BUS.addListener(ClientOpenings::render);
         NeoForge.EVENT_BUS.addListener(ClientDrawnCircles::render);
+        NeoForge.EVENT_BUS.addListener(ClientFountains::render);
         NeoForge.EVENT_BUS.addListener(ClientDrawnEffects::render);
         NeoForge.EVENT_BUS.addListener(ClientPresentationRuntime::onRenderGui);
         NeoForge.EVENT_BUS.addListener(ClientPresentationRuntime::onClientLoggingOut);
@@ -223,6 +224,7 @@ public final class ClientPresentationRuntime {
         ClientDrawnCircles.register(event);
         ClientDrawnEffects.register(event);
         ClientOpenings.register(event);
+        ClientFountains.register(event);
     }
 
     public static PresentationAccessibility accessibility() { return accessibility; }
@@ -327,6 +329,7 @@ public final class ClientPresentationRuntime {
         }
         ClientCirclePreviews.tick(client);
         ClientOpenings.tick(client);
+        ClientFountains.tick(client);
         ClientJumps.tick(client);
         ClientGathering.tick(client);
         Iterator<ActiveCue> iterator = ACTIVE_CUES.iterator();
@@ -359,6 +362,8 @@ public final class ClientPresentationRuntime {
         ClientRings.clear();
         TimeFieldPayload.Near.clear();
         WellPayload.Near.clear();
+        CarvingPayload.Near.clear();
+        ClientFountains.clear();
         ClientBursts.clear();
         ClientSigns.clear();
         OptionalPresentationBackend.clear();

@@ -49,7 +49,7 @@ public final class Vm2CircleCompiler {
             "VM_HEAT", "VM_PUMP", "VM_CONDUCT", "VM_INSULATE", "VM_COLLIMATE", "VM_RADIATE", "VM_LIFT", "VM_BODY",
             "VM_AXIS", "VM_ANCHOR", "VM_FORCE", "VM_DRAG", "VM_SPIN", "VM_CAPTURE", "VM_DRIVE", "VM_THRUST",
             "VM_GRAVITY", "VM_BEAM", "VM_FIELD_RADIUS", "VM_FIELD_PROFILE", "VM_CHANNEL_WIDTH", "VM_PRESS",
-            "VM_CURRENT", "VM_DYNAMO", "VM_TEMPO", "VM_LAST");
+            "VM_CURRENT", "VM_DYNAMO", "VM_TEMPO", "VM_LAST", "VM_JET");
     private static final Set<String> CONTOUR_STYLES = Set.of("telegraph", "ward", "illusion");
 
     private Vm2CircleCompiler() {
@@ -199,6 +199,8 @@ public final class Vm2CircleCompiler {
                     ordered.get(i).coordinate(), i);
             if ((type.equals("VM_CURRENT") || type.equals("VM_DYNAMO")) && !Energy.validDischarge(energy)) return error("INVALID_DISCHARGE",
                     "Use one Current or Dynamo as the last energy step, without a condition", ordered.get(i).coordinate(), i);
+            if (type.equals("VM_JET") && !Energy.validJet(energy)) return error("INVALID_JET",
+                    "Use Jet alone, or after one Axis from 1 to 7", ordered.get(i).coordinate(), i);
             if (type.equals("VM_BODY") && !Energy.validEmptyField(energy)) return error("INVALID_EMPTY_FIELD",
                     "Body 4 selects nobody. Use Anchor and Field Radius, then end with Thrust and no other push",
                     ordered.get(i).coordinate(), i);
@@ -330,7 +332,7 @@ public final class Vm2CircleCompiler {
                 .map(Energy.Step::read)
                 .anyMatch(step -> switch (step.op()) {
                     case HEAT, PUMP, CONDUCT, INSULATE, RADIATE, LIFT, FORCE, DRAG, SPIN,
-                            CAPTURE, DRIVE, THRUST, GRAVITY, BEAM, PRESS, CURRENT, DYNAMO -> true;
+                            CAPTURE, DRIVE, THRUST, GRAVITY, BEAM, PRESS, CURRENT, DYNAMO, JET -> true;
                     default -> false;
                 });
         if (!effectBearingEnergy) return error("CONTOUR_NEEDS_ENERGY",
@@ -518,7 +520,7 @@ public final class Vm2CircleCompiler {
                     "VM_COLLIMATE", "VM_RADIATE", "VM_PULSE", "VM_LIFT", "VM_BODY", "VM_AXIS", "VM_ANCHOR", "VM_FORCE", "VM_DRAG",
                     "VM_SPIN", "VM_CAPTURE", "VM_DRIVE", "VM_THRUST", "VM_GRAVITY", "VM_BEAM", "VM_FIELD_RADIUS",
                     "VM_FIELD_PROFILE", "VM_CHANNEL_WIDTH", "VM_COUNTERFIELD", "VM_EXPOSED_LINK", "VM_MANA_COUPLING", "VM_PRESS",
-                    "VM_CURRENT", "VM_DYNAMO", "VM_TEMPO", "VM_LAST" -> {
+                    "VM_CURRENT", "VM_DYNAMO", "VM_TEMPO", "VM_LAST", "VM_JET" -> {
                 requireCount(sigil, 1);
                 var op = vectorregnum.core.physics.Energy.Op.valueOf(type.substring(3));
                 var args = java.util.Map.<String, vectorregnum.core.semantic.SemanticValue>of(

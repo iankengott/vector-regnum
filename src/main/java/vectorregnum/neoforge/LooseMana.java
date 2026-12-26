@@ -535,6 +535,7 @@ public final class LooseMana extends SavedData {
     long shaded() { return shaded; }
 
     /** Light level that loose mana gives this block, 0 when it does not shine. */
+    int glow(ServerLevel world, BlockPos pos) { return Math.max(glow(pos), ManaFountains.glow(world, pos)); }
     int glow(BlockPos pos) { return glows.getOrDefault(pos, 0); }
 
     /** Dense mana turns into light and heat by itself, wherever it came from. */

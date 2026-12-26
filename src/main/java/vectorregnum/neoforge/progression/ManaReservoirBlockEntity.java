@@ -396,6 +396,13 @@ public final class ManaReservoirBlockEntity extends BlockEntity {
     }
 
     /** Removes stored mana for a remote draw that has already been checked. */
+    /** Lets up to this much out into something that touches it. The caller has checked who may do that. */
+    public int drain(int most) {
+        int taken = Math.clamp(most, 0, stored());
+        if (taken > 0) withdraw(taken);
+        return taken;
+    }
+
     void withdraw(int amount) {
         reservoir = reservoir.withStored(stored() - amount);
         setChanged();

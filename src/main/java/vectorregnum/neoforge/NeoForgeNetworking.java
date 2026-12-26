@@ -41,6 +41,8 @@ public final class NeoForgeNetworking {
         NaturalManaHearing.register(registrar);
         vectorregnum.neoforge.presentation.TimeFieldPayload.register(registrar);
         vectorregnum.neoforge.presentation.WellPayload.register(registrar);
+        vectorregnum.neoforge.presentation.FountainPayload.register(registrar);
+        vectorregnum.neoforge.presentation.CarvingPayload.register(registrar);
         vectorregnum.neoforge.presentation.OpeningPayload.register(registrar);
         vectorregnum.neoforge.presentation.OpeningViewPayload.register(registrar);
         vectorregnum.neoforge.multiplayer.ForcedAttentionService.register(registrar);

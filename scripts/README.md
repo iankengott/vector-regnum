@@ -4,6 +4,23 @@ These scripts build and launch the active NeoForge 1.21.1 repository. The
 deprecated Fabric alpha remains reproducible in the separate
 `vector-regnum-fabric-legacy` checkout at `c7371ca`.
 
+## Main PC storage
+
+On `nixos`, keep large Vector-Regnum files on the second NVMe under
+`/mnt/storage/Vector-Regnum/`. Check `mountpoint /mnt/storage` before recording
+or restoring files. The local `README.md` and `moved.tsv` there give the exact
+paths. Back up the targets as well as the links.
+
+- Use `out/arena/` for arena edits and `visual-evidence/` for captures as usual.
+  They link to the second drive. Git and Hermes sync exclude the evidence
+  path whether it is a directory or a link.
+- Put new working footage in `/mnt/storage/Vector-Regnum/footage/<take>/`.
+  Old paths under `/tmp` can disappear on reboot. Use the secondary path
+  when saving an edit or linking to a shot.
+- Keep the test runner and packaged client workspace roots and ownership
+  markers in place. They must be real directories. Check the local inventory
+  before clearing caches. The film source clone has its own Git history.
+
 ## Main PC one-click launcher
 
 `scripts/local-play.sh` backs the executable **Play Vector-Regnum** shortcut at
@@ -559,9 +576,9 @@ Stage it again when the pack changes.
 
 ## Every alpha to a new build
 
-`scripts/hermes-alpha-chain.sh CANDIDATE.jar [alpha numbers]` makes a world with each packaged alpha and a real client,
+`scripts/hermes-alpha-chain.sh CANDIDATE.jar [alpha numbers or beta.1]` makes a world with each packaged alpha, beta 1 and a real client,
 opens it in the candidate and prints both sides' player data as `ANSWER` lines. At the end it opens the last
-world in the last alpha again, and then in the candidate. It uses the launcher that `hermes-pack-client.sh` set up,
+world in the version that made it again, and then in the candidate. It uses the launcher that `hermes-pack-client.sh` set up,
 so run that first. It needs 10 GB of free memory and the packaged JARs under
 `build/releases/`. Everything is in `run/alpha-chain` on Hermes, and logs come back to `visual-evidence/hermes-alpha-chain/`.
 
@@ -770,7 +787,7 @@ scripts/local-test.sh run python3 scripts/package-release.py --check
 
 The files are then in `~/.cache/vector-regnum-local-test/build/releases/<version>/`.
 
-`mod_version` in `gradle.properties` is `0.1.0-beta.1`, and every script reads it
+`mod_version` in `gradle.properties` is `0.1.0-beta.2`, and every script reads it
 from there. Run the full guarded sync/build and production GameTest ladder first.
 Then, on Hermes with Java 21:
 
@@ -782,7 +799,7 @@ python3 scripts/package-release.py --check
 ```
 
 The focused verifier checks English/Spanish key and format parity, translated
-manual identity/unlock parity, Field Manual v27 and its delivery counter,
+manual identity/unlock parity, Field Manual v28 and its delivery counter,
 advancement text, focused JUnit tests and resource/script syntax. Packaging
 inspects the actual production JAR metadata, resource bytes, Java sources,
 license and absence of bundled third-party runtimes. It writes binary and

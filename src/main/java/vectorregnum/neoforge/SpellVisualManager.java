@@ -297,7 +297,7 @@ public final class SpellVisualManager {
         };
     }
 
-    private static double radius(int ring, MagicCircle circle) {
+    static double radius(int ring, MagicCircle circle) {
         double step = 2.2 / Math.max(1, circle.ringCount());
         return 2.6 - ring * step;
     }

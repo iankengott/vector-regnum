@@ -3,6 +3,10 @@
 The page text and version notes for [beta 1](../ROADMAP.md#beta-1-package). Ian approved the trailer and the upload on December 25.
 Modrinth has them as version `h7ij6sDs`.
 
+[Beta 2](../ROADMAP.md#beta-2-package) keeps this page. It adds the video of
+[a wizard alone in the arena](https://youtu.be/31M8GW9gy5g) and three things to try: a wait between two effects, a jump that is
+held open, and a circle cut into the ground. Its texts are in `out/modrinth/0.1.0-beta.2/listing/`.
+
 ## Emergent things to discover
 
 None of these is a recipe or a scripted trick. They follow from the same rules your spells obey.

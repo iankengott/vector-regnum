@@ -1,0 +1,188 @@
+size 1280 720
+players 2
+# A carving empties its vaults upward through sand, and a jump is held open.
+# Run it again with VR_SCENE_VEIL=0. Then the first two parts are enough.
+server function scene:build
+wait .5
+server function scene:room
+wait 1
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+use
+wait .25
+server data get entity Dev "neoforge:attachments"."vector_regnum:mana_capacity"
+server function scene:build
+wait .5
+server function scene:carve
+wait .8
+server function scene:cut
+wait .5
+server function scene:ready
+wait 1
+shot full-carving
+wait .5
+use
+wait 2.7
+mate shot full-column
+shot full-column-near
+wait 1
+mate shot full-column-later
+use
+wait 2
+server function scene:build
+wait .5
+server function scene:opening
+wait 1
+server function scene:door
+wait 1
+mate shot full-door-begins
+wait 17
+mate shot full-door
+shot full-door-near
+wait 6
+# Reduced motion and photosensitive
+mate key o
+key o
+wait 1
+mate point 794 336
+mate attack
+wait .3
+point 794 336
+attack
+wait .3
+mate point 486 388
+mate attack
+wait .3
+point 486 388
+attack
+wait .3
+mate key Escape
+key Escape
+wait .5
+server function scene:build
+wait .5
+server function scene:carve
+wait .8
+server function scene:cut
+wait .5
+server function scene:ready
+wait 1
+shot calm-carving
+wait .5
+use
+wait 2.7
+mate shot calm-column
+shot calm-column-near
+wait 1
+mate shot calm-column-later
+use
+wait 2
+server function scene:build
+wait .5
+server function scene:opening
+wait 1
+server function scene:door
+wait 1
+mate shot calm-door-begins
+wait 17
+mate shot calm-door
+shot calm-door-near
+wait 6
+# The least quality
+mate key o
+key o
+wait 1
+mate point 486 180
+mate attack
+wait .3
+point 486 180
+attack
+wait .3
+mate key Escape
+key Escape
+wait .5
+server function scene:build
+wait .5
+server function scene:carve
+wait .8
+server function scene:cut
+wait .5
+server function scene:ready
+wait 1
+shot least-carving
+wait .5
+use
+wait 2.7
+mate shot least-column
+shot least-column-near
+wait 1
+mate shot least-column-later
+use
+wait 2
+server function scene:build
+wait .5
+server function scene:opening
+wait 1
+server function scene:door
+wait 1
+mate shot least-door-begins
+wait 17
+mate shot least-door
+shot least-door-near
+wait 6

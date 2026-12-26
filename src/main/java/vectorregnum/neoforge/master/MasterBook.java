@@ -1009,6 +1009,10 @@ public final class MasterBook {
             case CURRENT -> "Turn this much mana into a current through the aimed solid block, one for one. It takes every way "
                     + "to the ground at once and leaves heat, harm or a redstone signal in what it passes. With no way to the "
                     + "ground all of it comes loose. The last energy step, without a condition. See Materials / electric current.";
+            case JET -> "Send this much mana out bare, one for one. It shines, and drags along what stands in it. Packed "
+                    + "tightly it also throws sparks and in the end bends space. Alone it follows your aim, or goes up from "
+                    + "a placed circle. One Axis from 1 to 7 may come before it. Cut into the ground at a great size with "
+                    + "/vectorregnum circle carve, it sends off all that is poured into its rim. See Materials / great carvings.";
             case DYNAMO -> "Let up to this much surplus heat of the aimed solid block drive a current, as with Drive and Lift: "
                     + "hotter blocks give more work for the same heat, and the rest runs down to the surroundings. Uses no heat "
                     + "when there is no way to the ground. The last energy step, without a condition. See Materials / electric current.";
@@ -1143,6 +1147,14 @@ public final class MasterBook {
                         .map(k -> k.name().toLowerCase(java.util.Locale.ROOT) + " " + java.math.BigDecimal.valueOf(k.at(Energy.AMBIENT, false)).stripTrailingZeros().toPlainString())
                         .collect(java.util.stream.Collectors.joining(", ")), vectorregnum.core.physics.Conductance.WATER,
                 vectorregnum.core.physics.Circuit.MAX_PARTS, vectorregnum.neoforge.ElectricCurrent.MAX_BODIES, vectorregnum.neoforge.ElectricCurrent.MAX_SIGNALS)));
+        pages.add(new Page("Materials / great carvings", """
+                A circle placed on the ground can be cut into it at any size from %d to %d blocks around the middle. Aim at an engraved circle that holds a spell and use /vectorregnum circle carve with the radius. Cutting takes an eighth of the bonds in every block a line runs through. The grooves lie in the tops of the blocks beneath the circle, and sand or gravel may cover them. A circle twice as large lets twice as much mana through its rim, for any spell, at half the resistance. Where the ground under a line is gone, one part in 32 escapes at each gap.
+
+                VM_AXIS 2, VM_JET 1, EXECUTE only tells mana which way to go. Touch the rim of such a carving with anything but a block in your hand. That opens it, and touching it again or walking away shuts it. Every mana store that touches the rim empties through it, the faster the fuller it is, and you give what your hand can carry. A wide carving takes a while to open fully.
+
+                The rest is what much mana does by itself. It drags along whatever stands in it, first the sand on the grooves. Flowing one way it draws together, and dense mana burns: half light, half heat. From about %.0f mana in a block it strips charges off and throws bolts, and near %.0f it bends space, which draws in all around it. Mana of one channel does this best. Mixed mana acts as if it were thinner. All of it comes out of what was poured in, and what is left comes loose far above. You are not spared if you stand in it.
+                """.formatted(vectorregnum.core.casting.Carving.LEAST, vectorregnum.core.casting.Carving.MOST,
+                vectorregnum.core.physics.ManaCascade.CHARGE, vectorregnum.core.physics.ManaCascade.SPACE)));
         pages.add(new Page("Materials / local time", """
                 VM_ANCHOR 1, VM_FIELD_RADIUS 3, VM_TEMPO 50, VM_LAST 200, EXECUTE holds a sphere of three blocks at half the ordinary rate for ten seconds. Exactly these four energy steps in this order, and no other.
 

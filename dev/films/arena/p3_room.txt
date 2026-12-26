@@ -5,7 +5,7 @@ ready
 say time set 12400
 stand Fay 0.50 0 -6.50 0 30
 wait 2
-room Fay 49
+room Fay 55
 say gamerule sendCommandFeedback true
 as Fay vectorregnum mana
 say gamerule sendCommandFeedback false

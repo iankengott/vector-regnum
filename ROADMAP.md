@@ -2,7 +2,8 @@
 
 See [AGENTS.md](AGENTS.md) for contributor guidance and [development checks](docs/DEVELOPMENT_CHECKS.md) for verification and regression rules.
 
-**Resuming development?** Read [Ian's December 22 decisions](#ians-decisions-2026-12-22), the [December 22 verification](#december-22-verification) and the [December 20 handoff](#december-20-handoff) first, then the [numbered queue](#next-priorities-canonical-order). The [active-effect](#priority-31-active-effect-restart-2026-12-20), [relay](#priority-31-relay-restart-2026-12-20) and [tablet](#priority-31-tablet-restart-2026-12-20) restarts pass. Remaining priority 31 work is a genuine multiplayer save and human players. [Mana thread](#mana-thread) now repairs tablets. The Admin House beacon and operator checks passed on Hermes. Opus integration and live placement remain open alongside priority 32.
+**Resuming development?** Start with the unchecked items in [Elements and forces as physics](#elements-and-forces-as-physics-started-2026-12-25), the current work. Healing and lures come next.
+For background, read [Ian's December 22 decisions](#ians-decisions-2026-12-22), the [December 22 verification](#december-22-verification) and the [December 20 handoff](#december-20-handoff) first, then the [numbered queue](#next-priorities-canonical-order). The [active-effect](#priority-31-active-effect-restart-2026-12-20), [relay](#priority-31-relay-restart-2026-12-20) and [tablet](#priority-31-tablet-restart-2026-12-20) restarts pass. Remaining priority 31 work is a genuine multiplayer save and human players. [Mana thread](#mana-thread) now repairs tablets. The Admin House beacon and operator checks passed on Hermes. Opus integration and live placement remain open alongside priority 32.
 
 > **Platform transition:** priorities 1–19 describe the verified but deprecated
 > Fabric 1.21.1 alpha. NeoForge 1.21.1 is now the active target. Priority 20
@@ -13,11 +14,44 @@ The priorities 1–10 milestone is implemented as a playable alpha. A checked it
 means its first coherent end-to-end pass exists; it does not mean final balance,
 art, UX, or production hardening is complete.
 
+## Beta 2 package
+
+Beta 2 is beta 1 plus [effects that share a circle, held openings and driven landings](#toward-beta-2),
+[elements and forces as physics](#elements-and-forces-as-physics-started-2026-12-25), and the Jet sigil with
+[great carvings](docs/BETA_PHYSICS.md#dense-and-flowing-mana) from the arena film. Ian asked on December 26 for the upload to
+Modrinth and the push to GitHub. The project stays unlisted.
+
+- Use `build/releases/0.1.0-beta.2/vector-regnum-0.1.0-beta.2.jar` only. SHA-256
+  `60d178073f31955c0c3cf04d82c6ff1f13b8116f5759abebc1a3fed8d9929d5f`, 7,138,767 bytes. Builds on Hermes and on NixOS gave the
+  same bytes, and the archive audit found nothing.
+- Its source passed 1,180 Java tests and all 722 GameTests on Hermes on December 26. All ten restart checks and the Regnum
+  Progression trial passed there on the same source, except for how two effects are drawn without the shaders.
+- [x] **Great carvings and Jet.** Moved from the film copy into the main mod on December 26. The first joint run failed one
+  GameTest. The bent space of the column had hurled a body back down, and its landing broke the ground under the grooves. That
+  is the law of driven landings, so the test now allows for it.
+- Scene `dev/scenes/priority33-great-carving` shows the column, a carving and a held opening on NixOS with Veil at full
+  effects, with reduced motion and photosensitive mode, at the least quality, and without Veil. Before that check the column
+  could hardly be seen at the least quality or without Veil. It is now a plain beam with bolts there, and an idle carving
+  shows some motes on its rings.
+- Worlds made with each packaged alpha from 2 to 8 and with beta 1 opened in this JAR with a real client on Hermes. Player data,
+  circles, crystals, stored mana and items came through, and the old circle still cast. The step back to beta 1 and forward
+  again kept them too. Logs: `visual-evidence/hermes-alpha-chain/`.
+- The Regnum pack's server started with this JAR on Hermes. The run stopped while the client was loading, because less than 3 GB
+  of memory was left there. So the look inside the pack, with a cast and a restart, is still open for beta 2.
+- Not run: a real multiplayer save.
+
 ## Toward beta 2
 
-Committed locally on December 25, not pushed. Ian asked for a second video on December 25: a wizard alone in an arena, one huge spell
-against a giant, then a ring of casters who open a way to somewhere far off. He plans to publish it with a beta 2
-and has approved the local commit, but no push or upload yet.
+**Carving check, December 26, 04:51 EST.** On Hermes all 722 required GameTests passed, including the four carving tests.
+The ground broke at tick 57. The tablet recorded 13 gaps and 1,603.10 mana escaped. All 40 sand-covered positions cleared.
+The conservation check samples the running flow at tick 80. It does not check settlement of fractional heat at shutdown.
+Log extract and source hashes are in `visual-evidence/hermes-carving-20261226-0451/results.txt`. The scene was
+checked in a client the same day, see [Beta 2 package](#beta-2-package).
+
+On December 26 the main PC moved footage, arena edits, visual evidence and large caches to the [second NVMe](scripts/README.md#main-pc-storage). The original paths still work. Use the storage guide for new recordings and recovery.
+
+The work that led to [beta 2](#beta-2-package). Ian asked for a second video on December 25: a wizard alone in an arena, one
+huge spell against a giant, then a ring of casters who open a way to somewhere far off.
 
 - **Effects share a circle.** The rule against it is gone. See [several effects in one circle](docs/EMERGENT_MAGIC.md#rebuilding-a-library-design).
 - **Held openings.** Teleport over an area, held for a time, is a portal. See [the law](docs/EMERGENT_MAGIC.md#a-held-opening).
@@ -27,8 +61,8 @@ and has approved the local commit, but no push or upload yet.
   Width, brightness and speed come from the real flow.
 - **Jumps without a slide.** Other players see a jumper stand at the far end at once. `ClientJumps` came in the second local commit.
 - On Hermes the unit tests and all 683 GameTests pass on a copy of this source without the element work below, jumps
-  included. The ten restart checks passed on NixOS before the streams and the jumps. The opening and the streams have not
-  been looked at without Veil or with reduced effects.
+  included. The ten restart checks passed on NixOS before the streams and the jumps. The opening was looked at without
+  Veil and with reduced effects on December 26.
 - The previous arena cut is saved at `out/arena/arena.mp4`, 99 seconds, no words, filmed on NixOS on December 25 after Astra's
   review of the first (`out/arena/v1/`). Every cast, price, crash and crossing in it is real. The arena, the 500-health
   giant and the mana supply are set up by commands, and the wizard cannot be hurt in the fight.
@@ -37,7 +71,24 @@ and has approved the local commit, but no push or upload yet.
   In the wide take Fay moved 23 blocks and one vault fell from 8,000 to 2,864 mana. Commands stocked the vaults,
   protected Fay and slowed the Warden for five seconds after the jump. The original portal sequence follows.
   The isolated film build passed 714 GameTests on Hermes. Its source is in `out/arena/rise/film-source.tar.gz`,
-  separate from the shared checkout. Integration, combined testing and Ian’s review remain open.
+  separate from the shared checkout. It was integrated on December 26.
+- **Arena cut 4, December 25.** `out/arena/chains/arena-chains.mp4` replaces the temporary slowing effect with
+  four chains. In the NixOS wide shot the Warden settled within 0.13 blocks of the center, about 16 blocks from Fay.
+  Film commands move the Warden and draw the links. The carving still sends mana upward. The isolated build is unchanged.
+  OpenCV stabilization reduced measured background jitter in all 24 shots. The remix softens the surge and walk-out,
+  applies peak repair and keeps the chains audible. Listening review remains open. Source, cut list, server logs,
+  `remix.py`, `stabilize.py` and the shot comparison are in `out/arena/chains/`.
+- **Arena cut 5, December 25.** `out/arena/scrolls/arena-scrolls.mp4` runs 123 seconds. Fay builds the spell
+  outside the gate. First-person and exterior shots alternate in the slower fight. A second prepared scroll carries
+  Fay across the column. In three NixOS takes the server recorded Z moving from −158.5 to −135.5.
+  The film setup clears staff mode and refills mana before the second cast. The group crossing is unchanged.
+  The new mix measured −14.6 LUFS, with a −2.0 dB true peak. Listening review remains open. The film source,
+  cue sheet, edit and capture logs are alongside the export. The shared mod code did not change.
+- **Arena cut 6, December 26.** `out/arena/sigils/arena-sigils.mp4` runs 128 seconds, filmed on NixOS. Both opening pages are
+  now packed with sigils, 107 for the carving and 101 for the scroll, and the carved floor is the same page. The second scroll
+  leads to a named place 30 blocks from the column, outside its lightning (20) and heat (24). Fay is in creative mode
+  while the column burns, and the refills and chains are commands. Source: `film-source.tar.gz` beside the video.
+  The overview thread reports it public on Ian's YouTube since December 26, at Ian's request: https://youtu.be/31M8GW9gy5g.
 
 ## Elements and forces as physics (started 2026-12-25)
 
@@ -45,7 +96,7 @@ Started in the same local commit as the beta 2 work. `out/snapshots/beta2-source
 Ian's words are in [the design](docs/EMERGENT_MAGIC.md#elements-as-physics).
 
 The first part is `ee3df07`. The rest, from time carried by a strike to affinity from bands, is in the local commit after it.
-Ian approved both commits on December 25, but no push. On NixOS the source of the second passed all 1,171 Java tests, all 718
+Both went to GitHub with beta 2. On NixOS the source of the second passed all 1,171 Java tests, all 718
 GameTests, all ten restart checks and the wells scene, and all 718 GameTests on Hermes as well.
 
 - [x] **Real forces for Slow, Featherfall and Lift.** `BodyForce` is the law, `SpellForces` applies it on the server and on
@@ -339,6 +390,7 @@ When choosing new work, take the first unfinished item in this list unless Ian
 explicitly reprioritizes it. The detailed sections below describe the broader
 acceptance scope.
 
+- [ ] **Elements and forces as physics.** Current work, ahead of the rest of this list. The open items are in [their section](#elements-and-forces-as-physics-started-2026-12-25).
 - [ ] **Admin House (on the live server, not yet visited).** Ian chose T3 Code with Opus and placement beside spawn
   at the next empty-server maintenance window after a copied-world trial.
   - [x] **Beacon and approvals.** The protected cyan beam and current-operator checks passed on Hermes.

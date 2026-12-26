@@ -157,7 +157,8 @@ public final class Energy {
         CURRENT(256, "Send this much mana through the aimed block as electric current, down to the ground. Place last"),
         DYNAMO(256, "Let up to this much surplus heat drive a current out of the aimed block. Hotter blocks give more for the same heat. Place last"),
         TEMPO(LocalTime.FASTEST_PERCENT, "After Field Radius, set how fast time runs inside, in percent. 25 is a quarter, 100 is ordinary, 400 is four times"),
-        LAST(LocalTime.MAX_TICKS, "After Tempo, hold it for this many ticks");
+        LAST(LocalTime.MAX_TICKS, "After Tempo, hold it for this many ticks"),
+        JET(256, "Send this much mana out bare, along your aim or upward from the ground. Axis may come before it");
 
         /** Runs through whatever conducts, after everything else. */
         public boolean discharge() { return this == CURRENT || this == DYNAMO; }
@@ -170,7 +171,7 @@ public final class Energy {
             };
         }
         public boolean thermal() {
-            return this != BEAM && this != PRESS && this != COUNTERFIELD && (!motion() || this == CAPTURE || this == DRIVE);
+            return this != BEAM && this != PRESS && this != JET && this != COUNTERFIELD && (!motion() || this == CAPTURE || this == DRIVE);
         }
 
         public final int max;
@@ -180,7 +181,7 @@ public final class Energy {
         /** The energy this operation puts out, in mana. No discount can take the price below it. */
         public double energy(int amount) {
             return switch (this) {
-                case HEAT, FORCE, BEAM, PRESS, CURRENT -> amount;
+                case HEAT, FORCE, BEAM, PRESS, CURRENT, JET -> amount;
                 case GRAVITY, THRUST -> 3 * amount;
                 case COUNTERFIELD -> 16 + 2 * amount;
                 case PUMP -> pumpWork(amount);
@@ -242,6 +243,12 @@ public final class Energy {
             conditional = op == Op.ABOVE || op == Op.BELOW;
         }
         return false;
+    }
+
+    /** A jet is a spell of its own. Only the way it goes may come before it. */
+    public static boolean validJet(List<Step> steps) {
+        if (steps.stream().noneMatch(s -> s.op == Op.JET)) return true;
+        return steps.getLast().op == Op.JET && (steps.size() == 1 || steps.size() == 2 && steps.getFirst().op == Op.AXIS && steps.getFirst().amount <= 7);
     }
 
     /** A discharge comes last and unguarded. It runs through the heat the other steps left. */

@@ -12,6 +12,8 @@
         { "name": "Load", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "Motion", "type": "float", "count": 1, "values": [ 1.0 ] },
         { "name": "Flash", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Tint", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 0.0 ] },
+        { "name": "Flow", "type": "float", "count": 1, "values": [ 1.0 ] },
         { "name": "Fade", "type": "float", "count": 1, "values": [ 1.0 ] },
         { "name": "Page", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 1.0 ] },
         { "name": "PageRight", "type": "float", "count": 3, "values": [ 1.0, 0.0, 0.0 ] },

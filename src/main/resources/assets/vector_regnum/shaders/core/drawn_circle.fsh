@@ -9,6 +9,8 @@ uniform float Time;
 uniform float Load;
 uniform float Motion;
 uniform float Flash;
+uniform vec4 Tint;        // light of what flows in a groove, and how much of it there is
+uniform float Flow;       // 0: a groove with nothing in it, which is only dark
 uniform float Fade;
 uniform vec4 Page;      // light of the page, and the radius of its rim
 uniform vec3 PageRight;
@@ -60,7 +62,7 @@ void main() {
     vec4 a = texelFetch(Prims, ivec2(2, part), 0);
     vec4 b = texelFetch(Prims, ivec2(3, part), 0);
     int kind = int(head.x + 0.5);
-    vec3 color = tone.rgb;
+    vec3 color = mix(tone.rgb, Tint.rgb, Tint.a);
     float light = tone.a;
     vec2 p = at.xy;
 
@@ -204,6 +206,7 @@ void main() {
         float thick = (0.05 + 0.5 * pow(far, 5.0) + 0.75 * smoothstep(0.18, 0.5, cloud) * (0.25 + 0.75 * far * far)) * (1.0 - smoothstep(0.985, 1.0, far));
         result = lit(color, 0.42 * thick * light, 0.3 * thick) * smoothstep(0.0, 1.0, drawn);
     }
+    result.rgb *= Flow;
     result *= Fade;
     if (max(max(result.r, result.g), max(result.b, result.a)) < 0.003) discard;
     fragColor = result;

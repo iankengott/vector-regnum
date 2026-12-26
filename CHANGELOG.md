@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.2
 
+The second beta. Several effects can share a circle, jumps can be held open as portals, and elements act by physics.
+
+- The new Jet sigil sends mana out bare, along your aim or up from a placed circle. It shines and drags along what stands in
+  it. Dense mana also throws bolts, and at the densest it bends space.
+- A circle placed on the ground can be cut into it up to 49 blocks wide with `/vectorregnum circle carve <3 to 24>`. A wider
+  circle lets more mana through. Cut a Jet circle, let mana stores touch its rim, and touch the rim to let it all out.
 - Any effects can share a circle now. They act in the order you draw them. If the first one cannot act you get
   everything back. After that, an effect that finds nothing misses: you pay for it, and its mana gets loose.
 - Waits work between effects, so one spell can strike, wait and strike again.
