@@ -143,6 +143,7 @@ Added late on December 24 with the [beta laws](BETA_PHYSICS.md). Tests check eac
 | A field with its own rate of time | paid in advance for the whole time | loose mana where it was done. Speeds inside stay what they were, so no motion is made |
 | A void well | the strike's energy opens it | that energy, and all the mana and life that flowed in, is loose mana there when it shuts |
 | A patch of dark | the strike's energy, which comes loose at 0.5 mana a second and keeps it open | what it soaked up goes into the ground as heat, in a burst into bodies too, the rest is loose |
+| A strike of time | the strike's energy, a hundredth of the rest in each tick | loose mana there, and strain in whoever stands across the rim |
 | A gravity well | the strike's energy | motion of what it draws in. The rest is loose mana as space relaxes |
 | Strain at the rim of a time field | a part of the field's own price | heat in a player, harm to others. What a full body cannot take is loose mana |
 | A driven landing | motion beyond what falling that far gives | half harms the body, half breaks the ground, and it was paid for as motion |

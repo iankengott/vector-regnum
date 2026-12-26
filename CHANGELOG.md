@@ -7,6 +7,7 @@
 - Waits work between effects, so one spell can strike, wait and strike again.
 - You can hold a jump open. Set Radius before Teleport spreads it over an area, and Set Duration as well keeps it
   open as a portal that anyone and anything can walk through, both ways. It is paid in advance, and a split ritual can share the price.
+- When someone else jumps, you see them leave one door and stand in the other. They no longer slide across in between.
 - The new sigil At Place names the coordinates a jump leads to, at any distance in the same world.
 - One person can give a ritual up to 1,000,000 mana. It was 5,000.
 - A body that a spell drives into the ground dents it. What it has beyond an ordinary fall goes half into the body and
@@ -20,9 +21,15 @@
   protects your health. When the hole shuts, everything it took lies loose there.
 - Space no longer hits. It opens a gravity well that pulls in everything near it, you included.
 - Dark no longer hits. It opens a patch that hides what is inside, cools hot blocks and puts out burning creatures. What it
-  soaked up comes back as heat when it ends.
+  soaked up comes back as heat when it ends. Ordinary fire goes out in it too but gives no energy.
+- Time no longer hits. It slows the place where it lands for some seconds.
+- Gravity wells bend the way of thrown spells. Lamps and beams of mana feed a patch of dark.
 - Fields of time work best on things. People resist them, the more so the more mana they hold and carry. Standing half
   inside one hurts.
+- How well two elements go together now follows from how much their bands of mana overlap. Values lie anywhere from 25 to
+  100 percent. Neighbours such as fire and air, or nature and earth, go well together. Some pairs changed noticeably.
+- Players still keep the element they were born with. Operators can change it with `/vectorregnum mana nature <player> <element>`.
+- A thrown spell that is broken off on its way lets go of the mana it carried. It used to be lost.
 - You get the new manual, version 28, when you join.
 
 ## 0.1.0-beta.1

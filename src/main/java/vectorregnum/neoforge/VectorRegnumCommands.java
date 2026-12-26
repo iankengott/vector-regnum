@@ -78,6 +78,11 @@ public final class VectorRegnumCommands {
                     .executes(context -> attune(context.getSource(), affinity)));
         }
         mana.then(attune);
+        // Players are born with their element. Only whoever runs the server may change it.
+        var nature = Commands.argument("player", EntityArgument.player());
+        for (var element : vectorregnum.core.Element.values()) if (element.isNatural())
+            nature.then(Commands.literal(element.id()).executes(context -> nature(context.getSource(), EntityArgument.getPlayer(context, "player"), element)));
+        mana.then(Commands.literal("nature").requires(source -> source.hasPermission(2)).then(nature));
         root.then(mana);
         root.then(Commands.literal("effect")
                 .executes(context -> effectStatus(context.getSource()))
@@ -547,6 +552,13 @@ public final class VectorRegnumCommands {
         player.getInventory().placeItemBackInInventory(new ItemStack(ProgressionContent.manaCrystalShard(), 8));
         player.sendSystemMessage(Component.literal("Received an immovable source node and 8 capacity shards")
                 .withStyle(ChatFormatting.GOLD), false);
+        return 1;
+    }
+
+    private static int nature(CommandSourceStack source, ServerPlayer player, vectorregnum.core.Element element) {
+        ManaData.setNaturalElement(player, element);
+        source.sendSuccess(() -> Component.translatable("message.vector_regnum.nature.set", player.getDisplayName(),
+                Component.translatable("message.vector_regnum.element_word." + element.id())), true);
         return 1;
     }
 

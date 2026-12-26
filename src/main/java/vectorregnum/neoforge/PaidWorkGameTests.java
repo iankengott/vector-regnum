@@ -42,8 +42,9 @@ public final class PaidWorkGameTests {
             var state = t.getBlockState(WALL.west());
             t.assertTrue(state.is(TemporarySpellContent.mageLight()), "a lamp: " + state);
             t.assertValueEqual(state.getValue(MageLightBlock.LEVEL), ManaLight.lamp(power), "its level");
-            // A spell of no element is half lost on every caster. The rest is the light and the working around it.
-            double working = trial.price / 2 - SemanticCostModel.light(power, 1200);
+            // Part of a spell of no element is lost on every caster. The rest is the light and the working around it.
+            double working = trial.price * vectorregnum.core.ElementalAffinityMatrix.canonical().efficiency(
+                    ManaData.naturalElement(trial.player), vectorregnum.core.Element.ARCANE) - SemanticCostModel.light(power, 1200);
             t.assertTrue(working > 0 && working < 20, "the price covers the light and little more: " + trial.price);
             t.assertTrue(trial.spilled() < .5, "nothing spilled: " + trial.spilled());
         });

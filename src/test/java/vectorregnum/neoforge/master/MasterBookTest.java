@@ -192,7 +192,7 @@ class MasterBookTest {
         var law = pages.stream().filter(page -> page.title().equals("Combat / the strike law")).findFirst().orElseThrow().body();
         assertTrue(law.contains("6 P^2") && law.contains("2.56 mana") && law.contains("1.92 mana a second") && law.contains("not refunded"));
         var table = pages.stream().filter(page -> page.title().equals("Combat / what each element does")).findFirst().orElseThrow().body();
-        var places = pages.stream().filter(page -> page.title().equals("Combat / void, space and dark")).findFirst().orElseThrow().body();
+        var places = pages.stream().filter(page -> page.title().equals("Combat / elements that change a place")).findFirst().orElseThrow().body();
         for (var element : vectorregnum.core.Element.values())
             if (vectorregnum.neoforge.SpellWell.opens(element)) assertTrue(places.toLowerCase(java.util.Locale.ROOT).contains(element.name().toLowerCase(java.util.Locale.ROOT)), element.name());
             else assertEquals(1, table.lines().filter(line -> line.toLowerCase(java.util.Locale.ROOT).startsWith(element.name().toLowerCase(java.util.Locale.ROOT) + ": ")).count(), element.name());

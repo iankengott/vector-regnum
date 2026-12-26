@@ -81,18 +81,18 @@ public final class FreshSurvivalFieldworkGameTests {
     }
 
     @GameTest(template = "empty", batch = "survival_spatial_supply", timeoutTicks = 400)
-    public void linkedNodeCoversOneBlockJumpUpkeepShortfall(GameTestHelper test) {
-        checkJumpSupply(test, 1, JumpCase.LINKED);
+    public void linkedNodeCoversOneBlockJumpShortfall(GameTestHelper test) {
+        checkJumpSupply(test, 1, JumpCase.LINKED, Element.SPACE);
     }
 
     @GameTest(template = "empty", batch = "survival_spatial_supply", timeoutTicks = 400)
     public void lastLinkedChargeFundsJumpThroughWindup(GameTestHelper test) {
-        checkJumpSupply(test, 1, JumpCase.LAST_CHARGE);
+        checkJumpSupply(test, 1, JumpCase.LAST_CHARGE, Element.SPACE);
     }
 
     @GameTest(template = "empty", batch = "survival_spatial_supply", timeoutTicks = 400)
     public void blockedJumpSpillsInsteadOfReturningToCaster(GameTestHelper test) {
-        checkJumpSupply(test, 1, JumpCase.BLOCKED);
+        checkJumpSupply(test, 1, JumpCase.BLOCKED, Element.SPACE);
     }
 
     @GameTest(template = "empty", batch = "survival_spatial_elements", timeoutTicks = 400)
@@ -319,8 +319,8 @@ public final class FreshSurvivalFieldworkGameTests {
                 if (survey) {
                     test.assertTrue(supplied < price, "direct draws alone cannot fund the quote: " + quote);
                 } else {
-                    test.assertTrue(supplied >= quote.mana() && supplied < price,
-                            "only the prepaid upkeep pushes this jump over the reserve");
+                    test.assertTrue(supplied < price && price - supplied <= 9,
+                            "only one weak remote charge is missing: " + quote);
                 }
                 offer = ManaDrawRules.offeredMana(ManaCrystalNodeBlock.MANA_PER_CHARGE,
                         f.player.position().distanceTo(Vec3.atCenterOf(last)), ManaAffinity.ARCANE,
@@ -422,13 +422,13 @@ public final class FreshSurvivalFieldworkGameTests {
     }
 
     @GameTest(template = "empty", batch = "survival_spatial_remote", timeoutTicks = 400)
-    public void fiveLinkedChargesFundOneBlockJumpAsLightning(GameTestHelper test) {
-        checkRemoteCharges(test, Element.LIGHTNING, 5, false);
+    public void sixLinkedChargesFundOneBlockJumpAsLightning(GameTestHelper test) {
+        checkRemoteCharges(test, Element.LIGHTNING, 6, false);
     }
 
     @GameTest(template = "empty", batch = "survival_spatial_remote", timeoutTicks = 400)
     public void oneLinkedChargeShortRefusesOneBlockJumpAsLightning(GameTestHelper test) {
-        checkRemoteCharges(test, Element.LIGHTNING, 5, true);
+        checkRemoteCharges(test, Element.LIGHTNING, 6, true);
     }
 
     @GameTest(template = "empty", batch = "survival_spatial_remote", timeoutTicks = 400)

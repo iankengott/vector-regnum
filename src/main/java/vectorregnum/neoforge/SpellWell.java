@@ -40,7 +40,7 @@ public abstract class SpellWell {
     private static final double TOLD = 64;
     /** A smaller change of time than one in a hundred is left out. */
     private static final double SLOWS = -.01;
-    private static final Set<Element> KINDS = EnumSet.of(Element.VOID, Element.SPACE, Element.DARK);
+    private static final Set<Element> KINDS = EnumSet.of(Element.VOID, Element.SPACE, Element.DARK, Element.TIME);
     private static final List<SpellWell> ACTIVE = new ArrayList<>();
 
     private final long id = ServerTraces.nextInstanceId();
@@ -51,6 +51,8 @@ public abstract class SpellWell {
     long inside;
     private int age;
     private boolean over;
+    /** What was in it when clients were last told. */
+    private long told;
 
     SpellWell(ServerPlayer owner, Vec3 centre, long inside) {
         this.owner = owner;
@@ -88,6 +90,8 @@ public abstract class SpellWell {
         };
     }
 
+    static boolean room(ServerPlayer owner, Element element, int more) { return element == Element.TIME ? TimeField.room(owner, more) : room(owner, more); }
+
     static boolean room(ServerPlayer owner, int more) {
         var payer = RelayOperator.principal(owner);
         return ACTIVE.stream().filter(one -> one.world == owner.serverLevel()).count() + more <= MAX_PER_WORLD
@@ -98,10 +102,14 @@ public abstract class SpellWell {
     static void open(ServerPlayer owner, Element element, List<Vec3> places, double energy) {
         if (places.isEmpty()) return;
         long all = LooseManaPockets.quanta(energy);
-        boolean room = room(owner, places.size());
+        boolean room = room(owner, element, places.size());
         for (int i = 0; i < places.size(); i++) {
             long share = all / places.size() + (i < all % places.size() ? 1 : 0);
             if (share == 0) continue;
+            if (element == Element.TIME) {
+                TimeField.burst(owner, places.get(i), share);
+                continue;
+            }
             var well = of(element, owner, places.get(i), share);
             if (!room || !well.valid()) {
                 well.close();
@@ -114,13 +122,14 @@ public abstract class SpellWell {
         SoundEvent sound = switch (element) {
             case VOID -> SoundEvents.SCULK_CATALYST_BLOOM;
             case DARK -> SoundEvents.BEACON_DEACTIVATE;
+            case TIME -> SoundEvents.BELL_RESONATE;
             default -> SoundEvents.BEACON_ACTIVATE;
         };
         ServerTraces.sound(owner, sound, Strike.loudness(energy), .6F);
     }
 
     private boolean valid() {
-        return owner.isAlive() && !owner.isRemoved() && !owner.isSpectator() && owner.serverLevel() == world
+        return SpellCasters.isCurrent(owner) && owner.isAlive() && !owner.isRemoved() && !owner.isSpectator() && owner.serverLevel() == world
                 && world.isLoaded(BlockPos.containing(centre));
     }
 
@@ -131,8 +140,14 @@ public abstract class SpellWell {
         age++;
         Reserve.of(world).setDirty();
         boolean on = inside > 0 && left(age) > 0;
-        if (on && age % WellPayload.REFRESH == 0) tell();
+        if (on && (age % WellPayload.REFRESH == 0 || Math.abs(inside - told) > told / 10)) tell();
         return on;
+    }
+
+    /** Takes in what it won from somebody. If that ended the well, it comes loose at once. */
+    final void gain(long quanta) {
+        inside += quanta;
+        if (over) letGo(quanta);
     }
 
     /** Lets this much go where it is. */
@@ -153,6 +168,7 @@ public abstract class SpellWell {
     }
 
     private void tell() {
+        told = inside;
         float radius = (float) Math.clamp(radius(), .01, WellPayload.MAX_RADIUS), depth = (float) Math.clamp(depth(), 0, 1);
         for (var viewer : world.players())
             if (viewer.position().closerThan(centre, TOLD) && SpellCasters.receives(viewer, WellPayload.TYPE)) PacketDistributor.sendToPlayer(viewer,
@@ -164,7 +180,8 @@ public abstract class SpellWell {
 
     private static void endIf(Predicate<SpellWell> end) {
         var ended = new ArrayList<SpellWell>();
-        ACTIVE.removeIf(one -> end.test(one) && ended.add(one));
+        // A body that is hurt may end or open others meanwhile.
+        for (var one : List.copyOf(ACTIVE)) if (ACTIVE.contains(one) && end.test(one) && ACTIVE.remove(one)) ended.add(one);
         ended.forEach(SpellWell::close);
     }
 

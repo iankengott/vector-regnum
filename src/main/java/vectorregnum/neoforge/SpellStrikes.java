@@ -1,6 +1,7 @@
 package vectorregnum.neoforge;
 
 import java.util.Collection;
+import java.util.List;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -53,9 +54,44 @@ final class SpellStrikes {
             target.invulnerableTime = 0;
             target.hurt(caster.serverLevel().damageSources().magic(), (float) (now / Strike.HEALTH));
         }
-        if (burning > 0 && !target.fireImmune()) target.setRemainingFireTicks(burning * 20 + Math.max(AFTER, target.getRemainingFireTicks()));
+        if (burning > 0 && !target.fireImmune()) burn(target, burning);
         if (held > 0) chill(target, held);
         if (hit.speed() > 1e-3 && way.lengthSqr() > 1e-9) BodyMotion.add(target, way.normalize().scale(hit.speed()));
+    }
+
+    /** @param paid ticks of fire on a body that spells have paid for and that still burn @param seen all its ticks of fire when that was counted */
+    private record PaidFire(int paid, int seen) {}
+    private static final java.util.Map<LivingEntity, PaidFire> PAID_FIRE = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    /** Sets somebody on fire with paid heat that hurts by this many points. */
+    static void burn(LivingEntity target, int points) {
+        int paid = paidFire(target) + points * 20, all = points * 20 + Math.max(AFTER, target.getRemainingFireTicks());
+        target.setRemainingFireTicks(all);
+        PAID_FIRE.put(target, new PaidFire(paid, all));
+    }
+
+    /** Ticks of the fire on a body that a spell has paid for. They burn first. Whatever else changes a fire makes it another one. */
+    static int paidFire(LivingEntity body) {
+        var fire = PAID_FIRE.get(body);
+        if (fire == null) return 0;
+        int all = body.getRemainingFireTicks(), burnt = fire.seen - all;
+        // In fast time a body burns several ticks at once.
+        int paid = !body.isAlive() || burnt < 0 || burnt > 1 / vectorregnum.core.physics.LocalTime.SLOWEST ? 0 : Math.clamp(fire.paid - burnt, 0, Math.max(0, all));
+        if (paid == 0) PAID_FIRE.remove(body);
+        else if (burnt != 0) PAID_FIRE.put(body, new PaidFire(paid, all));
+        return paid;
+    }
+
+    /** Watches the paid fires, or one could go out and another that nobody paid for take its place. */
+    static void watchFires() { for (var body : List.copyOf(PAID_FIRE.keySet())) paidFire(body); }
+
+    /** Puts some of the fire on a body out. */
+    static void quench(LivingEntity body, int paid, int free) {
+        int left = paidFire(body) - paid, burning = body.getRemainingFireTicks() - paid - free;
+        if (burning <= 0) body.clearFire();
+        else body.setRemainingFireTicks(burning);
+        if (left > 0 && burning > 0) PAID_FIRE.put(body, new PaidFire(left, burning));
+        else PAID_FIRE.remove(body);
     }
 
     private static void chill(LivingEntity target, int ticks) {

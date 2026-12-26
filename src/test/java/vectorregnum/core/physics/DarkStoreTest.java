@@ -231,4 +231,15 @@ class DarkStoreTest {
         assertThrows(IllegalArgumentException.class, () -> DarkStore.Source.lamp(15, -1));
         assertThrows(IllegalArgumentException.class, () -> DarkStore.conductance(null));
     }
+
+    @Test
+    void aBeamLosesMoreInAnEmptyPatchThanInAFullOne() {
+        var empty = new DarkStore(384, 0, 96);
+        double across = Math.exp(-empty.dimming(3.6) * 7.2);
+        assertEquals(Math.exp(-2 * DarkStore.OPACITY), across, 1e-12, "the same share whatever its size");
+        assertTrue(new DarkStore(384, 200, 96).dimming(3.6) < empty.dimming(3.6));
+        assertEquals(0, new DarkStore(384, 384, 96).dimming(3.6), 1e-12);
+        assertEquals(Optics.passing(5, 2) * Math.exp(-.3 * 2), Optics.passing(Optics.shaded(5, .3), 2), 1e-12);
+        assertEquals(5, Optics.shaded(5, 0));
+    }
 }

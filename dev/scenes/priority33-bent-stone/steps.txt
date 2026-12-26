@@ -1,0 +1,79 @@
+# A stone thrown past a gravity well turns toward it and misses the golem straight ahead
+size 1280 720
+server function scene:build
+wait 2
+run /vectorregnum casting choose hand
+run /vectorregnum mana refill
+run /vectorregnum circle new soft
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_SEM_LOOK_VECTOR
+run /vectorregnum circle place 0 1 VM_SEM_ELEMENT_SPACE
+run /vectorregnum circle place 0 2 VM_SEM_SHAPE_PROJECTILE
+run /vectorregnum circle place 0 3 VM_SEM_SET_MAGNITUDE
+run /vectorregnum circle parameter 0 3 4
+run /vectorregnum circle place 0 4 VM_SEM_APPLY_DAMAGE
+run /vectorregnum circle place 0 5 EXECUTE
+server function scene:past
+wait 1
+now /vectorregnum circle cast
+wait 4
+server function scene:throw
+run /vectorregnum mana refill
+run /vectorregnum circle remove 0 1
+run /vectorregnum circle place 0 1 VM_SEM_ELEMENT_EARTH
+run /vectorregnum circle parameter 0 3 1
+server tp @a 200.5 -60 200.5 0 3
+now /vectorregnum circle cast
+wait .8
+server tick rate 5
+shot bent-01
+wait .15
+shot bent-02
+wait .15
+shot bent-03
+wait .15
+shot bent-04
+wait .15
+shot bent-05
+wait .15
+shot bent-06
+wait .15
+shot bent-07
+wait .15
+shot bent-08
+wait .15
+shot bent-09
+wait .15
+shot bent-10
+wait .15
+shot bent-11
+wait .15
+shot bent-12
+wait .15
+shot bent-13
+wait .15
+shot bent-14
+wait .15
+shot bent-15
+wait .15
+shot bent-16
+wait .15
+shot bent-17
+wait .15
+shot bent-18
+wait .15
+shot bent-19
+wait .15
+shot bent-20
+wait .15
+shot bent-21
+wait .15
+shot bent-22
+wait .15
+shot bent-23
+wait .15
+shot bent-24
+wait .15
+server tick rate 20
+wait 1
+server data get entity @e[type=iron_golem,limit=1] Health

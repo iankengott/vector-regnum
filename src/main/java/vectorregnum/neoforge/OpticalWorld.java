@@ -67,7 +67,11 @@ public final class OpticalWorld implements Optics.World {
         return first < 1 ? new Optics.PanelContact(first, plate) : null;
     }
 
-    @Override public double mana(int x, int y, int z) { return blocked ? 0 : LooseMana.get(level).inBlock(new BlockPos(x, y, z)); }
+    @Override public double mana(int x, int y, int z) {
+        if (blocked) return 0;
+        var pos = new BlockPos(x, y, z);
+        return Optics.shaded(LooseMana.get(level).inBlock(pos), DarkSpell.dimming(level, pos));
+    }
 
     /** Recheck the entire path, including air and reflective surfaces, before settlement. */
     public boolean validate() {

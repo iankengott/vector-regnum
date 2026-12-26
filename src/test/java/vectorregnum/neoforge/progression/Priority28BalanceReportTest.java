@@ -97,7 +97,8 @@ class Priority28BalanceReportTest {
                 bands.merge(ElementalAffinityMatrix.canonical().percentage(left, right), 1, Integer::sum);
             }
         }
-        assertEquals(java.util.Set.of(25, 50, 75, 100), bands.keySet());
+        assertTrue(bands.keySet().stream().allMatch(percent -> percent >= 25 && percent <= 100));
+        assertEquals(14, bands.get(100));
         assertEquals(196, bands.values().stream().mapToInt(Integer::intValue).sum());
         for (Map.Entry<Integer, Integer> band : bands.entrySet()) {
             lines.add("affinity\tband_" + band.getKey()

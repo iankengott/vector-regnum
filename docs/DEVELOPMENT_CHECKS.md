@@ -121,6 +121,11 @@ inspection. Step 3 applies only after Ian explicitly approves a NixOS gate.
   when it ends, also after a restart. An element that opens a well does not strike as well.
 - Void takes held mana before life, and life only at `Strike.HEALTH` a point for health really lost. Bodies carrying
   more mana resist time (`TimeGrip`), so tests on living bodies read the rate reached, not the rate asked for.
+- A well never earns from what the game does for free. `SpaceSpell` takes back from each body only motion that it lent to that body, and dark counts only
+  fire that a spell paid for (`SpellStrikes.paidFire`). Test both with a source that the game renews every tick.
+- A client adds its own push to any velocity the server sends a walking player. Send what drag leaves of their motion
+  (`SpellForces.carried`), never the whole step, and measure a walk tick by tick on a client.
+- Prices depend on the caster's natural element for every element now, Arcane too. Tests of a price fix that element.
 - An effect on the caster alone may join any effect but a created form. It never
   hides an unsafe pair of effects on others, and a refused cast undoes it.
 - Moving mana carries items, experience, projectiles and mobs, never players,
@@ -230,7 +235,7 @@ inspection. Step 3 applies only after Ian explicitly approves a NixOS gate.
   `VECTOR_REGNUM_VISUAL_CHECK=1`; normal local play must not stage it.
 - Canonical NeoForge elemental identity is one permanent natural element;
   attunement remains mutable. Frost becomes Ice, Void is rare, Arcane is neutral
-  raw mana, and affinity efficiency uses bounded 100/75/50/25% bands.
+  raw mana, and affinity efficiency follows from `ManaBand` overlap, from 25 to 100%.
 - Loose mana has one account, the eight-block cubes. One-block detail under a
   force must write its totals back exactly, may be dropped at any time, and must
   follow the cubes' law of spreading and drift. A new force on mana is paid from

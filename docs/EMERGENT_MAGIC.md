@@ -59,16 +59,16 @@ hitting. All numbers are provisional.
   its pressure is above that in the hole. A store's wall passes a share of the difference in pressure each minute, which a
   vacuum hardly raises, so stores are safe without a rule for them.
 - **Space** (`GravityWell`). An excitation of space is a well of gravity. All bodies get the same acceleration, the caster
-  included. The motion comes out of the well and returns to it. Deep wells slow time. The game counts a standing body as
+  included, and so do thrown spells. The motion comes out of the well and returns to it. Deep wells slow time. The game counts a standing body as
   falling a little. That is left out, or a well could live off it.
 - **Dark** (`DarkStore`). A patch that soaks up what is hotter than itself: hot blocks, the heat too much for a body, the
   fire on it. It holds four times the energy that opened it. Filling heats it, so it soaks up less and in the end glows.
-  Everything returns as heat to the ground at the end. More in one blow than it has room for bursts it. Light that nobody
-  paid for, such as the sun's, is hidden and not counted. Light that a spell paid for is not taken yet either: lamps and
-  beams have no account that a patch could draw on.
+  Everything returns as heat to the ground at the end. More in one blow than it has room for bursts it. Lamps inside it that
+  shine with mana feed it, and beams lose light to it. Light that nobody paid for, such as the sun's, is hidden and not counted.
 - **Time** (`TimeGrip`). Four mana resist a change of time as much as a block of empty space. A living body counts as 100
   mana, and everything a player holds and carries is added. The field pays one price for all it holds, so a mage inside
-  weakens it for everybody. Being half inside strains a body, and that part of the energy goes into it.
+  weakens it for everybody. Being half inside strains a body, and that part of the energy goes into it. A strike of time is
+  mana put into time at once with nothing to hold it. It loses a hundredth of what is left in every tick, so it fades.
 
 ### How a small act of will moves a large amount of mana
 
@@ -186,7 +186,7 @@ caster's nature costs on top.
 - **Hot hands:** finger and hand share the heat of the body, so a hot caster is slow with large
   spells until they cool. A staff is not part of the body. A relay has none, so all of it runs off.
 
-Arcane is at 50 percent with every natural element, so half of an arcane price always comes back.
+Arcane is unpolarized, so its overlap with other elements varies with how close their bands sit, roughly 45 to 58 percent. The extra part of the price comes back.
 
 ### Looks follow the physics
 
@@ -230,8 +230,8 @@ law, `Strike`, serves every element, the library, the older engine, relays and t
   spell with energy to spare lifts more.
 
 Provisional numbers: the energy at power 1, the resistance of air, the spread of
-sound, the price of a hold. Void, space and dark open a place instead. Time strikes like raw
-mana, because the simulation knows nothing yet that sets it apart. The Master Book computes its table from the law.
+sound, the price of a hold. Void, space, dark and time change a place
+instead of hitting. The Master Book computes its table from the law.
 
 ### What a barrier holds
 

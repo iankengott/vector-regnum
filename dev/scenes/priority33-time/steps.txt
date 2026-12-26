@@ -1,0 +1,52 @@
+size 1280 720
+# A strike of time slows the place where it lands. What falls there falls slower than what falls outside
+server function scene:build
+wait 2
+run /vectorregnum casting choose hand
+run /vectorregnum mana refill
+run /vectorregnum circle new soft
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_SEM_LOOK_VECTOR
+run /vectorregnum circle place 0 1 VM_SEM_ELEMENT_TIME
+run /vectorregnum circle place 0 2 VM_SEM_SHAPE_PROJECTILE
+run /vectorregnum circle place 0 3 VM_SEM_SET_MAGNITUDE
+run /vectorregnum circle parameter 0 3 4
+run /vectorregnum circle place 0 4 VM_SEM_APPLY_DAMAGE
+run /vectorregnum circle place 0 5 EXECUTE
+server function scene:time
+wait 1
+now /vectorregnum circle cast
+wait 1.5
+shot time-cast
+wait 2.5
+shot time-opens
+server function scene:drop
+wait 0.4
+server execute as @e[type=item] run data get entity @s Pos
+shot time-drop
+server function scene:side
+wait 1.5
+shot time-side
+# The player walks through it, and the same way once more after it has faded. The way they went is written down every tick
+server function scene:walk
+wait 1
+hold w 4
+server schedule clear scene:log
+server data get storage scene:log z
+wait 40
+server function scene:walk
+wait 1
+hold w 4
+server schedule clear scene:log
+server data get storage scene:log z
+# Stone thrown past a gravity well turns toward it
+server function scene:well
+run /vectorregnum mana refill
+run /vectorregnum circle remove 0 1
+run /vectorregnum circle place 0 1 VM_SEM_ELEMENT_SPACE
+wait 1
+now /vectorregnum circle cast
+wait 4
+shot well-alone
+server execute if entity @a[name=Dev] run say still here
+answer still here

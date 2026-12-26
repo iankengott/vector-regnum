@@ -526,14 +526,16 @@ public final class MasterBook {
         pages.add(new Page("Casting methods", methods.toString()));
         pages.add(new Page("Combat / the strike law", strikeLaw()));
         pages.add(new Page("Combat / what each element does", strikes()));
-        pages.add(new Page("Combat / void, space and dark", """
-                A spell of void, space or dark does not hit. Its energy opens a place at the target, or where a thrown one lands, and that place acts on everything near it. One caster can have 8 of them, a world 32. They end when their caster leaves or dies, and what they hold comes loose.
+        pages.add(new Page("Combat / elements that change a place", """
+                A spell of void, space, dark or time does not hit. Its energy opens a place at the target, or where a thrown one lands, and that place acts on everything near it. One caster can have 8 of them, a world 32. They end when their caster leaves or dies, and what they hold comes loose.
 
                 Void pushes the mana field open. E mana opens a hole with room for 2 E, and mana flows in by itself from wherever there is more: loose mana first of all, then the mana a player holds, faster the more they hold. A life is mana too, 2.56 for each point of health. Held mana shields it for as long as it pushes back harder than the hole does. When the hole falls shut, all it took and all that opened it is loose there, so whoever stands near can gather it. A power of 4 reaches 2.8 blocks for 8 seconds. Vials, cells and vaults keep their mana, because their walls let no more through than usual.
 
-                Space bends. Everything near falls toward the middle, light and heavy alike, friend, foe, item and you. What it gains in motion the well loses, and what flies out again pays it back. The rest comes loose over about a minute. A power of 4 pulls about as hard as the ground does, two blocks from its middle, and reaches 12 blocks. A very strong one also slows time in its middle.
+                Space bends. Everything near falls toward the middle, light and heavy alike, friend, foe, item and you. What it gains in motion the well loses, and what flies out again pays it back. The rest comes loose over about a minute. A power of 4 pulls about as hard as the ground does, two blocks from its middle, and reaches 12 blocks. It bends the way of thrown spells too. A very strong one also slows time in its middle.
 
-                Dark soaks up energy. It cools hot blocks, puts out burning bodies and takes the heat that is too much for you, from whatever is hotter than itself. It hides what is inside from eyes, yours too, and monsters lose sight of whoever stands in it. Sunlight and torches are only hidden and give it nothing. The mana you paid keeps it open and comes loose bit by bit, half a mana a second. It can hold four times that mana in heat. The fuller it is, the hotter it gets and the less it soaks up, and from a quarter on it glows. At the end all of it goes into the ground around as heat. More in one blow than it has room for bursts it, and burns whoever is near. A power of 4 reaches 3.6 blocks.
+                Dark soaks up energy. It cools hot blocks, puts out burning bodies and takes the heat that is too much for you, from whatever is hotter than itself. Lamps that shine with mana feed it, and a beam leaves most of its light in it. It hides what is inside from eyes, yours too, and monsters lose sight of whoever stands in it. Sunlight and torches are only hidden and give it nothing. The mana you paid keeps it open and comes loose bit by bit, half a mana a second. It can hold four times that mana in heat. The fuller it is, the hotter it gets and the less it soaks up, and from a quarter on it glows. At the end all of it goes into the ground around as heat. More in one blow than it has room for bursts it, and burns whoever is near. A power of 4 reaches 3.6 blocks.
+
+                A strike of time slows the place where it lands. It starts strong and lets go by itself, most of it within ten seconds. A power of 4 reaches 5 blocks and starts at about a third of the ordinary rate. A field from Tempo holds its rate as long as you paid for. One caster can have 4 of either, a world 16.
 
                 A field of time has to hold the mana inside it as well. A stone or an arrow holds none. An empty-handed person already resists a little, and a mage with full vials resists a lot and weakens the field for everything in it. Dropping the vials helps only outside. Whoever stands across the rim is strained: that warms a player and hurts other creatures."""));
         pages.add(new Page("Wild Magic / seeded limits", """
@@ -799,7 +801,7 @@ public final class MasterBook {
                 if (matter != null) text.append(String.format(java.util.Locale.ROOT, " %.1f s", 16 / matter.speed() / 20));
             }
         }
-        return text.append("\n\nEarth, water, ice and wood collide with a body and go on together with it: the heavier what is thrown, the more it pushes and the less it hurts. Fire and air are too thin to push, and half goes past. A discharge heats the air on its way: 16 blocks take half. A body throws back two fifths of light. Sound spreads. Raw mana flows as easily past a body as into it, and time strikes like it, because the simulation knows nothing yet that sets it apart. Void, space and dark do not strike, see Combat / void, space and dark. Ice where it grows, as in a nova, is only cold.").toString();
+        return text.append("\n\nEarth, water, ice and wood collide with a body and go on together with it: the heavier what is thrown, the more it pushes and the less it hurts. Fire and air are too thin to push, and half goes past. A discharge heats the air on its way: 16 blocks take half. A body throws back two fifths of light. Sound spreads. Raw mana flows as easily past a body as into it. Void, space, dark and time do not strike, see Combat / elements that change a place. Ice where it grows, as in a nova, is only cold.").toString();
     }
 
     /** Describes settled effects, including limits not expressible in the authored sigils. */
@@ -1212,7 +1214,7 @@ public final class MasterBook {
 
                 A body holds %7$.0f heat unharmed and gives off %8$.0f a second in air or %9$.0f in water. What goes in beyond that burns at 2.56 heat for a point of health. In air that starts a little under 7,000 mana. Cast it, store it or get into water.
 
-                A spell that does not suit your natural element costs up to four times as much. The energy of the spell needs only its own share, so all the rest comes back at you, as a wave is thrown back where a rope changes thickness. Half of it warms your body while the body has room, and the rest runs off as loose mana, which you can gather. It never burns you. Arcane spells suit nobody fully and cost everybody twice as much.
+                A spell that does not suit your natural element costs up to four times as much. The energy of the spell needs only its own share, so all the rest comes back at you, as a wave is thrown back where a rope changes thickness. Half of it warms your body while the body has room, and the rest runs off as loose mana, which you can gather. It never burns you. Arcane is unpolarized, so it suits nobody fully and its cost varies with your element.
 
                 A hot body has hot hands. Fingers and hands then take less, so large casts are slower until you have cooled. A staff does not care. A relay has no body, so everything runs off it. The amounts are provisional.
                 """.formatted(vectorregnum.core.physics.ManaLight.LIFETIME, HeldMana.QUIET, 60 * HeldMana.leaving(1_000), 60 * HeldMana.leaving(5_000), HeldMana.leaving(20_000),

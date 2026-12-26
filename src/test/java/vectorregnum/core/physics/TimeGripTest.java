@@ -204,4 +204,18 @@ class TimeGripTest {
         assertThrows(IllegalArgumentException.class, () -> TimeGrip.harm(-1));
         assertThrows(IllegalArgumentException.class, () -> TimeGrip.strainPower(Body.object(0, 1), Double.NaN));
     }
+
+    @Test
+    void aBurstSpreadsUntilNoneOfItIsWastedAndFades() {
+        int last = 0;
+        for (double mana : new double[] {0, 1, 6, 24, 96, 400, 1500}) {
+            int radius = LocalTime.burst(mana);
+            assertTrue(radius >= Math.max(1, last) && radius <= LocalTime.MAX_RADIUS);
+            var now = TimeGrip.solve(radius, LocalTime.SLOWEST_PERCENT, mana / LocalTime.RELAX);
+            if (radius < LocalTime.MAX_RADIUS) assertEquals(0, now.excessPower(), 1e-9, "all of it slows time: " + mana);
+            last = radius;
+        }
+        assertEquals(0, LocalTime.fading(3, 0));
+        assertTrue(LocalTime.fading(5, 96) > LocalTime.fading(5, 48) && LocalTime.fading(8, 1e9) <= LocalTime.MAX_TICKS);
+    }
 }

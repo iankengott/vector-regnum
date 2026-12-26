@@ -167,7 +167,7 @@ public final class GlowingBlocks {
         if (changed[0]) tell(world, chunk);
     }
 
-    private static boolean glows(BlockState state) { return affinity(state) > 0 || ProgressionContent.holdsMana(state); }
+    static boolean glows(BlockState state) { return affinity(state) > 0 || ProgressionContent.holdsMana(state); }
 
     /** The same near a player, where dams and tunnels count as well. */
     static void around(ServerLevel world, BlockPos middle) {

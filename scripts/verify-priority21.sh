@@ -64,84 +64,44 @@ readonly -a ORDINARY=(water fire air earth lightning time space light dark natur
 readonly -a RARE=(void)
 readonly -a NEUTRAL=(arcane)
 readonly -a ALL=("${ORDINARY[@]}" "${RARE[@]}" "${NEUTRAL[@]}")
-readonly MATRIX_PATH='.affinities // .matrix'
-
-json_array_equals() {
-    local jq_path="$1"
-    local expected_json="$2"
-    jq -e --argjson expected "$expected_json" \
-        "$jq_path | type == \"array\" and (sort == (\$expected | sort))" \
-        "$affinity_file" >/dev/null || die "$jq_path does not match the canonical element set"
-}
 
 ordinary_json="$(printf '%s\n' "${ORDINARY[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')"
 rare_json="$(printf '%s\n' "${RARE[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')"
 neutral_json="$(printf '%s\n' "${NEUTRAL[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')"
 jq -e --argjson ordinary "$ordinary_json" --argjson rare "$rare_json" \
     --argjson neutral "$neutral_json" '
+    (.schema == 2) and
     (.elements | type == "array" and length == 14 and
         .[0:12] == $ordinary and .[12:13] == $rare and .[13:14] == $neutral)
-' "$affinity_file" >/dev/null || die 'elements does not match the canonical ordinary/rare/neutral sets'
+' "$affinity_file" >/dev/null || die 'schema or elements does not match canonical schema 2'
 
 jq -e '
-    ((.affinities // .matrix) | type == "object") and
+    ((keys - ["schema", "elements", "bands"]) | length == 0) and
+    (.bands | type == "object") and
     (.elements | type == "array")
 ' "$affinity_file" >/dev/null || die 'affinity JSON has an invalid top-level shape'
 
 expected_keys_json="$(printf '%s\n' "${ALL[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')"
-jq -e --argjson expected "$expected_keys_json" \
-    "$MATRIX_PATH |
-    ((keys | sort) == (\$expected | sort)) and
-    ([.[] | type] | all(. == \"object\")) and
-    ([.[] | ((keys | sort) == (\$expected | sort))] | all)" \
-    "$affinity_file" >/dev/null || die 'matrix does not contain exactly the canonical element rows'
+jq -e --argjson expected "$expected_keys_json" '
+    .bands |
+    ((keys | sort) == ($expected | sort)) and
+    ([.[] | type] | all(. == "object")) and
+    ([to_entries[] |
+        ((.value | keys - ["centre", "width", "angle"]) | length == 0) and
+        (.value.centre | type == "number") and
+        (.value.width | type == "number" and . > 0) and
+        (if .key == "arcane" then (.value | has("angle") | not)
+         else (.value.angle | type == "number") end)
+    ] | all)
+' "$affinity_file" >/dev/null || die 'bands does not match the canonical 14-element physical band schema'
 
-matrix_size="$(jq -r "$MATRIX_PATH | length" "$affinity_file")"
-[[ "$matrix_size" == "14" ]] || die "matrix must have 14 rows; found $matrix_size"
+matrix_size="$(jq -r '.bands | length' "$affinity_file")"
+[[ "$matrix_size" == "14" ]] || die "bands must have 14 entries; found $matrix_size"
 
-for element in "${ALL[@]}"; do
-    row_size="$(jq -r --arg element "$element" "$MATRIX_PATH[\$element] | length" "$affinity_file")"
-    [[ "$row_size" == "14" ]] || die "matrix row $element must have 14 entries; found $row_size"
-done
-
-jq -e "$MATRIX_PATH |
-    [.[] | to_entries[] | .value] |
-    all(type == \"number\" and (. == 25 or . == 50 or . == 75 or . == 100))
-" "$affinity_file" >/dev/null || die 'matrix contains a value outside 25/50/75/100'
-
-jq -e "$MATRIX_PATH |
-    [to_entries[] as \$row |
-        (\$row.value | to_entries[] | select(.key == \$row.key) | .value)] |
-    all(. == 100)
-" "$affinity_file" >/dev/null || die 'matrix diagonal is not 100 for every element'
-
-jq -e "$MATRIX_PATH |
-    [to_entries[] as \$row |
-        (\$row.value | to_entries[] | select(.key != \$row.key) | .value)] |
-    all(. >= 25)
-" "$affinity_file" >/dev/null || die 'matrix contains an opposed value below the 25 floor'
-
-for left in "${ALL[@]}"; do
-    for right in "${ALL[@]}"; do
-        jq -e --arg left "$left" --arg right "$right" \
-            "$MATRIX_PATH | .[\$left][\$right] == .[\$right][\$left]" \
-            "$affinity_file" >/dev/null || die "matrix is not symmetric for $left/$right"
-    done
-done
-
-for element in "${ALL[@]}"; do
-    [[ "$element" == arcane ]] && continue
-    jq -e --arg element "$element" \
-        "$MATRIX_PATH | .arcane[\$element] == 50 and .[\$element].arcane == 50" \
-        "$affinity_file" >/dev/null || die "Arcane affinity is not 50 for $element"
-done
-
-jq -e "($MATRIX_PATH) as \$matrix |
-    ([\$matrix | to_entries[] | .key] +
-     [\$matrix | to_entries[] | .value | keys[]] +
-     [.elements[]]) |
-    all((ascii_downcase | contains(\"frost\")) | not)
-" "$affinity_file" >/dev/null || die 'Frost appears in the canonical affinity data'
+jq -e '
+    ([.bands | keys[]] + [.elements[]]) |
+    all((ascii_downcase | contains("frost")) | not)
+' "$affinity_file" >/dev/null || die 'Frost appears in the canonical affinity data'
 
 readonly JAVA_SOURCES="$REPO_ROOT/src/main/java"
 require_symbol 'separate permanent natural-element API' 'NATURAL_ELEMENT' "$JAVA_SOURCES"

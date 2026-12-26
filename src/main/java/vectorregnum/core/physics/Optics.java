@@ -96,6 +96,9 @@ public final class Optics {
         return Math.exp(-blocks * mana * mana / (MANA_DEPTH * MANA_DEPTH));
     }
 
+    /** The mana that would take up as much light as this mana together with something else that dims it by {@code more} a block. */
+    public static double shaded(double mana, double more) { return more <= 0 ? mana : Math.sqrt(mana * mana + more * MANA_DEPTH * MANA_DEPTH); }
+
     /** x,y,z identify the last traversed voxel. The wall it met face on, if any, is {@code struck}.
      * A blocked origin has no segments; BLOCKED and LIMIT cannot deliver energy. */
     public record Trace(List<Segment> segments, int x, int y, int z, int remaining, int lost, Stop stop,

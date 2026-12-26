@@ -74,8 +74,9 @@ final class WellForms {
         double strength = (.20 + .80 * d) * Math.min(1, d * 4);
         double drawTime = still ? 0 : run;
         // Outer pressure rim and pinched throat ring (open ring, never a filled sphere).
-        parts.flat(RING, Vec3.ZERO, UP, r, drawTime).grown(.35 + .55 * d).light(.65 * strength);
-        parts.flat(RING, Vec3.ZERO, UP, Math.max(.08, r * (.11 + .06 * d)), drawTime).grown(.15).light(.95 * strength);
+        // By day only what covers the ground behind it is seen, so both are thick and dense.
+        parts.flat(RING, Vec3.ZERO, UP, r, drawTime).grown(0).shade(1).light(.6 + .4 * strength);
+        parts.flat(RING, Vec3.ZERO, UP, Math.max(.08, r * (.11 + .06 * d)), drawTime).grown(0).shade(1).light(.6 + .4 * strength);
 
         // Contracting pressure contours accelerating inward toward the throat.
         int contours = detail <= .25 ? 0 : detail < .65 ? 1 : 2;

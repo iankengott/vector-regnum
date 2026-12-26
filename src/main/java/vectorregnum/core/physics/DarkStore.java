@@ -20,6 +20,8 @@ public record DarkStore(double capacity, double stored, double holding) {
     public static final double CAPACITY_PER_MANA = 4.0;
     /** Heat-transfer conductance at full absorbance against a copper-grade surface, in blocks per second, matching HotMetal contact. Provisional. */
     public static final double CONDUCTANCE = 0.3;
+    /** Half a crossing through the middle of an empty patch lets e to the minus this of the light through. Provisional. */
+    public static final double OPACITY = 1.3;
     /** Holding mana spent per second to keep the absorber in place, matching {@link Energy#HOLD} per tick. */
     public static final double UPKEEP_PER_SECOND = 20 * Energy.HOLD;
     private static final double HEAT_SPAN = Energy.CAPACITY - Energy.AMBIENT;
@@ -54,6 +56,12 @@ public record DarkStore(double capacity, double stored, double holding) {
 
     /** Share of incident light and thermal coupling absorbed right now, falling linearly from 1 when empty to 0 when full. */
     public double absorbance() { return active() ? Math.max(0, 1 - fill()) : 0; }
+
+    /** How much a patch of this radius dims light in each block of its way, as the exponent of what is left. */
+    public double dimming(double radius) {
+        if (!(radius > 0)) throw new IllegalArgumentException("Invalid radius");
+        return OPACITY * absorbance() / radius;
+    }
 
     /** Effective temperature of the store on the {@link Energy} heat scale, from {@link Energy#AMBIENT} to {@link Energy#CAPACITY}. */
     public double temperature() { return temperature(stored, capacity); }

@@ -13,6 +13,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import vectorregnum.core.Element;
+import vectorregnum.core.physics.Motion;
 import vectorregnum.core.physics.ThrownMatter;
 import vectorregnum.core.presentation.PresentationParticleStyle;
 import vectorregnum.neoforge.presentation.CastStagePayload;
@@ -41,16 +42,21 @@ public final class SpellFlights {
         boolean at(Landing landing);
     }
 
-    private static final class Flight {
+    static final class Flight {
         final long id = ServerTraces.nextInstanceId();
         final ServerPlayer caster;
         final UUID owner;
         final ServerLevel level;
         final Element element;
         final ThrownMatter matter;
-        final Vec3 from, way;
+        /** Where it is, and where it goes in one tick. */
+        private Vec3 at, velocity;
+        private double flown;
+        /** What was last told to clients about its way. */
+        private Vec3 told;
         final double range, margin;
         final float power;
+        private final double energy;
         final Arrival arrival;
         int age;
 
@@ -60,22 +66,45 @@ public final class SpellFlights {
             this.level = caster.serverLevel();
             this.element = element;
             this.matter = matter;
-            this.from = from;
-            this.way = way;
+            this.at = from;
+            this.velocity = told = way.scale(matter.speed());
             this.range = range;
             this.margin = margin;
+            this.energy = energy;
             this.power = Math.max(.05F, vectorregnum.core.physics.Strike.width(energy));
             this.arrival = arrival;
         }
 
-        Vec3 at(double ticks) { return from.add(way.scale(Math.min(range, matter.speed() * ticks))); }
+        Vec3 at() { return at; }
+        Vec3 velocity() { return velocity; }
+        double mass() { return matter.mass(); }
+        /** It carries a strike of a fixed energy, so nothing on its way may leave it slower than it was thrown. */
+        double least() { return matter.speed(); }
+        void bend(Vec3 velocity) { this.velocity = velocity; }
+
+        /** Clients draw a straight way from what they know, so they are told when it is another one now. */
+        private void tellWay() {
+            if (velocity.distanceToSqr(told) < 4e-4 * told.lengthSqr()) return;
+            told = velocity;
+            int left = (int) Math.ceil((range - flown) / velocity.length());
+            if (left > 0) stage(CastStagePayload.Stage.FLIGHT, at, shown(velocity), power, Math.min(left, CastStagePayload.MAX_TICKS));
+        }
+
+        /** Speed that a well gave it on its way has nothing to do with its strike. It stays where it ends. */
+        private void leave(Vec3 at) {
+            double more = Motion.kinetic(matter.mass(), velocity.length()) - Motion.kinetic(matter.mass(), matter.speed());
+            if (more > 1e-9) LooseMana.get(level).spill(at, more);
+        }
 
         boolean tick() {
             // While /tick freeze holds the world, what flies hangs in the air as well.
             if (!level.tickRateManager().runsNormally()) return true;
-            var was = at(age);
+            var was = at;
+            double speed = velocity.length();
+            var way = velocity.scale(1 / speed);
             if (caster.isRemoved() || !caster.isAlive() || caster.serverLevel() != level || !SpellCasters.isCurrent(caster)) return end(was);
-            var next = at(++age);
+            var next = was.add(way.scale(Math.min(speed, range - flown)));
+            age++;
             // It never loads the world ahead of it, and nothing happens where nobody can look.
             if (!InstrumentSight.allSightlineChunksLoaded(was, next, (x, z) -> level.getChunkSource().getChunkNow(x, z) != null)
                     || !level.getWorldBorder().isWithinBounds(next)) return end(was);
@@ -92,21 +121,27 @@ public final class SpellFlights {
                 return land(new Landing(on, way.scale(-1), new EntityHitResult(hit.getEntity(), on), false));
             }
             if (blocked) return land(new Landing(most, Vec3.atLowerCornerOf(wall.getDirection().getNormal()), null, false));
-            if (age * matter.speed() >= range) return land(new Landing(next, way.scale(-1), null, true));
+            at = next;
+            flown += speed;
+            if (flown >= range) return land(new Landing(next, way.scale(-1), null, true));
+            tellWay();
             if (age % CADENCE == 0) ServerTraces.flying(level, id, next, false, PresentationParticleStyle.MOTES, SpellVisualManager.trailElement(element), (float) matter.radius(), .85F, 10);
             return true;
         }
 
         private boolean land(Landing landing) {
+            leave(landing.at);
             boolean told = arrival.at(landing);
             stage(CastStagePayload.Stage.LANDED, landing.at, landing.normal, told ? 0 : landing.end ? power * .4F : power, 0);
             ServerTraces.flying(level, id, landing.at, true, PresentationParticleStyle.SMOKE, SpellVisualManager.trailElement(element), .5F, .7F, 12);
             return false;
         }
 
-        /** Broken off. It does nothing any more. */
+        /** Broken off. It strikes nobody any more, and what it carried is loose there. */
         private boolean end(Vec3 at) {
-            stage(CastStagePayload.Stage.LANDED, at, way.scale(-1), power * .4F, 0);
+            leave(at);
+            LooseMana.get(level).spill(at, energy);
+            stage(CastStagePayload.Stage.LANDED, at, velocity.normalize().scale(-1), power * .4F, 0);
             return false;
         }
 
@@ -117,6 +152,16 @@ public final class SpellFlights {
 
     private SpellFlights() {}
 
+    private static Vec3 shown(Vec3 velocity) {
+        double speed = velocity.length();
+        return speed > CastStagePayload.MAX_SPEED ? velocity.scale(CastStagePayload.MAX_SPEED / speed) : velocity;
+    }
+
+    /** Thrown matter this near. Light and raw mana are at the end of their way before anything could bend it. */
+    static List<Flight> near(ServerLevel world, Vec3 centre, double reach) {
+        return FLIGHTS.stream().filter(flight -> flight.level == world && flight.mass() > 0 && flight.at.closerThan(centre, reach)).toList();
+    }
+
     /** Whether so many more may be on their way at once. To be asked before anything is paid. */
     static boolean room(ServerPlayer caster, int more) {
         return FLIGHTS.size() + more <= MAX_FLIGHTS && FLIGHTS.stream().filter(flight -> flight.caster == caster).count() + more <= MAX_OWN;
@@ -124,10 +169,13 @@ public final class SpellFlights {
 
     /** @param energy what it carries, which is how strong it looks @param margin how far beside its line a body is still hit */
     static void launch(ServerPlayer caster, Element element, ThrownMatter matter, double energy, Vec3 from, Vec3 way, double range, double margin, Arrival arrival) {
-        if (!room(caster, 1)) return;
+        if (!room(caster, 1)) {
+            LooseMana.get(caster.serverLevel()).spill(from, energy);
+            return;
+        }
         var flight = new Flight(caster, element, matter, energy, from, way.normalize(), range, margin, arrival);
         FLIGHTS.add(flight);
-        flight.stage(CastStagePayload.Stage.FLIGHT, from, flight.way.scale(Math.min(matter.speed(), CastStagePayload.MAX_SPEED)), flight.power, (int) Math.ceil(range / matter.speed()));
+        flight.stage(CastStagePayload.Stage.FLIGHT, from, shown(flight.velocity), flight.power, (int) Math.ceil(range / matter.speed()));
     }
 
     static int flying(ServerPlayer caster) { return (int) FLIGHTS.stream().filter(flight -> flight.caster == caster).count(); }
@@ -146,5 +194,9 @@ public final class SpellFlights {
         }
     }
 
-    static void clear() { FLIGHTS.clear(); }
+    /** Nothing flies on after a restart. */
+    static void clear() {
+        for (var flight : FLIGHTS) flight.end(flight.at);
+        FLIGHTS.clear();
+    }
 }

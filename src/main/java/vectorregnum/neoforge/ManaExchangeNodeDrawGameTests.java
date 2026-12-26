@@ -39,6 +39,9 @@ import vectorregnum.neoforge.progression.ProgressionContent;
 public final class ManaExchangeNodeDrawGameTests {
     private static final BlockPos NODE = new BlockPos(5, 2, 3);
     private static final long Q = LocalManaExchange.QUANTA_PER_MANA;
+    /** What a charge of fire gives an arcane channel beside it, and what is lost of it. */
+    private static final int PAID = vectorregnum.neoforge.progression.ManaDrawRules.offeredMana(100, 0,
+            vectorregnum.neoforge.progression.ManaAffinity.FIRE, vectorregnum.neoforge.progression.ManaAffinity.ARCANE), LOST = 100 - PAID;
 
     @GameTest(template = "empty", timeoutTicks = 45, batch = "reciprocal_node_draw_receipt_isolated")
     public static void actualEmptyHandedNodeDrawConservesFiniteDebitAndCannotBeObservedTwice(GameTestHelper test) {
@@ -73,26 +76,26 @@ public final class ManaExchangeNodeDrawGameTests {
                 var live = f.begin(opening);
                 var action = f.click();
                 test.assertTrue(action.consumesAction(), "genuine permitted empty-hand interaction");
-                f.assertWorld(1, 50, "same node pays once under real Fire→Arcane affinity");
+                f.assertWorld(1, PAID, "same node pays once under real Fire→Arcane affinity");
                 test.assertValueEqual(ManaData.attunedSource(f.payer), f.absolute, "ordinary real attunement");
                 var receipt = ManaExchangeNodeDraw.finish(live, action).orElseThrow();
-                test.assertValueEqual(receipt.accounting(), new ManaExchangeNodeDraw.Accounting(100 * Q, 50 * Q, 50 * Q),
+                test.assertValueEqual(receipt.accounting(), new ManaExchangeNodeDraw.Accounting(100 * Q, PAID * Q, LOST * Q),
                         "finite debit = actual purse credit + explicit mismatch loss");
                 test.assertTrue(ManaExchangeNodeDraw.finish(live, action).isEmpty(),
                         "replaying the same actual result cannot produce another receipt");
                 var committed = receipt.acceptAgainst(opening).orElseThrow();
                 test.assertTrue(receipt.acceptAgainst(opening).isEmpty(), "the aggregate candidate is one-shot");
-                test.assertValueEqual(committed, f.ledger(1, 50, 50), "atomic two-bank transfer plus separate loss sink");
+                test.assertValueEqual(committed, f.ledger(1, PAID, LOST), "atomic two-bank transfer plus separate loss sink");
                 test.assertValueEqual(committed.accountedQuanta(), opening.accountedQuanta(),
                         "every quantum accounted for; unrelated ambient cell unchanged");
                 test.assertValueEqual(opening, f.ledger(2, 0, 0), "acceptance did not mutate the old immutable ledger");
-                f.assertWorld(1, 50, "consuming a receipt never pays the player twice");
+                f.assertWorld(1, PAID, "consuming a receipt never pays the player twice");
 
                 test.runAfterDelay(4, () -> f.guard(() -> {
                     var stale = f.begin(committed);
                     var second = f.click();
                     test.assertTrue(second.consumesAction(), "ordinary allowed final charge drawn");
-                    f.assertWorld(0, 100, "the existing vanilla draw still succeeds");
+                    f.assertWorld(0, 2 * PAID, "the existing vanilla draw still succeeds");
                     var original = f.world.getBlockEntity(f.absolute);
                     var sameState = f.world.getBlockState(f.absolute);
                     test.setBlock(NODE, Blocks.AIR);
@@ -100,7 +103,7 @@ public final class ManaExchangeNodeDrawGameTests {
                     test.assertTrue(f.world.getBlockEntity(f.absolute) != original, "actual same-state new node entity");
                     test.assertTrue(ManaExchangeNodeDraw.finish(stale, second).isEmpty(),
                             "same-looking replacement cannot inherit the original draw");
-                    f.assertWorld(0, 100, "observation neither refunds nor fabricates the separately completed vanilla transfer");
+                    f.assertWorld(0, 2 * PAID, "observation neither refunds nor fabricates the separately completed vanilla transfer");
                     f.close();
                     test.succeed();
                 }));
@@ -120,7 +123,7 @@ public final class ManaExchangeNodeDrawGameTests {
             var observed = f.begin(full);
             var realAction = f.click();
             test.assertTrue(realAction.consumesAction(), "ordinary real draw succeeds independently of trial ledger");
-            f.assertWorld(1, 50, "observer did not impede or redo the real transfer");
+            f.assertWorld(1, PAID, "observer did not impede or redo the real transfer");
             test.assertTrue(ManaExchangeNodeDraw.finish(observed, realAction).isEmpty(),
                     "credit plus loss is all-or-nothing even when the numerical credit leg alone fits");
             test.assertValueEqual(full.at(Bank.CASTER), 0L, "opening borrower bank remains an immutable snapshot");

@@ -24,21 +24,29 @@ and has approved the local commit, but no push or upload yet.
   A person can now give up to 1,000,000 mana to a ritual. It was 5,000, too little for any far opening.
 - **Driven landings.** A body that a spell hurls down [dents the ground](docs/BETA_PHYSICS.md#stress). Ordinary falls do not.
 - **Visible pour.** While a cooperative cast winds up, each caster's reserved mana streams from the staff to the circle.
-  Width, brightness and speed come from the real flow. The look still has to be approved in the film.
-- On Hermes the unit tests and all 683 GameTests pass on a copy of this source without the element work below. The ten
-  restart checks passed on NixOS before the streams. The opening and the streams have not been looked at without Veil
-  or with reduced effects.
-- The first cut, `out/arena/arena.mp4`, was shown on December 25. Astra reviewed it and Ian asked Astra to fix it, so parts
-  are being filmed again. Every cast, price, crash and crossing in it is real. The arena, the 500-health giant and the
-  mana supply are set up by commands, and the wizard cannot be hurt in the fight.
+  Width, brightness and speed come from the real flow.
+- **Jumps without a slide.** Other players see a jumper stand at the far end at once. `ClientJumps` came in the second local commit.
+- On Hermes the unit tests and all 683 GameTests pass on a copy of this source without the element work below, jumps
+  included. The ten restart checks passed on NixOS before the streams and the jumps. The opening and the streams have not
+  been looked at without Veil or with reduced effects.
+- The previous arena cut is saved at `out/arena/arena.mp4`, 99 seconds, no words, filmed on NixOS on December 25 after Astra's
+  review of the first (`out/arena/v1/`). Every cast, price, crash and crossing in it is real. The arena, the 500-health
+  giant and the mana supply are set up by commands, and the wizard cannot be hurt in the fight.
+- **Arena cut 3, December 25.** The NixOS shader footage in `out/arena/rise/arena-rise.mp4` shows Fay using a prepared
+  teleport scroll, then opening a 31-block carving fed by 112 light vaults. The spell only sends mana upward.
+  In the wide take Fay moved 23 blocks and one vault fell from 8,000 to 2,864 mana. Commands stocked the vaults,
+  protected Fay and slowed the Warden for five seconds after the jump. The original portal sequence follows.
+  The isolated film build passed 714 GameTests on Hermes. Its source is in `out/arena/rise/film-source.tar.gz`,
+  separate from the shared checkout. Integration, combined testing and Ian’s review remain open.
 
 ## Elements and forces as physics (started 2026-12-25)
 
-In the same local commit as the beta 2 work. `out/snapshots/beta2-source-20261225.tar.gz` holds the beta 2 source from before it.
+Started in the same local commit as the beta 2 work. `out/snapshots/beta2-source-20261225.tar.gz` holds the beta 2 source from before it.
 Ian's words are in [the design](docs/EMERGENT_MAGIC.md#elements-as-physics).
 
-On NixOS the committed source passed all 1,162 Java tests, all 710 GameTests, and an hour earlier all ten restart checks and both
-scenes below on a real client.
+The first part is `ee3df07`. The rest, from time carried by a strike to affinity from bands, is in the local commit after it.
+Ian approved both commits on December 25, but no push. On NixOS the source of the second passed all 1,171 Java tests, all 718
+GameTests, all ten restart checks and the wells scene, and all 718 GameTests on Hermes as well.
 
 - [x] **Real forces for Slow, Featherfall and Lift.** `BodyForce` is the law, `SpellForces` applies it on the server and on
   a player's own client. An independent review found ridden mounts, time fields and stale movement handled wrongly. All fixed.
@@ -46,14 +54,27 @@ scenes below on a real client.
 - [x] **Void, space and dark as places.** `SpellWell` holds them, see [the design](docs/EMERGENT_MAGIC.md#places-that-a-spell-changes).
   In the scene void took 14 health from a golem, space drew items, a pig and the player in, and dark put out a burning pig
   and dimmed the player inside. Scene `dev/scenes/priority33-wells`, pictures in `visual-evidence/nixos-wells-20261225/`.
-  These three have had no independent review. Ian has not tried the numbers.
-- [ ] **Time resisted by mana.** `TimeGrip` and `CarriedMana` make people harder to slow the more mana they carry.
-  Built and passing its automated tests. Still to be looked at on a client.
-- [ ] **What is left of the odd elements.** A bolt of time still strikes like raw mana. Dark takes no light that a spell
-  paid for. Thrown spells fly straight through a gravity well. Void's ring is faint by day.
-- [ ] **Affinity from bands.** Analysed: with frequency and polarization 12 of 91 pairs move by more than 10 points, and each
-  element's average stays within 2. Ian agreed to matchups that shift on December 25. Not built yet. Also an admin command for a natural element.
-- [ ] **Healing and lures.** Agreed, not started.
+  Ian has not tried the numbers.
+- [x] **Time resisted by mana.** `TimeGrip` and `CarriedMana` make people harder to slow the more mana they carry. A strike of
+  time slows the place where it lands and fades. In the scene a block fell 0.6 blocks inside while one outside fell 2.9, and a
+  player walked at about 70 percent of their speed. Measuring that walk found that leaving any field of time threw a walking
+  player forward at nearly twice their speed. Fixed. Scene `dev/scenes/priority33-time`, pictures in `visual-evidence/nixos-time-20261225/`.
+- [x] **What was left of the odd elements.** Gravity wells bend thrown spells (scene `priority33-bent-stone`, pictures in
+  `visual-evidence/nixos-bent-stone-20261225/`), dark takes energy from lamps and beams of mana, and void's ring shows by day.
+- [x] **Two independent reviews.** They found endless mana from lava in a patch of dark and from anything falling past a
+  gravity well, lost mana in spells broken off on their way, boats without a pull, and mounts slowed twice. All fixed.
+- [x] **Affinity from bands.** `ManaBand` replaces the four steps. Operators change a natural element with
+  `/vectorregnum mana nature`.
+- [ ] **Boats in slow time.** A boat that a player rows ignores fields of time.
+- [ ] **Healing and lures.** Ian agreed to both, not started. This comes next. See [the design](docs/EMERGENT_MAGIC.md#elements-as-physics).
+- [ ] **Look at it in a client.** Nobody has watched a gravity well pull a rowed boat, or dark take energy from lamps and
+  beams. Automated tests cover the dark part. The forces scene passed before the last review fixes, and the time scene
+  before the second review's. Neither was repeated after.
+- [ ] **Ian's trial.** The strengths, fade times and new element matchups are provisional.
+
+Ideas for later, not agreed in detail: counterfields that work by energy, vessel size and leak from the material, sensing as a
+travelling pulse, sound as a force, gases and fluids, chemistry, and hammer and maul damage from mass and speed. Show Ian the
+new hammer and maul numbers before changing them.
 
 ## Beta 1 package
 

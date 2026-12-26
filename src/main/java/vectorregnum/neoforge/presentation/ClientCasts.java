@@ -20,6 +20,8 @@ final class ClientCasts {
     static final int MAX_SHOWN = 16;
     /** A wind-up whose end got lost is forgotten this many ticks after it should have ended. */
     private static final int LOST = 40;
+    /** Blocks of its way that stay in sight behind a spell whose way was bent. */
+    private static final double TRAIL = 3;
     private static final List<Cast> CASTS = new ArrayList<>();
     private static final List<Strike> STRIKES = new ArrayList<>();
     private static ClientLevel level;
@@ -83,6 +85,10 @@ final class ClientCasts {
             return;
         } else {
             if (cast.stage.stage() == Stage.WIND_UP) cast.left = hand(cast.stage, 1);
+            if (cast.stage.stage() == Stage.FLIGHT && stage.stage() == Stage.FLIGHT) {
+                turns(cast, stage, now);
+                return;
+            }
             if (cast.stage.stage() == Stage.FLIGHT) {
                 cast.flew = Math.max(1, now - cast.began) / 20.0;
             }
@@ -90,6 +96,17 @@ final class ClientCasts {
         }
         cast.stage = stage;
         if (stage.stage() != Stage.WIND_UP && cast.left == null) cast.left = hand(stage, 1);
+    }
+
+    /** Something has bent its way. What is seen of it trails off along the new one, no longer than it has flown. */
+    private static void turns(Cast cast, CastStagePayload stage, long now) {
+        double speed = Math.max(.05, stage.toward().length());
+        int trail = (int) Math.round(Math.min(TRAIL, (now - cast.began) * cast.stage.toward().length()) / speed);
+        int ticks = Math.min(CastStagePayload.MAX_TICKS, stage.ticks() + trail);
+        cast.from = stage.at().subtract(stage.toward().scale(trail));
+        cast.stage = new CastStagePayload(stage.instanceId(), stage.caster(), Stage.FLIGHT, stage.element(), cast.from, stage.toward(), stage.power(), stage.size(), 0, ticks);
+        cast.aimed = speed * ticks;
+        cast.began = now - trail;
     }
 
     /** It is thrown from the hand, and joins the line it really flies along before it gets to what stands there now. */

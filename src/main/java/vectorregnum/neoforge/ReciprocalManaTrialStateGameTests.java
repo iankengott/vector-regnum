@@ -40,6 +40,9 @@ public final class ReciprocalManaTrialStateGameTests {
     private static final BlockPos FOCUS = new BlockPos(3, 2, 5);
     private static final BlockPos SINK = FOCUS.east();
     private static final long Q = LocalManaExchange.QUANTA_PER_MANA;
+    /** What a charge of fire gives an arcane channel beside it. */
+    private static final int PAID = vectorregnum.neoforge.progression.ManaDrawRules.offeredMana(100, 0,
+            vectorregnum.neoforge.progression.ManaAffinity.FIRE, vectorregnum.neoforge.progression.ManaAffinity.ARCANE);
 
     @GameTest(template = "empty", timeoutTicks = 30, batch = "reciprocal_trial_draw_state_isolated")
     public static void realDrawInstallsExactlyOnePrivateRevisionAndClaimDenialRetainsIt(GameTestHelper test) {
@@ -75,7 +78,7 @@ public final class ReciprocalManaTrialStateGameTests {
                     "bystander cannot consume the genuine owner's opaque draw window");
             var committed = ReciprocalManaTrialState.installDraw(real, trial, domain, window, action).orElseThrow();
             test.assertValueEqual(committed.generation(), 1L, "exactly one monotone accepted transition");
-            test.assertValueEqual(committed.snapshot(), snapshot(1, 50, 50), "two real accounts and explicit affinity loss");
+            test.assertValueEqual(committed.snapshot(), snapshot(1, PAID, 100 - PAID), "two real accounts and explicit affinity loss");
             test.assertValueEqual(committed.snapshot().accountedQuanta(), before.accountedQuanta(),
                     "all preexisting cell and stored mana remains accounted");
             test.assertTrue(ReciprocalManaTrialState.view(real, trial, domain).orElseThrow() == committed
@@ -102,7 +105,7 @@ public final class ReciprocalManaTrialStateGameTests {
             test.assertTrue(ReciprocalManaTrialState.seal(real, trial, domain).isEmpty()
                             && f.open(real, UUID.randomUUID(), committed.snapshot()).isEmpty(),
                     "sealing cannot secretly free the slot to create a new opening balance");
-            test.assertValueEqual(ManaData.available(real), 50.0, "all bookkeeping leaves the ordinary real credit alone");
+            test.assertValueEqual(ManaData.available(real), (double) PAID, "all bookkeeping leaves the ordinary real credit alone");
             test.assertValueEqual(test.getBlockState(NODE).getValue(ManaCrystalNodeBlock.CHARGE), 1,
                     "exactly one charge spent by the ordinary interaction, not by the ledger");
         }

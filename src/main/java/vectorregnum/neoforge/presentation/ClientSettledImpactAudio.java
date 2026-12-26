@@ -71,7 +71,14 @@ final class ClientSettledImpactAudio {
         if (stage.stage() != CastStagePayload.Stage.FLIGHT && stage.stage() != CastStagePayload.Stage.LANDED || !ready(client)) return;
         long key = ~stage.instanceId();
         var flying = ACTIVE.remove(key);
-        if (flying != null) endWhoosh(flying);
+        if (flying != null) {
+            // One whose way was bent goes on sounding.
+            if (stage.stage() == CastStagePayload.Stage.FLIGHT) {
+                ACTIVE.put(key, flying);
+                return;
+            }
+            endWhoosh(flying);
+        }
         var settings = ClientPresentationRuntime.accessibility();
         if (settings.audioIntensity() <= 0 || stage.power() <= 0 || stage.toward().lengthSqr() < 1e-6) return;
         boolean lands = stage.stage() == CastStagePayload.Stage.LANDED;

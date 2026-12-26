@@ -311,7 +311,7 @@ public final class DevShowcaseController {
                 "VISUAL_CHECKPOINT_READY milestone=priority_23 player={} circle_sigils={} "
                         + "library_spells={} automation_relay={} vm_status={} vm_cost={} duration_ticks={} "
                         + "persistence_claim={} player_schema={} create_renderer_probe={} "
-                        + "element_palette_count=14 affinity_matrix=100,75,50,25 opposed_floor=25 "
+                        + "element_palette_count=14 affinity_bands=14 affinity_floor=25 "
                         + "natural_element=server_authoritative channel_attunement={} "
                         + "casting_methods=6 reagent_kinds=4 ritual_offering=quartz field_manual=" + TutorialGuide.CURRENT_GUIDE_VERSION + " "
                         + "persistent_contracts=queued five_spell_expansion=5",
@@ -424,7 +424,7 @@ public final class DevShowcaseController {
         vectorregnum.core.casting.CastingPolicy policy = CastingResourceService.policy();
         VectorRegnumMod.LOGGER.info(
                 "VISUAL_CHECKPOINT_READY milestone=priority_28 player={} library_spells={} "
-                        + "affinity_bands=100,75,50,25 config=server "
+                        + "affinity_floor=25 config=server "
                         + "reagent_potency=5,4,1,0.15 floors={},{},{},{} "
                         + "survival_multiplayer=production_gametests abuse=bounded "
                         + "profile=deterministic target_pack=isolated_hermes release_priority=29",

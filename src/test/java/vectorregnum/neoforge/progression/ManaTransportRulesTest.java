@@ -29,9 +29,17 @@ class ManaTransportRulesTest {
         var result = ManaTransportRules.transfer(source, target, 100, 4,
                 ManaTransportRules.ConduitTier.RESONANT);
 
-        assertEquals(5, result.delivered());
-        assertEquals(15, result.dissipated());
-        assertEquals(200, result.destination().stored());
+        int efficiencyBp = (int) Math.floor(10_000
+                * ManaDrawRules.compatibility(ManaAffinity.FIRE, ManaAffinity.ICE));
+        int expectedExtracted = (target.space() * 10_000 + efficiencyBp - 1) / efficiencyBp;
+        int expectedDelivered = expectedExtracted * efficiencyBp / 10_000;
+        int expectedDissipated = expectedExtracted - expectedDelivered;
+
+        assertEquals(expectedDelivered, result.delivered());
+        assertEquals(expectedDissipated, result.dissipated());
+        assertEquals(target.stored() + expectedDelivered, result.destination().stored());
+        assertEquals(source.stored() + target.stored(),
+                result.source().stored() + result.destination().stored() + result.dissipated());
     }
 
     @Test

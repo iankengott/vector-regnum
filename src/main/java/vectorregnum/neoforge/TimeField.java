@@ -109,9 +109,12 @@ public final class TimeField {
     private long given;
     /** Strain quanta accumulated on non-player living bodies until a whole point of harm is due. */
     private final Map<LivingEntity, Long> strained = new IdentityHashMap<>();
+    private boolean rested;
     private int age;
     private long last;
     private boolean paid;
+    /** Nothing holds it. It was struck into time and relaxes by itself. */
+    private final boolean free;
 
     private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(VectorRegnumMod.MOD_ID, path); }
 
@@ -142,7 +145,56 @@ public final class TimeField {
         strength = LocalTime.strength(percent);
         reached = strength;
         energy = LooseManaPockets.quanta(LocalTime.price(radius, percent, ticks));
+        free = false;
     }
+
+    /** Paid mana that a strike puts into time at once. */
+    private TimeField(ServerPlayer owner, Vec3 centre, long quanta) {
+        this.owner = owner;
+        this.centre = centre;
+        world = owner.serverLevel();
+        focus = BlockPos.containing(centre);
+        installation = null;
+        support = device = null;
+        relayProgram = null;
+        tabletInstallation = null;
+        radius = LocalTime.burst(LooseManaPockets.mana(quanta));
+        percent = LocalTime.SLOWEST_PERCENT;
+        ticks = LocalTime.MAX_TICKS;
+        strength = LocalTime.strength(percent);
+        energy = quanta;
+        free = paid = true;
+    }
+
+    private static boolean room(ServerPlayer owner, ServerLevel world, int more) {
+        var payer = RelayOperator.principal(owner);
+        return ACTIVE.stream().filter(field -> field.world == world).count() + more <= MAX_PER_WORLD
+                && ACTIVE.stream().filter(field -> RelayOperator.principal(field.owner).equals(payer)).count() + more <= MAX_PER_OWNER;
+    }
+
+    static boolean room(ServerPlayer owner, int more) { return room(owner, owner.serverLevel(), more); }
+
+    /** Slows time around a place. Without room for it the mana only comes loose. */
+    static void burst(ServerPlayer owner, Vec3 centre, long quanta) {
+        var field = new TimeField(owner, centre, quanta);
+        if (!room(owner, 1) || !field.valid()) {
+            field.rest();
+            return;
+        }
+        field.last = field.world.getGameTime();
+        field.reached = TimeGrip.solve(field.radius, field.percent, field.power()).strength();
+        ACTIVE.add(field);
+        Reserve.of(field.world).setDirty();
+        field.tell(field.remaining());
+    }
+
+    /** Mana a tick that acts now. What nobody holds loses the same share of the rest in every tick. */
+    private double power() { return free ? LooseManaPockets.mana(energy - given) / LocalTime.RELAX : LocalTime.power(radius, percent); }
+
+    private int remaining() { return free ? Math.min(ticks - age, LocalTime.fading(radius, LooseManaPockets.mana(energy - given))) : ticks - age; }
+
+    /** How far from its caster it may touch anybody. */
+    private double grasp() { return free ? vectorregnum.core.security.MechanicLimits.MAX_RANGE : REACH + radius; }
 
     /** Checks a field and changes nothing yet. It acts once it is published, and lets mana go once it is {@link #paid}. */
     static TimeField prepare(ServerPlayer owner, BlockPos focus, BlockPos installation, int radius, int percent, int ticks) {
@@ -158,16 +210,14 @@ public final class TimeField {
     }
 
     void validate() {
-        var payer = RelayOperator.principal(owner);
-        require(!ACTIVE.contains(this) && valid()
-                && ACTIVE.stream().filter(field -> field.world == world).count() < MAX_PER_WORLD
-                && ACTIVE.stream().filter(field -> RelayOperator.principal(field.owner).equals(payer)).count() < MAX_PER_OWNER);
+        require(!ACTIVE.contains(this) && valid() && room(owner, world, 1));
     }
 
     private boolean valid() {
         if (!owner.isAlive() || owner.isSpectator() || owner.serverLevel() != world || !SpellCasters.isCurrent(owner)
                 || relayProgram != null && !relayProgram.mayContinue(owner)
                 || tabletInstallation != null && !tabletInstallation.mayContinue(owner)) return false;
+        if (free) return world.hasChunkAt(focus);
         if (installation != null && (!world.hasChunkAt(installation) || world.getBlockState(installation) != device
                 || !SpellSecurityPolicy.canModifyBlock(owner, installation, device))) return false;
         return world.hasChunkAt(focus) && world.getBlockState(focus) == support && CarvedShape.solid(support, world, focus)
@@ -198,7 +248,7 @@ public final class TimeField {
 
     private record Sample(TimeGrip.Body body, List<Entity> group) {}
 
-    private boolean mayAffect(Entity root) { return mayAffect(owner, root, REACH + radius); }
+    private boolean mayAffect(Entity root) { return mayAffect(owner, root, grasp()); }
 
     private static boolean mayAffect(ServerPlayer owner, Entity root, double reach) {
         return root.getSelfAndPassengers().allMatch(one -> SpellSecurityPolicy.canAffectEntity(owner, one, reach));
@@ -288,23 +338,26 @@ public final class TimeField {
                     if (share <= 0) continue;
                     var mob = mobs.get(i);
                     presentMobs.add(mob);
-                    long bank = strained.getOrDefault(mob, 0L) + share;
+                    // Out of the account while it hurts, which may end this field.
+                    var old = strained.remove(mob);
+                    long bank = (old == null ? 0 : old) + share;
                     kept += share;
                     budget -= share;
                     if (bank >= HEALTH_QUANTA) {
                         int points = (int) (bank / HEALTH_QUANTA);
                         long cost = points * HEALTH_QUANTA;
+                        double before = mob.getHealth() + mob.getAbsorptionAmount();
+                        int safe = mob.invulnerableTime;
                         mob.invulnerableTime = 0;
-                        boolean hurt = mob.hurt(world.damageSources().magic(), (float) points);
+                        mob.hurt(world.damageSources().magic(), (float) points);
+                        mob.invulnerableTime = safe;
                         bank -= cost;
-                        if (!hurt) kept -= cost;
+                        // What it did not really lose comes loose.
+                        double lost = Math.clamp(before - Math.max(0, mob.getHealth()) - mob.getAbsorptionAmount(), 0, points);
+                        kept -= cost - Math.min(cost, Math.round(lost * HEALTH_QUANTA));
                     }
-                    if (bank > 0 && mob.isAlive()) {
-                        strained.put(mob, bank);
-                    } else {
-                        strained.remove(mob);
-                        if (bank > 0) kept -= bank;
-                    }
+                    if (bank > 0 && mob.isAlive() && !rested) strained.put(mob, bank);
+                    else kept -= bank;
                 }
             }
         }
@@ -335,12 +388,13 @@ public final class TimeField {
         if (!valid()) return false;
         age++;
         // From the whole each time, so that no fraction is lost on the way.
-        long gone = energy * age / ticks;
+        double power = power();
+        long gone = free ? Math.min(energy, given + Math.max(1, Math.round(power * LooseManaPockets.QUANTA_PER_MANA))) : energy * age / ticks;
         long tickQuanta = gone - given;
         given = gone;
         var samples = gatherBodies();
         var bodies = samples.isEmpty() ? List.<TimeGrip.Body>of() : samples.stream().map(Sample::body).toList();
-        var result = TimeGrip.solve(radius, percent, LocalTime.power(radius, percent), bodies);
+        var result = TimeGrip.solve(radius, percent, power, bodies);
         reached = result.strength();
         if (paid) {
             long strainNet = applyStrain(samples, result, tickQuanta);
@@ -348,26 +402,29 @@ public final class TimeField {
             Reserve.of(world).setDirty();
         }
         float rateNow = reachedRate();
-        if (age < ticks && (age % TimeFieldPayload.REFRESH == 0 || Math.abs(rateNow - toldRate) > FEEL_THRESHOLD * toldRate))
-            tell(ticks - age);
-        return age < ticks;
+        int left = remaining();
+        if (left > 0 && (age % TimeFieldPayload.REFRESH == 0 || Math.abs(rateNow - toldRate) > FEEL_THRESHOLD * toldRate))
+            tell(left);
+        return left > 0;
     }
 
     /** As with every lasting force, what it still holds stays with whoever feeds it and is let go there. */
     private void rest() {
+        rested = true;
         long left = energy - given;
         given = energy;
         long pending = pendingStrainQuanta();
         strained.clear();
         spill(centre, pending);
-        spill(installation != null ? Vec3.atCenterOf(installation)
+        spill(free ? centre : installation != null ? Vec3.atCenterOf(installation)
                 : owner.serverLevel() == world ? owner.getBoundingBox().getCenter() : centre, left);
         Reserve.of(world).setDirty();
     }
 
     private static void endIf(Predicate<TimeField> over) {
         var ended = new ArrayList<TimeField>();
-        ACTIVE.removeIf(field -> over.test(field) && ended.add(field));
+        // A body that is hurt may end or open others meanwhile.
+        for (var field : List.copyOf(ACTIVE)) if (ACTIVE.contains(field) && over.test(field) && ACTIVE.remove(field)) ended.add(field);
         for (var field : ended) {
             if (field.paid) field.rest();
             field.tell(0);
@@ -396,7 +453,7 @@ public final class TimeField {
         for (var field : ACTIVE) {
             if (field.world != world || found == MAX_PER_WORLD) continue;
             double share = LocalTime.share(field.centre.distanceTo(point), field.radius);
-            if (share > 0 && may.test(field.owner, REACH + field.radius)) strengths[found++] = share * field.reached;
+            if (share > 0 && may.test(field.owner, field.grasp())) strengths[found++] = share * field.reached;
         }
         found = SpellWell.slowed(world, point, owner -> may.test(owner, REACH + LocalTime.MAX_RADIUS), strengths, found);
         return found == 0 ? 1 : LocalTime.counted(LocalTime.combined(Arrays.copyOf(strengths, found)));
@@ -415,7 +472,7 @@ public final class TimeField {
 
     /** The fields of a world, as clients are told of them. */
     static List<TimeFieldPayload> fields(ServerLevel world) {
-        return ACTIVE.stream().filter(field -> field.world == world).map(field -> field.told(field.ticks - field.age)).toList();
+        return ACTIVE.stream().filter(field -> field.world == world).map(field -> field.told(field.remaining())).toList();
     }
 
     private float reachedRate() {
@@ -468,6 +525,8 @@ public final class TimeField {
         var root = body.getRootVehicle();
         var carrier = root == body ? null : OWN.get(root);
         if (root != body && (carrier == null || carrier.seen != now)) return;
+        // Whoever steers it moves it on their own client, and it feels time by the same marks as they do.
+        if (root.getControllingPassenger() instanceof Player) return;
         double rate = root == body ? rate(body) : 1;
         if (root == body && (rate == 1 || load(world).bodies++ >= MAX_BODIES)) return;
         var own = OWN.get(body);
@@ -571,11 +630,14 @@ public final class TimeField {
         set(body, Attributes.GRAVITY, rate == 1 ? 1 : LocalTime.gravity(rate));
         set(body, Attributes.JUMP_STRENGTH, rate == 1 ? 1 : LocalTime.jump(rate));
         if (!(body instanceof ServerPlayer player) || player.isPassenger()) return;
-        // They keep their own speed across the rim, so what is seen of it changes.
-        var seen = player.getKnownMovement().scale(rate / was);
+        // They keep their own speed across the rim, so what is seen of it changes. The ground takes most of a step before
+        // the next one, and their client adds its own push to what is left.
+        var seen = SpellForces.carried(player.serverLevel(), player, player.getKnownMovement()).scale(rate / was);
         if (seen.lengthSqr() < 1e-8) return;
+        player.setKnownMovement(player.getKnownMovement().scale(rate / was));
+        // On the ground a small difference is gone after a step, and telling them of it would only make them stumble.
+        if (player.onGround() && seen.length() * Math.abs(1 - was / rate) < .02) return;
         player.setDeltaMovement(seen);
-        player.setKnownMovement(seen);
         player.hasImpulse = true;
         player.hurtMarked = true;
     }

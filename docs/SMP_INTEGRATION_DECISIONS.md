@@ -88,6 +88,10 @@ matrix affects source conversion, cast cost, stability, and upkeep without
 changing the permanent identity. Arcane provides a neutral fallback whose
 exact efficiency is configurable; it cannot outperform a natural match.
 
+On December 25, 2026 Ian agreed that matchups may shift so that they come from physics. The four steps are gone. Each element
+is a band of mana with a centre, a width and an angle (`elemental_affinities.json`), and efficiency is how much two bands
+overlap (`ManaBand`), anywhere from 25 to 100%. Only an operator can change a natural element.
+
 ## Reagents, media, and resource commitment
 
 Bare casts, rituals, engravings, spellbooks, scrolls, and installed circles are

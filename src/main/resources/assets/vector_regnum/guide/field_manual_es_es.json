@@ -672,8 +672,8 @@
                 "diagram": "elemental_identity_and_attunement",
                 "natural": "permanent",
                 "attunement": "mutable",
-                "bands": "100,75,50,25",
-                "opposed_floor": "25"
+                "bands": "25-100",
+                "floor": "25"
               }
             },
             {

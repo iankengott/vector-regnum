@@ -40,14 +40,18 @@ public final class CommittedManaTransportQuietGameTests {
             assertQuiet(test, original, 160, 6,
                     "two matching finite charges delivered 80 each; the crystal is now less full than the vial");
             // Different affinity does not mean incompatible. This real lower-yield
-            // transfer fits the last 40, and a full crystal pushes it all the way.
+            // transfer fits in the last 40, and leaves too little room for another charge.
             test.setBlock(NODE, test.getBlockState(NODE).setValue(ManaCrystalNodeBlock.CHARGE, 8).setValue(ManaCrystalNodeBlock.AFFINITY, ManaAffinity.FIRE));
         });
         test.runAfterDelay(110, () -> {
+            int expectedAfterMismatch = 160 + ManaReservoirBlockEntity.expectedDelivery(100,
+                    ManaAffinity.FIRE, ManaAffinity.ARCANE, 3, ManaTransportRules.ConduitTier.RAW_CRYSTAL);
             test.assertTrue(receiver(test) == original, "the actual same vial filled through the route");
+            test.assertTrue(expectedAfterMismatch > 160 && expectedAfterMismatch <= original.capacity(),
+                    "lower-yield charge fit inside the remaining 40");
             assertReachable(test, true);
-            assertQuiet(test, original, original.capacity(), 7,
-                    "full receiver emits no evidence and leaves a finite reachable charge untouched");
+            assertQuiet(test, original, expectedAfterMismatch, 7,
+                    "capped receiver emits no evidence and leaves a finite reachable charge untouched");
             test.setBlock(BEND, Blocks.AIR);
             test.setBlock(VIAL, Blocks.AIR);
             test.setBlock(VIAL, vialState);

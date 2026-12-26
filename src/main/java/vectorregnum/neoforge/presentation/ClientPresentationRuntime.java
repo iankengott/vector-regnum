@@ -106,7 +106,10 @@ public final class ClientPresentationRuntime {
                 .playToClient(RitualFlowPayload.TYPE, RitualFlowPayload.CODEC,
                         (payload, context) -> context.enqueueWork(() -> ClientGathering.accept(payload)))
                 .playToClient(SpellLinkPayload.TYPE, SpellLinkPayload.CODEC,
-                        (payload, context) -> context.enqueueWork(() -> ClientLinks.start(payload)))
+                        (payload, context) -> context.enqueueWork(() -> {
+                            ClientJumps.start(payload);
+                            ClientLinks.start(payload);
+                        }))
                 .playToClient(SpellAuraPayload.TYPE, SpellAuraPayload.CODEC,
                         (payload, context) -> context.enqueueWork(() -> ClientRings.start(payload)))
                 .playToClient(SpellBurstPayload.TYPE, SpellBurstPayload.CODEC,
@@ -313,10 +316,18 @@ public final class ClientPresentationRuntime {
         return ClientDrawnEffects.available() && connection != null && connection.hasChannel(SpellLinkPayload.TYPE);
     }
 
+    private static java.lang.ref.WeakReference<net.minecraft.client.multiplayer.ClientLevel> known;
+
     private static void tick(Minecraft client) {
         if (client.level == null || client.player == null) { clear(); ClientOpenings.clear(); return; }
+        if (known == null || known.get() != client.level) {
+            // Both act on bodies, and nothing of them is true in another world.
+            if (known != null) { WellPayload.Near.clear(); TimeFieldPayload.Near.clear(); }
+            known = new java.lang.ref.WeakReference<>(client.level);
+        }
         ClientCirclePreviews.tick(client);
         ClientOpenings.tick(client);
+        ClientJumps.tick(client);
         ClientGathering.tick(client);
         Iterator<ActiveCue> iterator = ACTIVE_CUES.iterator();
         while (iterator.hasNext()) {
@@ -342,6 +353,7 @@ public final class ClientPresentationRuntime {
         ClientOpticalBeams.clear();
         ClientCasts.clear();
         ClientLinks.clear();
+        ClientJumps.clear();
         ClientGathering.clear();
         ClientMotes.clear();
         ClientRings.clear();

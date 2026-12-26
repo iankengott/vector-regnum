@@ -239,6 +239,13 @@ public final class SpellWellGameTests {
             }
         };
         test.onEachTick(count);
+        // What something else falls past it pays for nobody's motion.
+        var falling = place.husk(new BlockPos(4, 2, 4));
+        test.onEachTick(() -> {
+            if (!falling.isAlive()) return;
+            falling.setPos(middle.add(0, -4, 0));
+            falling.setDeltaMovement(0, -1.5, 0);
+        });
         test.runAfterDelay(6, () -> place.guarded(() -> {
             count.run();
             double left = light.getX() - middle.x + 3, right = middle.x + 3 - heavy.getX();
@@ -248,6 +255,7 @@ public final class SpellWellGameTests {
             test.assertTrue(Math.abs(spent - given[0]) < spent * .02, "their motion is what it spent: " + given[0] + " of " + spent);
             light.discard();
             heavy.discard();
+            falling.discard();
             SpellWell.cancel(place.caster.player().getUUID());
             place.close();
             test.succeed();
@@ -278,6 +286,50 @@ public final class SpellWellGameTests {
         }));
     }
 
+    /** Whatever falls past a well by the game's own weight never fills it. */
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "space_fall")
+    public void fallingPastAWellFeedsItNothing(GameTestHelper test) {
+        var place = new Place(test);
+        var middle = Vec3.atCenterOf(test.absolutePos(new BlockPos(4, 14, 4)));
+        var husk = place.husk(new BlockPos(4, 2, 4));
+        double energy = Strike.energy(4), all = place.loose.total();
+        SpellWell.open(place.caster.player(), vectorregnum.core.Element.SPACE, List.of(middle), energy);
+        double[] most = {0};
+        test.onEachTick(() -> {
+            if (test.getTick() > 30) return;
+            husk.setPos(middle.add(0, -4, 0));
+            husk.setDeltaMovement(0, -1.5, 0);
+            most[0] = Math.max(most[0], SpellWell.held(test.getLevel()) + place.loose.total() - all);
+        });
+        test.runAfterDelay(31, () -> place.guarded(() -> {
+            VectorRegnumMod.LOGGER.info("SPACE falling past: {} of {}", most[0], energy);
+            test.assertTrue(most[0] <= energy + EXACT * 40, "nothing is won: " + most[0]);
+            husk.discard();
+            place.close();
+            test.succeed();
+        }));
+    }
+
+    /** What is broken off on its way lets go of the mana it carried. */
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "flight_broken")
+    public void aBrokenOffSpellComesLoose(GameTestHelper test) {
+        var place = new Place(test);
+        var from = Vec3.atCenterOf(test.absolutePos(new BlockPos(1, 14, 0)));
+        double energy = Strike.energy(2), all = place.loose.total();
+        place.loose.holdStill();
+        var stone = vectorregnum.core.physics.ThrownMatter.of(vectorregnum.core.Element.EARTH, 2, energy);
+        SpellFlights.launch(place.caster.player(), vectorregnum.core.Element.EARTH, stone, energy, from, new Vec3(0, 1, 0), 40, stone.radius(), landing -> false);
+        test.runAfterDelay(2, () -> test.getLevel().getServer().getPlayerList().remove(place.caster.player()));
+        test.runAfterDelay(6, () -> {
+            place.loose.release();
+            place.guarded(() -> {
+                close(test, place.loose.total() - all, energy, "all of it is loose");
+                place.close();
+                test.succeed();
+            });
+        });
+    }
+
     /** A deep one slows time in it. */
     @GameTest(template = "empty", timeoutTicks = 60, batch = "space_time")
     public void deepSpaceSlowsTime(GameTestHelper test) {
@@ -291,5 +343,66 @@ public final class SpellWellGameTests {
         far.discard();
         place.close();
         test.succeed();
+    }
+
+    /** What a spell throws falls in as well, and lands with no more and no less than was put into it. */
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "space_flight")
+    public void aThrownSpellIsBentAndTheWellPays(GameTestHelper test) {
+        var place = new Place(test);
+        var from = Vec3.atCenterOf(test.absolutePos(new BlockPos(1, 14, 0)));
+        var middle = from.add(3, 0, 6);
+        double energy = Strike.energy(4), all = place.loose.total();
+        place.loose.holdStill();
+        var stone = vectorregnum.core.physics.ThrownMatter.of(vectorregnum.core.Element.EARTH, 1, Strike.energy(1));
+        var landed = new SpellFlights.Landing[1];
+        SpellWell.open(place.caster.player(), vectorregnum.core.Element.SPACE, List.of(middle), energy);
+        SpellFlights.launch(place.caster.player(), vectorregnum.core.Element.EARTH, stone, Strike.energy(1), from, new Vec3(0, 0, 1), 9, stone.radius(), landing -> {
+            landed[0] = landing;
+            return false;
+        });
+        test.runAfterDelay(30, () -> {
+            place.loose.release();
+            place.guarded(() -> {
+                test.assertTrue(landed[0] != null, "it got to the end of its way");
+                double aside = landed[0].at().x - from.x;
+                VectorRegnumMod.LOGGER.info("SPACE flight aside={} at={}", aside, landed[0].at().subtract(from));
+                test.assertTrue(aside > .3, "drawn toward the well: " + aside);
+                close(test, SpellWell.held(test.getLevel()) + place.loose.total() - all, energy, "what sped it up is loose where it ended");
+                place.close();
+                test.succeed();
+            });
+        });
+    }
+
+    /** A strike of time slows the place, runs out by itself and is all loose afterwards. */
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "time_burst")
+    public void aStrikeOfTimeSlowsAPlaceAndRelaxes(GameTestHelper test) {
+        var place = new Place(test);
+        var player = place.caster.player();
+        var husk = place.husk(new BlockPos(1, 2, 5));
+        double energy = Strike.energy(2), all = place.loose.total();
+        double[] first = {1};
+        test.runAfterDelay(2, () -> place.guarded(() -> {
+            player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, husk.getBoundingBox().getCenter());
+            SemanticSpellExecutor.execute(player, List.of(op(SemanticOpcode.LOOK_VECTOR), op(SemanticOpcode.ELEMENT_TIME), op(SemanticOpcode.SHAPE_PROJECTILE),
+                    new SemanticInstruction(SemanticOpcode.SET_MAGNITUDE, Map.of("power", new SemanticValue.NumberValue(2)), SourceLocation.at(0, "TEST")),
+                    op(SemanticOpcode.APPLY_DAMAGE), op(SemanticOpcode.EXECUTE)), false);
+            test.assertValueEqual(TimeField.fields(test.getLevel()).size(), 1, "one place of slow time");
+            test.assertTrue(husk.getHealth() == husk.getMaxHealth(), "no blow");
+        }));
+        test.runAfterDelay(6, () -> place.guarded(() -> {
+            first[0] = TimeField.rate(husk);
+            test.assertTrue(first[0] < .8, "slower there: " + first[0]);
+        }));
+        test.runAfterDelay(150, () -> place.guarded(() -> {
+            double later = TimeField.rate(husk), harm = (husk.getMaxHealth() - husk.getHealth()) * Strike.HEALTH;
+            VectorRegnumMod.LOGGER.info("TIME burst first={} later={} harm={}", first[0], later, harm);
+            test.assertTrue(later > first[0] + .05 && later < 1, "it relaxes by itself: " + first[0] + " and then " + later);
+            TimeField.cancel(player.getUUID());
+            close(test, place.loose.total() - all + harm, energy, "all of it is loose");
+            husk.discard();
+            place.close();
+            test.succeed();
+        }));
     }
 }

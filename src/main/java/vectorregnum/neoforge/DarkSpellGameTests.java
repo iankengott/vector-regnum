@@ -161,8 +161,8 @@ public final class DarkSpellGameTests {
         var place = new Place(test);
         var level = test.getLevel();
         var husk = place.husk(new BlockPos(4, 2, 4));
-        int fireTicks = 95;
-        husk.setRemainingFireTicks(fireTicks);
+        int fireTicks = 100;
+        SpellStrikes.burn(husk, fireTicks / 20);
         double fireEnergy = fireTicks * Strike.HEALTH / 20.0;
         double energy = Strike.energy(4);
         double looseBefore = place.loose.total();
@@ -181,6 +181,35 @@ public final class DarkSpellGameTests {
                 double looseAfter = place.loose.total();
                 close(test, (areaAfter - areaBefore) + (looseAfter - looseBefore), energy + fireEnergy,
                         "paid plus extinguished fire energy conserved");
+                husk.discard();
+                place.close();
+                test.succeed();
+            });
+        });
+    }
+
+    /** Fire that no spell paid for goes out too, but no mana comes of it. */
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "dark_free_fire")
+    public void freeFireGoesOutAndGivesNothing(GameTestHelper test) {
+        var place = new Place(test);
+        var level = test.getLevel();
+        var husk = place.husk(new BlockPos(4, 2, 4));
+        double energy = Strike.energy(4), before = place.loose.total();
+        SpellStrikes.burn(husk, 5);
+        test.assertValueEqual(SpellStrikes.paidFire(husk), 100, "a spell paid for this fire");
+        husk.clearFire();
+        husk.setRemainingFireTicks(90);
+        test.assertValueEqual(SpellStrikes.paidFire(husk), 0, "water put it out, and this is another one");
+        place.loose.holdStill();
+        SpellWell.open(place.caster.player(), Element.DARK, List.of(husk.getBoundingBox().getCenter()), energy);
+        // As lava does it, again in every tick.
+        test.onEachTick(() -> { if (test.getTick() < 10 && husk.isAlive()) husk.setRemainingFireTicks(300); });
+        test.runAfterDelay(14, () -> {
+            place.loose.release();
+            place.guarded(() -> {
+                test.assertTrue(!husk.isOnFire(), "it is out");
+                close(test, savedReserveMana(level), SpellWell.held(level), "nothing was stored");
+                close(test, SpellWell.held(level) + place.loose.total() - before, energy, "nothing was won");
                 husk.discard();
                 place.close();
                 test.succeed();
@@ -289,10 +318,10 @@ public final class DarkSpellGameTests {
         var place = new Place(test);
         var level = test.getLevel();
         var husk = place.husk(new BlockPos(4, 2, 4));
-        int fireTicks = 95;
-        husk.setRemainingFireTicks(fireTicks);
-        double fireEnergy = fireTicks * Strike.HEALTH / 20.0; // 12.16 mana
-        double energy = 2.0; // capacity = 8.0 mana < 12.16 mana -> overfills immediately
+        int fireTicks = 100;
+        SpellStrikes.burn(husk, fireTicks / 20);
+        double fireEnergy = fireTicks * Strike.HEALTH / 20.0; // 12.8 mana
+        double energy = 2.0; // capacity = 8.0 mana < 12.8 mana -> overfills immediately
         double looseBefore = place.loose.total();
         int areaBefore = areaHeat(level, husk.blockPosition(), 4);
         place.loose.holdStill();
@@ -397,6 +426,45 @@ public final class DarkSpellGameTests {
                     test.succeed();
                 });
             });
+        }));
+    }
+
+    /** Light that a spell paid for goes in. Two patches over one lamp do not take more than it gives. */
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "dark_lamp")
+    public void paidLightGoesInOnce(GameTestHelper test) {
+        var place = new Place(test);
+        var level = test.getLevel();
+        var lamp = new BlockPos(4, 3, 4);
+        test.setBlock(lamp, TemporarySpellContent.mageLight().defaultBlockState().setValue(MageLightBlock.LEVEL, 15));
+        var middle = Vec3.atCenterOf(test.absolutePos(lamp));
+        for (int i = 0; i < 2; i++) SpellWell.open(place.caster.player(), Element.DARK, List.of(middle), Strike.energy(4));
+        test.runAfterDelay(40, () -> place.guarded(() -> {
+            double soaked = savedReserveMana(level) - SpellWell.held(level);
+            test.assertTrue(soaked > 2 && soaked <= 41 * .1, "about two seconds of a full lamp, and never more: " + soaked);
+            test.setBlock(lamp, Blocks.AIR);
+            place.close();
+            test.succeed();
+        }));
+    }
+
+    /** A beam gets weaker in it, and what it lost is in the patch. */
+    @GameTest(template = "empty", timeoutTicks = 60, batch = "dark_beam")
+    public void aBeamLosesItsLightToThePatch(GameTestHelper test) {
+        var place = new Place(test);
+        var level = test.getLevel();
+        var middle = Vec3.atCenterOf(test.absolutePos(new BlockPos(4, 8, 4)));
+        SpellWell.open(place.caster.player(), Element.DARK, List.of(middle), Strike.energy(4));
+        test.runAfterDelay(2, () -> place.guarded(() -> {
+            double before = savedReserveMana(level) - SpellWell.held(level);
+            var trace = vectorregnum.core.physics.Optics.trace(new vectorregnum.core.vm2.Vector3(middle.x - 4, middle.y, middle.z),
+                    new vectorregnum.core.vm2.Vector3(1, 0, 0), 200, new OpticalWorld(place.caster.player()));
+            int lost = trace.dimmed().stream().mapToInt(vectorregnum.core.physics.Optics.Dimmed::units).sum();
+            test.assertTrue(lost > 150 && lost < 200, "most of it is taken up on the way through: " + lost + ", " + trace.stop() + " after " + trace.segments());
+            for (var part : trace.dimmed())
+                test.assertTrue(DarkSpell.soak(level, new BlockPos(part.at().x(), part.at().y(), part.at().z()), part.units()), "inside the patch");
+            close(test, savedReserveMana(level) - SpellWell.held(level) - before, lost, "and is in the patch");
+            place.close();
+            test.succeed();
         }));
     }
 }

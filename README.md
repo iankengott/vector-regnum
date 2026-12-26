@@ -316,7 +316,7 @@ automated and server tests, not a blind trial with human players.
 - Every character has one deterministic permanent natural element persisted in
   the player record (schema 4). Natural identity governs spell affinity cost/stability; the separate
   channel does not rewrite identity. The JSON-backed symmetric matrix admits
-  only 100/75/50/25% bands, with Arcane neutral, rare Void, and a 25% floor.
+  affinities that follow from bands of mana, with unpolarized Arcane, rare Void, and a 25% floor.
 - Crystal/media recipes, optional field lessons, and sparse first-join notes.
   The Field Manual is searchable and scrollable, with three original
   illustrated plates, contextual links, tooltips, live shaped/shapeless recipe
@@ -480,6 +480,7 @@ Casting style, reagents, rituals and active effects:
 
 ```text
 /vectorregnum casting
+/vectorregnum mana nature <player> <element>   # operators only
 /vectorregnum casting ask
 /vectorregnum casting choose finger|hand|staff|orb
 /vectorregnum casting take_off
@@ -537,7 +538,7 @@ path is unavailable. See [SPELL_PRESENTATION.md](SPELL_PRESENTATION.md) and
 ## Design and companion mods
 
 Each character has one permanent natural element, and mutable attunement follows
-the 100/75/50/25% affinity bands. Origins, combat, progression, story,
+affinities from 25 to 100 percent that follow from bands of mana. Origins, combat, progression, story,
 administration and the modpack are separate repositories that connect through the
 optional [integration API](docs/INTEGRATION_API_V1.md). See the
 [SMP decisions](docs/SMP_INTEGRATION_DECISIONS.md).

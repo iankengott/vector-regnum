@@ -50,6 +50,28 @@ public final class LocalTime {
     /** Mana for the whole time, paid in advance. */
     public static double price(int radius, int percent, int ticks) { return power(radius, percent) * ticks; }
 
+    /** Ticks in which time that nobody holds back goes most of the way to its ordinary rate. Provisional. */
+    public static final int RELAX = 100;
+    /** A difference in rate this small, as a logarithm, is as good as none. */
+    private static final double SMALLEST = .05;
+
+    /**
+     * How far one portion of mana reaches that goes into time at once, with nothing to hold it there. It spreads until it
+     * can no longer slow all of that place to the slowest rate, so none of it is wasted.
+     */
+    public static int burst(double mana) {
+        if (!(mana >= 0) || !Double.isFinite(mana)) throw new IllegalArgumentException("Invalid mana");
+        int radius = 1;
+        while (radius < MAX_RADIUS && power(radius, SLOWEST_PERCENT) < mana / RELAX) radius++;
+        return radius;
+    }
+
+    /** Ticks until a burst with this much mana left is as good as over, if nothing in it holds mana. */
+    public static int fading(int radius, double mana) {
+        double strength2 = mana / RELAX / (PER_BLOCK * volume(radius));
+        return strength2 <= SMALLEST * SMALLEST ? 0 : (int) Math.min(MAX_TICKS, Math.ceil(RELAX * Math.log(strength2 / (SMALLEST * SMALLEST))));
+    }
+
     /**
      * The rate where fields overlap, each given as its logarithm there. Rates multiply, so opposite ones cancel. But two
      * equal fields together would take four times the power of one, and only twice that is paid. So they go no further than

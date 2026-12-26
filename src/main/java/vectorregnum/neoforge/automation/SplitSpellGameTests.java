@@ -52,22 +52,22 @@ public final class SplitSpellGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 380, batch = "split_spell_split")
-    public void onTwoPages(GameTestHelper t) { run(t, "split", true, 73, 715.75, circle((Object[]) MAKES_HEAT), circle((Object[]) SENDS_IT_ON)); }
+    public void onTwoPages(GameTestHelper t) { run(t, "split", true, 73, 578.95, circle((Object[]) MAKES_HEAT), circle((Object[]) SENDS_IT_ON)); }
 
     @GameTest(template = "empty", timeoutTicks = 980, batch = "split_spell_three")
-    public void onThreePages(GameTestHelper t) { run(t, "three pages", true, 102, 1337.25, chain(3)); }
+    public void onThreePages(GameTestHelper t) { run(t, "three pages", true, 102, 972.45, chain(3)); }
 
     @GameTest(template = "empty", timeoutTicks = 980, batch = "split_spell_four")
-    public void onFourPages(GameTestHelper t) { run(t, "four pages", true, 103, 1687, chain(4)); }
+    public void onFourPages(GameTestHelper t) { run(t, "four pages", true, 103, 1139.80, chain(4)); }
 
     @GameTest(template = "empty", timeoutTicks = 980, batch = "split_spell_five")
-    public void onFivePages(GameTestHelper t) { run(t, "five pages", true, 132, 2576.75, chain(5)); }
+    public void onFivePages(GameTestHelper t) { run(t, "five pages", true, 132, 1664.75, chain(5)); }
 
     @GameTest(template = "empty", timeoutTicks = 980, batch = "split_spell_five_reversed")
-    public void onFivePagesPlacedLastFirst(GameTestHelper t) { run(t, "five pages, last first", true, 192, 3396.5, true, chain(5)); }
+    public void onFivePagesPlacedLastFirst(GameTestHelper t) { run(t, "five pages, last first", true, 192, 2119.70, true, chain(5)); }
 
     @GameTest(template = "empty", timeoutTicks = 380, batch = "split_spell_split_reversed")
-    public void onTwoPagesPlacedLastFirst(GameTestHelper t) { run(t, "split, last first", true, 102, 932, true, chain(2)); }
+    public void onTwoPagesPlacedLastFirst(GameTestHelper t) { run(t, "split, last first", true, 102, 749.60, true, chain(2)); }
 
     @GameTest(template = "empty", timeoutTicks = 380, batch = "split_spell_missing")
     public void withoutTheSecondPage(GameTestHelper t) { run(t, "second page missing", false, 0, 0, circle((Object[]) MAKES_HEAT)); }

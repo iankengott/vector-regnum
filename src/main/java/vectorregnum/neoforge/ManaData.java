@@ -156,7 +156,7 @@ public final class ManaData {
                 naturalElement(player), spellElement == null ? Element.ARCANE : spellElement), upkeep > 0);
     }
 
-    /** Affinity-derived instability units. Aligned casts are 1.0 and opposed casts are 4.0. */
+    /** Affinity-derived instability units: 1.0 for the same element, up to 4.0 at the 0.25 floor. */
     public static double instability(ServerPlayer player, Element spellElement) {
         Element spell = spellElement == null ? Element.ARCANE : spellElement;
         return 1.0 / ElementalAffinityMatrix.canonical().stabilityEfficiency(
@@ -200,6 +200,12 @@ public final class ManaData {
         player.setData(PlayerAttachmentContent.NATURAL_ELEMENT,
                 selected.id().toUpperCase(java.util.Locale.ROOT));
         return selected;
+    }
+
+    /** Only for whoever runs the server. Nothing in play changes it. */
+    static void setNaturalElement(ServerPlayer player, Element element) {
+        if (!element.isNatural()) throw new IllegalArgumentException("Nobody is born with " + element.id());
+        player.setData(PlayerAttachmentContent.NATURAL_ELEMENT, element.id().toUpperCase(java.util.Locale.ROOT));
     }
 
     public static void recordAttunedSource(ServerPlayer player, BlockPos source) {

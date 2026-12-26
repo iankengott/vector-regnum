@@ -48,7 +48,7 @@ public final class SpellForces {
 
     /** Where each body that others move was at the last tick, and how far it went since. */
     private record Way(long tick, ServerLevel world, Vec3 at, Vec3 went) {}
-    private static final Map<LivingEntity, Way> WAYS = new MapMaker().weakKeys().makeMap();
+    private static final Map<Entity, Way> WAYS = new MapMaker().weakKeys().makeMap();
 
     private SpellForces() {}
 
@@ -118,7 +118,7 @@ public final class SpellForces {
     }
 
     /** How far a body really came since the last tick, however many packets told of it. Nothing where that is not known. */
-    private static Vec3 went(ServerLevel world, LivingEntity body) {
+    private static Vec3 went(ServerLevel world, Entity body) {
         long now = world.getGameTime();
         var last = WAYS.get(body);
         if (last != null && last.world == world && last.tick == now) return last.went;
@@ -128,7 +128,7 @@ public final class SpellForces {
     }
 
     /** About what it carries into the next tick. */
-    private static Vec3 carried(ServerLevel world, LivingEntity body, Vec3 went) {
+    static Vec3 carried(ServerLevel world, LivingEntity body, Vec3 went) {
         var under = body.getBlockPosBelowThatAffectsMyMovement();
         double kept = body.onGround() ? world.getBlockState(under).getFriction(world, under, body) * .91 : .91;
         return new Vec3(went.x * kept, went.y, went.z * kept);
@@ -136,7 +136,9 @@ public final class SpellForces {
 
     /** The velocity that any body brings into its next tick, as far as the server knows. */
     static Vec3 carries(ServerLevel world, Entity body) {
-        if (!(body instanceof LivingEntity one) || !(one instanceof Player) && one.isControlledByLocalInstance()) return body.getDeltaMovement();
+        if (!(body instanceof Player) && body.isControlledByLocalInstance()) return body.getDeltaMovement();
+        // A boat that somebody rows. Its drag depends on the water, and is left out.
+        if (!(body instanceof LivingEntity one)) return went(world, body);
         var carried = carried(world, one, went(world, one));
         return one.onGround() ? carried : carried.with(net.minecraft.core.Direction.Axis.Y, (carried.y - weight(one, carried.y)) * .98);
     }
@@ -145,12 +147,12 @@ public final class SpellForces {
     public static void tick(PlayerTickEvent.Pre event) {
         var player = event.getEntity();
         if (!player.level().isClientSide || !player.isLocalPlayer()) return;
-        LivingEntity body = !player.isPassenger() ? player : player.getControlledVehicle() instanceof LivingEntity mount ? mount : null;
+        var body = !player.isPassenger() ? player : player.getControlledVehicle();
         if (body == null || body.isPassenger() || body == player && player.getAbilities().flying) return;
-        for (var one : body.getActiveEffects())
+        if (body instanceof LivingEntity living) for (var one : living.getActiveEffects())
             // One that has run out waits here until the server takes it away.
             if (one.getDuration() != 0 && one.getEffect().value() instanceof Force force)
-                body.setDeltaMovement(force.act(body, body.getDeltaMovement(), one.getAmplifier() + 1, rate(body)));
+                living.setDeltaMovement(force.act(living, living.getDeltaMovement(), one.getAmplifier() + 1, rate(living)));
         var pull = SpaceSpell.pulled(body);
         if (pull.lengthSqr() > 0) body.setDeltaMovement(body.getDeltaMovement().add(pull));
     }

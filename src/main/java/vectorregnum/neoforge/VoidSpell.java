@@ -107,7 +107,7 @@ final class VoidSpell extends SpellWell {
         for (var one : List.copyOf(leaving.entrySet())) {
             var body = one.getKey();
             int points = (int) (one.getValue() / Strike.HEALTH);
-            if (!body.isAlive() || body.level() != world || !SpellSecurityPolicy.canAffectEntity(owner, body)) leaving.remove(body);
+            if (!body.isAlive() || body.level() != world || distance(body.getBoundingBox()) >= radius() || !SpellSecurityPolicy.canAffectEntity(owner, body)) leaving.remove(body);
             else if (points > 0) {
                 leaving.merge(body, -points * Strike.HEALTH, Double::sum);
                 double before = body.getHealth() + body.getAbsorptionAmount();
@@ -115,7 +115,7 @@ final class VoidSpell extends SpellWell {
                 body.invulnerableTime = 0;
                 body.hurt(world.damageSources().magic(), points);
                 body.invulnerableTime = safe;
-                inside += LooseManaPockets.quanta(Math.clamp(before - Math.max(0, body.getHealth()) - body.getAbsorptionAmount(), 0, points) * Strike.HEALTH);
+                gain(LooseManaPockets.quanta(Math.clamp(before - Math.max(0, body.getHealth()) - body.getAbsorptionAmount(), 0, points) * Strike.HEALTH));
             }
         }
     }

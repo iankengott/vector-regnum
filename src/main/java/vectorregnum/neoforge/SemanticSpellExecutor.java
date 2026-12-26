@@ -556,7 +556,7 @@ public final class SemanticSpellExecutor {
 
         /** Some elements do not strike but change a place, see {@link SpellWell}. It opens once the cast is paid for. */
         private void well(Element kind, List<Vec3> places, double energy) {
-            if (!SpellWell.room(player, wells += places.size())) rejectPolicy("too many wells are still open");
+            if (!SpellWell.room(player, kind, wells += places.size())) rejectPolicy("too many wells are still open");
             Runnable open = () -> SpellWell.open(player, kind, places, energy);
             if (persistentEffects == null) open.run();
             else persistentEffects.stageLaunch(open);
@@ -884,7 +884,8 @@ public final class SemanticSpellExecutor {
                 var field = TimeField.prepare(player, focus, anchor, energy);
                 settleEnergy(field::validate, () -> {
                     field.publish();
-                    if (persistentEffects != null) persistentEffects.stagePaid(field::paid);
+                    if (persistentEffects == null) field.paid();
+                    else persistentEffects.stagePaid(field::paid);
                 }, anchor);
                 return;
             }
@@ -1170,7 +1171,10 @@ public final class SemanticSpellExecutor {
                     world.scheduleTick(pulseOutlet, signal, pulseDuration);
                 }
                 write.run();
-                for (var part : dimmed) LooseMana.get(world).lit(new BlockPos(part.at().x(), part.at().y(), part.at().z()), part.units());
+                for (var part : dimmed) {
+                    var at = new BlockPos(part.at().x(), part.at().y(), part.at().z());
+                    if (!DarkSpell.soak(world, at, part.units())) LooseMana.get(world).lit(at, part.units());
+                }
                 if (faded > 0) unspent(fadedAt, faded);
                 if (pulseOutlet != null) {
                     try {

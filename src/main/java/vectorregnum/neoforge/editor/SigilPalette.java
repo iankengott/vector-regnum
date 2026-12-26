@@ -73,6 +73,7 @@ public final class SigilPalette {
                     switch (element) {
                         case "VOID" -> "Opens a hole that mana and life flow into. All of it comes loose when it shuts";
                         case "SPACE" -> "Bends space. Everything near falls toward the middle";
+                        case "TIME" -> "Slows time where it lands. Whoever holds much mana resists it";
                         case "DARK" -> "Soaks up light and heat. What it took comes back as heat when it ends";
                         default -> "Apply " + element.toLowerCase(Locale.ROOT) + " resonance";
                     });

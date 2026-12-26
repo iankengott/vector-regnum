@@ -63,6 +63,7 @@ public final class SpellVisualManager {
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         tick(server);
+        SpellStrikes.watchFires();
         SpellFlights.tick();
         SpellAuras.tick();
         ServerTraces.flush(server);
@@ -71,9 +72,9 @@ public final class SpellVisualManager {
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         ACTIVE.clear();
+        SpellFlights.clear();
         ServerTraces.clear();
         SpellAuras.clear();
-        SpellFlights.clear();
         initialized = false;
     }
 
@@ -81,7 +82,8 @@ public final class SpellVisualManager {
 
     /** @param spilled mana that got out of a spell that came apart */
     static void apply(ServerPlayer caster, EffectCommand command, double spilled) {
-        if (caster == null || command == null || ACTIVE.size() >= MAX_ACTIVE_VISUALS) return;
+        if (caster == null || command == null) return;
+        boolean room = ACTIVE.size() < MAX_ACTIVE_VISUALS;
         switch (command) {
             case EffectCommand.Projectile projectile -> {
                 shoot(caster, projectile);
@@ -89,10 +91,15 @@ public final class SpellVisualManager {
             }
             case EffectCommand.Aura aura -> {
                 if (SpellWell.opens(aura.element().orElse(Element.ARCANE))) SpellWell.open(caster, aura.element().get(), List.of(caster.getBoundingBox().getCenter()), aura.energy());
-                else ACTIVE.add(new AuraVisual(caster, aura));
+                else if (room) ACTIVE.add(new AuraVisual(caster, aura));
+                else LooseMana.get(caster.serverLevel()).spill(caster.getBoundingBox().getCenter(), aura.energy());
                 ServerTraces.sound(caster, SoundEvents.AMETHYST_BLOCK_RESONATE, Strike.loudness(aura.energy()), 0.8F);
             }
             case EffectCommand.WildMagic wildMagic -> {
+                if (!room) {
+                    if (spilled > 0) LooseMana.get(caster.serverLevel()).spill(caster.getBoundingBox().getCenter(), spilled);
+                    return;
+                }
                 ACTIVE.add(new WildMagicVisual(caster, wildMagic, spilled));
                 ServerTraces.sound(caster, SoundEvents.EVOKER_PREPARE_SUMMON, Math.max(.4F, Strike.loudness(spilled)), 0.65F);
             }

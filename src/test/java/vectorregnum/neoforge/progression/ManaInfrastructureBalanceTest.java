@@ -30,15 +30,19 @@ class ManaInfrastructureBalanceTest {
 
     @Test
     void affinityMismatchCannotIncreaseTransportYield() {
-        assertEquals(20, ManaReservoirBlockEntity.expectedDelivery(100,
-                ManaAffinity.FIRE, ManaAffinity.ICE, 8,
-                ManaTransportRules.ConduitTier.RAW_CRYSTAL));
-        assertEquals(23, ManaReservoirBlockEntity.expectedDelivery(100,
-                ManaAffinity.FIRE, ManaAffinity.ICE, 24,
-                ManaTransportRules.ConduitTier.RUNED));
-        assertEquals(25, ManaReservoirBlockEntity.expectedDelivery(100,
-                ManaAffinity.FIRE, ManaAffinity.ICE, 64,
-                ManaTransportRules.ConduitTier.RESONANT));
+        int compatibilityBp = (int) Math.floor(10_000
+                * ManaDrawRules.compatibility(ManaAffinity.FIRE, ManaAffinity.ICE));
+        for (ManaTransportRules.ConduitTier tier : ManaTransportRules.ConduitTier.values()) {
+            int efficiencyBp = tier.efficiencyBasisPoints() * compatibilityBp / 10_000;
+            int expected = 100 * efficiencyBp / 10_000;
+            int mismatched = ManaReservoirBlockEntity.expectedDelivery(100,
+                    ManaAffinity.FIRE, ManaAffinity.ICE, tier.maximumDistance(), tier);
+            int matched = ManaReservoirBlockEntity.expectedDelivery(100,
+                    ManaAffinity.FIRE, ManaAffinity.FIRE, tier.maximumDistance(), tier);
+            assertEquals(expected, mismatched, tier.name());
+            org.junit.jupiter.api.Assertions.assertTrue(mismatched < matched,
+                    tier.name() + " mismatch must stay below matched yield");
+        }
     }
 
     @Test
