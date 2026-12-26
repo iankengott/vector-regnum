@@ -84,8 +84,8 @@ public final class ProgressionSpellLibrary {
                     op(ELEMENT_ARCANE), op(SHAPE_PROJECTILE), number(REPEAT_BOUNDED, "count", 3),
                     op(APPLY_DAMAGE), op(EXECUTE)),
             spell("harvest_cycle", "Harvest Cycle", SpellCategory.AUTOMATION, 3, 280,
-                    op(ORIGIN_SELF), number(SET_RADIUS, "blocks", 6), text(BREAK_BLOCKS, "mode", "mature_crops"),
-                    number(WAIT_TICKS, "ticks", 100), number(REPEAT_BOUNDED, "count", 8), op(EXECUTE)),
+                    op(ORIGIN_SELF), number(SET_RADIUS, "blocks", 6), number(WAIT_TICKS, "ticks", 100),
+                    text(BREAK_BLOCKS, "mode", "mature_crops"), number(REPEAT_BOUNDED, "count", 8), op(EXECUTE)),
             spell("redstone_oracle", "Redstone Oracle", SpellCategory.AUTOMATION, 2, 110,
                     op(ORIGIN_SELF), number(SELECT_NEARBY_ENTITIES, "radius", 8), op(FILTER_HOSTILE),
                     number(EMIT_REDSTONE, "strength", 15), op(EXECUTE)));

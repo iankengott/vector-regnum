@@ -13,7 +13,6 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.item.ItemStack;
@@ -34,6 +33,7 @@ import vectorregnum.core.semantic.SemanticValue;
 import vectorregnum.core.vm2.Instruction;
 import vectorregnum.core.vm2.Program;
 import vectorregnum.core.vm2.SourceLocation;
+import vectorregnum.neoforge.SpellForces;
 import vectorregnum.neoforge.CastingResourceService;
 import vectorregnum.neoforge.CircleAuthoringService;
 import vectorregnum.neoforge.ManaData;
@@ -95,12 +95,10 @@ public final class SemanticImpulseSettlementGameTests {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 65, batch = "semantic_impulse_refusal_settlement")
-    public void mixedLowLevelProgramCannotLeaveAStatusBeforeTheImpulseIsRefused(GameTestHelper t) {
+    @GameTest(template = "empty", timeoutTicks = 65, batch = "semantic_impulse_together")
+    public void aStatusAndTwoPushesActInOneCast(GameTestHelper t) {
         var p = player(t);
         var prior = p.position();
-        // Persisted/lowered entry, not the editor: demonstrates the runtime itself prevents
-        // a prior mutation, even if the source bypassed the editor's normal composition bounds.
         var program = new Program(List.of(
                 semantic(0, SemanticOpcode.SET_DURATION, Map.of("ticks", new SemanticValue.NumberValue(120))),
                 semantic(1, SemanticOpcode.APPLY_FEATHERFALL, Map.of()),
@@ -108,18 +106,14 @@ public final class SemanticImpulseSettlementGameTests {
                 semantic(3, SemanticOpcode.APPLY_IMPULSE, Map.of("target", new SemanticValue.TextValue("caster"))),
                 Instruction.halt(SourceLocation.at(4, "EXECUTE"))));
         var outcome = new AtomicReference<ResourceEscrow.Outcome>();
-        boolean admitted = NeoForgeVmService.startAuthored(p, program, true, "Unsafe status-impulse fixture",
+        boolean admitted = NeoForgeVmService.startAuthored(p, program, true, "Two pushes",
                 outcome::set);
         t.runAfterDelay(45, () -> {
             try {
-                if (admitted) {
-                    t.assertValueEqual(ResourceEscrow.Outcome.POLICY_REJECTED, outcome.get(),
-                            "the admitted legacy program reached the guarded semantic boundary");
-                }
-                t.assertTrue(!p.hasEffect(MobEffects.SLOW_FALLING), "refusal cannot leave the earlier durable status");
-                t.assertTrue(p.position().distanceToSqr(prior) < 1e-8 && p.getDeltaMovement().lengthSqr() < 1e-8,
-                        "refusal cannot leave an impulse");
-                t.assertValueEqual(FUNDS, ManaData.available(p), "refusal returns any paid escrow completely");
+                t.assertTrue(admitted && outcome.get() == ResourceEscrow.Outcome.SUCCESS, "all three act: " + outcome.get());
+                t.assertTrue(p.hasEffect(SpellForces.CUSHIONED), "the status stays");
+                t.assertTrue(p.position().distanceToSqr(prior) > 1e-8 || p.getDeltaMovement().lengthSqr() > 1e-8, "and they are pushed");
+                t.assertTrue(ManaData.available(p) < FUNDS, "for its price");
                 t.assertValueEqual(0, CastingResourceService.activeCount(p.getUUID()), "no stuck reservation");
             } finally {
                 remove(t, p);

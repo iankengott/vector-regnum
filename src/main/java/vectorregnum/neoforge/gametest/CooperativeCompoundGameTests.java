@@ -21,6 +21,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.ritual.CooperativeRitual;
+import vectorregnum.neoforge.SpellForces;
 import vectorregnum.neoforge.CastingResourceService;
 import vectorregnum.neoforge.CircleAuthoringService;
 import vectorregnum.neoforge.ManaData;
@@ -111,7 +112,7 @@ public final class CooperativeCompoundGameTests {
                     if (mode == CooperativeRitual.Mode.REPLICATE) {
                         assertCompoundEffect(t, second, ritual);
                     } else {
-                        t.assertTrue(!second.hasEffect(MobEffects.SLOW_FALLING)
+                        t.assertTrue(!second.hasEffect(SpellForces.CUSHIONED)
                                 && !second.hasEffect(MobEffects.DAMAGE_RESISTANCE)
                                 && !second.hasEffect(MobEffects.ABSORPTION),
                                 "SPLIT consent funds one leader execution, not an unapproved copy");
@@ -130,7 +131,7 @@ public final class CooperativeCompoundGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 90, batch = "cooperative_disallowed_compound")
-    public void incompatibleMutableActionsCannotCollectAnySharedCostOrPublishEitherEffect(GameTestHelper t) {
+    public void aMalformedPageCannotCollectAnySharedCostOrPublishAnyEffect(GameTestHelper t) {
         var leader = player(t, new BlockPos(2, 2, 2));
         var second = player(t, new BlockPos(5, 2, 5));
         var target = t.spawn(EntityType.HUSK, new BlockPos(3, 2, 2));
@@ -138,7 +139,7 @@ public final class CooperativeCompoundGameTests {
         try {
             design(t, leader, true);
             var report = CircleAuthoringService.compile(leader);
-            t.assertTrue(report.hasErrors(), "authoring rejects independent incompatible effects");
+            t.assertTrue(report.hasErrors(), "block work without an aim does not compile");
             t.assertTrue(report.vm2().diagnostics().stream().anyMatch(d -> d.code().equals("INVALID_SEMANTIC_SIGIL")),
                     "the failed composition is semantic, not an unsupported ENERGY or spatial plan");
             t.assertTrue(leader.getInventory().add(new ItemStack(Items.QUARTZ)), "real queued offering");
@@ -154,7 +155,7 @@ public final class CooperativeCompoundGameTests {
                     balance(t, second, FUNDS, "malformed plan took no peer debit");
                     t.assertValueEqual(0, CastingResourceService.ritualEscrows(leader).escrows().size(), "no leader escrow leaked");
                     t.assertValueEqual(0, CastingResourceService.ritualEscrows(second).escrows().size(), "no peer escrow leaked");
-                    t.assertTrue(!leader.hasEffect(MobEffects.SLOW_FALLING) && !target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN),
+                    t.assertTrue(!leader.hasEffect(SpellForces.CUSHIONED) && !target.hasEffect(SpellForces.HELD),
                             "neither mutable action from an invalid compound plan ran");
                     t.assertTrue(CooperativeRitualSavedData.get(t.getLevel().getServer()).ledger().entries().values().stream()
                             .noneMatch(r -> r.includes(leader.getUUID()) || r.includes(second.getUUID())),
@@ -177,7 +178,7 @@ public final class CooperativeCompoundGameTests {
 
     private static void assertCompoundEffect(GameTestHelper t, ServerPlayer p, CooperativeRitual ritual) {
         double absorption = p.getAbsorptionAmount();
-        t.assertTrue(p.hasEffect(MobEffects.SLOW_FALLING) && !p.hasEffect(MobEffects.DAMAGE_RESISTANCE)
+        t.assertTrue(p.hasEffect(SpellForces.CUSHIONED) && !p.hasEffect(MobEffects.DAMAGE_RESISTANCE)
                         && p.hasEffect(MobEffects.ABSORPTION) && absorption > 0,
                 "real world caster received both featherfall and the barrier");
         var leases = PersistentEffectService.ownedBy(p);
@@ -193,10 +194,10 @@ public final class CooperativeCompoundGameTests {
     }
 
     private static void design(GameTestHelper t, ServerPlayer p, boolean malformed) {
-        CircleAuthoringService.newCircle(p, malformed ? "incompatible_effects" : "compound_guarded_landing");
+        CircleAuthoringService.newCircle(p, malformed ? "unaimed_blocks" : "compound_guarded_landing");
         var sigils = malformed
                 ? List.of("VM_SEM_FILTER_HOSTILE", "VM_SEM_SET_DURATION", "VM_SEM_APPLY_FEATHERFALL",
-                        "VM_SEM_APPLY_DAMAGE", "VM_SEM_APPLY_SLOW", "EXECUTE")
+                        "VM_SEM_BREAK_BLOCKS", "EXECUTE")
                 : List.of("VM_SEM_SHAPE_BARRIER", "VM_SEM_SET_DURATION", "VM_SEM_APPLY_FEATHERFALL", "EXECUTE");
         for (int i = 0; i < sigils.size(); i++) {
             t.assertTrue(CircleAuthoringService.place(p, 0, i, sigils.get(i)), "survival authors " + sigils.get(i));

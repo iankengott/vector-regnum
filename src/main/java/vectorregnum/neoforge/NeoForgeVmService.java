@@ -208,19 +208,21 @@ public final class NeoForgeVmService {
         }
         return start(player, compilation, chargeMana, label,
                 (owner, steps, effects) -> SemanticSpellExecutor.execute(owner, steps, false, effects, anchor),
-                method, useStaged, mediumStack, terminal, null, null, null, installedAuthority, anchor);
+                method, useStaged, mediumStack, terminal, null, null, null, installedAuthority, anchor, null);
     }
 
     /** Starts one VM copy against its exact slice of the centrally funded ritual quote. */
     public static boolean startCooperative(ServerPlayer player,
             Vm2CircleCompilation compilation, String label, CastCost approvedCost, UUID effectId,
-            boolean oneExecution, Consumer<CooperativeCopyResult> terminal) {
+            vectorregnum.core.ritual.CooperativeRitual ritual, Vec3 origin, Consumer<CooperativeCopyResult> terminal) {
+        boolean oneExecution = ritual.mode() == vectorregnum.core.ritual.CooperativeRitual.Mode.SPLIT;
         if (compilation.hasErrors() || compilation.compiledProgram().isEmpty()
                 || pooledProblem(compilation.compiledProgram().orElseThrow(), oneExecution) != null) return false;
         return start(player, compilation, false, label,
                 (owner, steps, effects) -> SemanticSpellExecutor.execute(owner, steps, false, effects),
                 CastingMethod.RITUAL, false, ItemStack.EMPTY, ignored -> { },
-                CastingResourceService.cooperativeCopyReservation(approvedCost, oneExecution), terminal, effectId);
+                CastingResourceService.cooperativeCopyReservation(approvedCost, oneExecution), terminal, effectId,
+                null, null, new RitualGathering(player, origin, ritual));
     }
 
     /** Queues a lowered semantic program and applies its ordered plan only at EXECUTE. */
@@ -347,13 +349,7 @@ public final class NeoForgeVmService {
             return Component.translatable("message.vector_regnum.cast.exposed_link");
         if (GeometryControlFlow.firstUnsafeEdge(steps) >= 0)
             return Component.translatable("message.vector_regnum.cast.geometry_branch");
-        // Native physics publishes during VM ticks, before the energy route can
-        // validate. Never let an unfunded, invalid or refunded route leave a push.
-        boolean eager = steps.stream().anyMatch(i -> switch (i.opcode()) {
-            case IMPULSE, ACCELERATION, DAMPING, FOLLOW_PATH, MOVE_TOWARD, KEEP_DISTANCE -> true;
-            default -> false;
-        });
-        if (eager || !SemanticSpellExecutor.isolatedEnergyPlan(steps.stream()
+        if (!SemanticSpellExecutor.isolatedEnergyPlan(steps.stream()
                 .map(Instruction::semantic).filter(java.util.Objects::nonNull).toList()))
             return Component.translatable("message.vector_regnum.cast.isolated_energy");
         return null;
@@ -403,7 +399,7 @@ public final class NeoForgeVmService {
             Consumer<CooperativeCopyResult> cooperativeTerminal,
             UUID cooperativeEffectId) {
         return start(player, compilation, chargeMana, label, semanticExecutor, method, useStaged, mediumStack,
-                terminal, prepaidReservation, cooperativeTerminal, cooperativeEffectId, null, null);
+                terminal, prepaidReservation, cooperativeTerminal, cooperativeEffectId, null, null, null);
     }
 
     private static boolean start(ServerPlayer player, Vm2CircleCompilation compilation,
@@ -413,7 +409,7 @@ public final class NeoForgeVmService {
             Consumer<ResourceEscrow.Outcome> terminal,
             CastingResourceService.Reservation prepaidReservation,
             Consumer<CooperativeCopyResult> cooperativeTerminal,
-            UUID cooperativeEffectId, Predicate<ServerPlayer> installedAuthority, BlockPos device) {
+            UUID cooperativeEffectId, Predicate<ServerPlayer> installedAuthority, BlockPos device, RitualGathering gathering) {
         Program program = compilation.compiledProgram().orElseThrow();
         // Committed programs and old media can predate the authoring guard. Keep their
         // data readable, but refuse permanent matter before admission or any debit.
@@ -440,7 +436,7 @@ public final class NeoForgeVmService {
         long jumps = vectorregnum.core.casting.SpatialCost.jumps(program);
         // Never run a jump that nobody paid for.
         if (jumps > 1 || (jumps == 1 && !chargeMana && !pooled)) return false;
-        double spatial = jumps == 0 ? 0 : SemanticSpellExecutor.teleportSurcharge(player);
+        double spatial = jumps == 0 ? 0 : SemanticSpellExecutor.teleportSurcharge(player, program);
         if (!Double.isFinite(spatial)) return false;
         // The energy a spell puts out is work like the jump is: no discount reaches it.
         double stepped = SemanticCostModel.stepEnergy(program), delivered = SemanticCostModel.deliveredEnergy(program), force = SemanticCostModel.forceEnergy(program);
@@ -494,29 +490,34 @@ public final class NeoForgeVmService {
                         player, program, reservation, presentationSeed, cooperativeEffectId);
         if (measuredPresentation) persistentEffects.enableSettledPresentation();
         if (manaCoupled && reservation.funded()) persistentEffects.enablePaidManaCoupling();
-        double[] unusedJump = new double[1];
+        persistentEffects.jump(spatial);
+        boolean inOrder = semanticExecutor != null && inOrder(program);
+        if (inOrder) persistentEffects.circuit((int) program.instructions().stream().filter(i -> i.semantic() != null
+                && i.semantic().opcode() == vectorregnum.core.semantic.SemanticOpcode.ENERGY).count());
         ActiveVm active = new ActiveVm(player.getUUID(), player.serverLevel(),
                 new SpellVm(program, new MinecraftWorldAccess(player), presentation), label,
                 chargeMana,
                 presentation, compilation, new ArrayList<>(),
                 semanticExecutor == null ? null : (owner, steps, effects) -> {
                     // A branch or loop can reach a step with another power than the price was worked out for.
-                    if (java.util.Arrays.stream(SemanticCostModel.energies(steps)).sum() > stepped + 1e-6)
+                    if (!inOrder && java.util.Arrays.stream(SemanticCostModel.energies(steps)).sum() > stepped + 1e-6)
                         throw new SemanticSpellExecutor.ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED, "This way through the circle needs more energy than was paid for");
-                    double needed = SemanticSpellExecutor.verifySpatialBudget(owner, steps, spatial);
                     semanticExecutor.accept(owner, steps, effects);
-                    unusedJump[0] = spatial - needed;
                 },
                 new ArrayList<>(), persistentEffects, storyEventId, spellElement,
                 nextCastOrder++);
         active.reservation = reservation;
         active.motion = force;
         active.jump = jumps == 1;
-        active.unusedJump = unusedJump;
+        active.inOrder = inOrder;
+        active.leadsTo = SpatialRoute.place(vectorregnum.core.semantic.SpatialPlan.of(program));
+        if (active.leadsTo != null) SpatialRoute.load(active.world, active.leadsTo);
         active.spatial = spatial;
         active.installedAuthority = installedAuthority;
         active.device = device;
+        active.gathering = gathering;
         active.remainingCastTicks = reservation.castingTicks();
+        if (gathering != null) gathering.show(active.world, 0, active.remainingCastTicks);
         if (active.remainingCastTicks > 1) {
             presentation.announce();
             active.showGathering();
@@ -551,10 +552,10 @@ public final class NeoForgeVmService {
                                     "owner lifecycle ended")
                             : CANCELLED_CASTS.contains(active)
                                     ? active.cancellationReason : "owner lifecycle ended";
-                    if (cancellation == ResourceEscrow.Outcome.GENUINE_SPELL_FAULT) breakOff(active, currentOwner);
-                    active.persistentEffects.rollback();
-                    if (cancellation == ResourceEscrow.Outcome.GENUINE_SPELL_FAULT
-                            && currentOwner != null) {
+                    boolean disrupted = cancellation == ResourceEscrow.Outcome.GENUINE_SPELL_FAULT;
+                    if (disrupted) breakOff(active, currentOwner);
+                    cancellation = stop(active, cancellation);
+                    if (disrupted && currentOwner != null) {
                         EffectCommand.WildMagic wild = new EffectCommand.WildMagic(
                                 currentOwner.getStringUUID(), WildMagicCategory.VIOLENT_MISCAST,
                                 Optional.of(new vectorregnum.core.Vec3(currentOwner.getX(),
@@ -567,19 +568,19 @@ public final class NeoForgeVmService {
                                 .withStyle(ChatFormatting.LIGHT_PURPLE));
                     }
                     settle(active, cancellation);
-                    if (active.brokeOff) active.persistentEffects.takeLaunches().forEach(Runnable::run);
                     ABUSE_GUARD.release(active.owner);
                     CANCELLED_CASTS.remove(active);
                     vmIterator.remove();
                     continue;
                 }
+                active.seen = currentOwner.position();
+                if (active.leadsTo != null && active.world.getGameTime() % SpatialRoute.RENEW == 0) SpatialRoute.load(active.world, active.leadsTo);
                 // Revalidate the exact controller and, for a relay, its original
                 // programmed generation before pending effects or any VM step.
                 if (active.installedAuthority != null && !active.installedAuthority.test(currentOwner)) {
-                    active.persistentEffects.rollback();
                     active.refusal = "its installation is unloaded, changed or out of reach";
-                    settle(active, active.jump ? ResourceEscrow.Outcome.JUMP_BLOCKED
-                            : ResourceEscrow.Outcome.POLICY_REJECTED);
+                    settle(active, stop(active, active.jump ? ResourceEscrow.Outcome.JUMP_BLOCKED
+                            : ResourceEscrow.Outcome.POLICY_REJECTED));
                     ABUSE_GUARD.release(active.owner);
                     vmIterator.remove();
                     continue;
@@ -590,14 +591,15 @@ public final class NeoForgeVmService {
                 } catch (RuntimeException exception) {
                     VectorRegnumMod.LOGGER.error(
                             "Pending persistent effect failed safely for {}", active.label, exception);
-                    active.persistentEffects.rollback();
-                    settle(active, ResourceEscrow.Outcome.ENGINE_FAILURE);
+                    settle(active, stop(active, ResourceEscrow.Outcome.ENGINE_FAILURE));
                     publishTrace(currentOwner, active);
                     ABUSE_GUARD.release(active.owner);
                     vmIterator.remove();
                     continue;
                 }
                 if (active.remainingCastTicks-- > 1) {
+                    if (active.gathering != null) active.gathering.show(active.world,
+                            active.reservation.castingTicks() - active.remainingCastTicks, active.reservation.castingTicks());
                     if (active.remainingCastTicks % VmPresentationBridge.ANNOUNCE_TICKS == 0) {
                         active.presentation.announce();
                         active.showGathering();
@@ -618,8 +620,7 @@ public final class NeoForgeVmService {
                     ResourceEscrow.Outcome outcome = messageOutcome.orElseThrow();
                     currentOwner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.stopped", outcome.name().toLowerCase(java.util.Locale.ROOT))
                             .withStyle(ChatFormatting.YELLOW), true);
-                    active.persistentEffects.rollback();
-                    settle(active, outcome);
+                    settle(active, stop(active, outcome));
                     publishTrace(currentOwner, active);
                     ABUSE_GUARD.release(active.owner);
                     vmIterator.remove();
@@ -627,7 +628,8 @@ public final class NeoForgeVmService {
                 }
                 List<WorldEffect> effects = resumed ? List.of() : result.effects();
                 for (WorldEffect effect : effects) {
-                    if (effect instanceof WorldEffect.SemanticStep) continue;
+                    // In order, an earlier effect may still decide what this one meets.
+                    if (effect instanceof WorldEffect.SemanticStep || active.inOrder) continue;
                     Optional<ResourceEscrow.Outcome> rejection = effectRejection(
                             currentOwner, active.world, effect);
                     if (rejection.isPresent()) {
@@ -647,16 +649,35 @@ public final class NeoForgeVmService {
                         if (effect instanceof WorldEffect.SemanticStep semantic) {
                             active.semanticSteps.add(semantic.instruction());
                         } else {
+                            if (active.inOrder) {
+                                handOver(active, currentOwner);
+                                var refused = effectRejection(currentOwner, active.world, effect);
+                                // It misses. What was paid for it is still there when the cast ends, and gets loose then.
+                                if (refused.isPresent() && active.persistentEffects.acted()) continue;
+                                if (refused.isPresent()) throw new SemanticSpellExecutor.ExecutionRejection(refused.orElseThrow(),
+                                        "The target of a push is gone or protected");
+                            }
                             apply(currentOwner, active, effect);
+                            if (active.inOrder) active.persistentEffects.act();
                         }
                     }
+                    if (active.inOrder && result.status() != TickResult.Status.HALTED
+                            && result.status() != TickResult.Status.FAULTED) handOver(active, currentOwner);
+                } catch (SemanticSpellExecutor.ExecutionRejection rejection) {
+                    active.refusal = rejection.getMessage();
+                    currentOwner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.semantic_stopped",
+                            PlayerText.of(rejection.outcome().name().toLowerCase(java.util.Locale.ROOT))).withStyle(ChatFormatting.YELLOW));
+                    settle(active, stop(active, rejection.outcome()));
+                    publishTrace(currentOwner, active);
+                    ABUSE_GUARD.release(active.owner);
+                    vmIterator.remove();
+                    continue vmLoop;
                 } catch (RuntimeException exception) {
                     VectorRegnumMod.LOGGER.error("VM effect adapter failed safely for {}",
                             active.label, exception);
                     currentOwner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.effect_failed", active.label)
                             .withStyle(ChatFormatting.RED));
-                    active.persistentEffects.rollback();
-                    settle(active, ResourceEscrow.Outcome.ENGINE_FAILURE);
+                    settle(active, stop(active, ResourceEscrow.Outcome.ENGINE_FAILURE));
                     publishTrace(currentOwner, active);
                     ABUSE_GUARD.release(active.owner);
                     vmIterator.remove();
@@ -684,9 +705,7 @@ public final class NeoForgeVmService {
                                         active.reservation.quote().finalCost().instability()));
                     }
                     if (faultOutcome == ResourceEscrow.Outcome.GENUINE_SPELL_FAULT) breakOff(active, owner);
-                    active.persistentEffects.rollback();
-                    settle(active, faultOutcome);
-                    if (active.brokeOff) active.persistentEffects.takeLaunches().forEach(Runnable::run);
+                    settle(active, stop(active, faultOutcome));
                     publishTrace(owner, active);
                     ABUSE_GUARD.release(active.owner);
                     vmIterator.remove();
@@ -695,6 +714,7 @@ public final class NeoForgeVmService {
                     ResourceEscrow.Outcome outcome = ResourceEscrow.Outcome.SUCCESS;
                     if (owner != null && active.semanticExecutor != null && !active.semanticSteps.isEmpty()) {
                         try {
+                            active.persistentEffects.ending();
                             active.semanticExecutor.accept(owner, List.copyOf(active.semanticSteps),
                                     active.persistentEffects);
                         } catch (SemanticSpellExecutor.HeatStillArriving arriving) {
@@ -703,14 +723,12 @@ public final class NeoForgeVmService {
                         } catch (SemanticSpellExecutor.ExecutionRejection rejection) {
                             outcome = rejection.outcome();
                             active.refusal = rejection.getMessage();
-                            active.persistentEffects.rollback();
                             if (!outcome.spillsMana() && (!active.reservation.thermal()
                                     || active.reservation.quote().method() != CastingMethod.INSTALLED_CIRCLE))
                                 owner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.semantic_stopped", PlayerText.of(outcome.name().toLowerCase(java.util.Locale.ROOT)))
                                     .withStyle(ChatFormatting.YELLOW));
                         } catch (RuntimeException exception) {
                             outcome = ResourceEscrow.Outcome.ENGINE_FAILURE;
-                            active.persistentEffects.rollback();
                             VectorRegnumMod.LOGGER.error("Semantic adapter rejected {} after validated VM execution",
                                     active.label, exception);
                             owner.sendSystemMessage(Component.translatable("message.vector_regnum.cast.semantic_failed", active.label)
@@ -721,7 +739,6 @@ public final class NeoForgeVmService {
                         try {
                             active.persistentEffects.commit(active.reservation);
                         } catch (RuntimeException exception) {
-                            active.persistentEffects.rollback();
                             outcome = ResourceEscrow.Outcome.ENGINE_FAILURE;
                             VectorRegnumMod.LOGGER.error(
                                     "Persistent-effect commit failed for {}", active.label, exception);
@@ -729,7 +746,7 @@ public final class NeoForgeVmService {
                     }
                     if (outcome == ResourceEscrow.Outcome.SUCCESS) {
                         deliverMessages(active, owner, active.world, result.messages());
-                    }
+                    } else outcome = stop(active, outcome);
                     settle(active, outcome);
                     if (outcome == ResourceEscrow.Outcome.SUCCESS) active.persistentEffects.takeLaunches().forEach(Runnable::run);
                     publishTrace(owner, active);
@@ -764,6 +781,7 @@ public final class NeoForgeVmService {
     public static void cancelOwner(UUID owner, String reason) {
         MotionCast.cancel(owner);
         TimeField.cancel(owner);
+        SpellWell.cancel(owner);
         long pending = java.util.stream.Stream.concat(ACTIVE_VMS.stream(), PENDING_VMS.stream())
                 .filter(active -> active.owner.equals(owner)).count();
         CANCELLED_OWNERS.add(owner);
@@ -815,8 +833,7 @@ public final class NeoForgeVmService {
         while (iterator.hasNext()) {
             ActiveVm active = iterator.next();
             if (!active.label.equals(label)) continue;
-            active.persistentEffects.rollback();
-            settle(active, ResourceEscrow.Outcome.ENGINE_FAILURE);
+            settle(active, stop(active, ResourceEscrow.Outcome.ENGINE_FAILURE));
             ABUSE_GUARD.release(active.owner);
             CANCELLED_CASTS.remove(active);
             iterator.remove();
@@ -835,14 +852,83 @@ public final class NeoForgeVmService {
         if (!stepped && !active.persistentEffects.hasHandles()) return;
         try {
             var steps = List.copyOf(active.semanticSteps);
+            active.persistentEffects.ending();
             if (stepped) active.semanticExecutor.accept(owner, steps, active.persistentEffects);
             active.persistentEffects.commit(active.reservation);
-            if (stepped) active.used = SemanticCostModel.used(steps) + active.spatial - active.unusedJump[0];
+            if (stepped) active.used = SemanticCostModel.used(steps) + active.spatial - active.persistentEffects.jump();
             active.brokeOff = true;
         } catch (RuntimeException unfinished) {
             // Half a circuit often means nothing by itself. Then all of its mana gets out.
-            active.persistentEffects.rollback();
+            if (!active.persistentEffects.acted()) active.persistentEffects.rollback();
         }
+    }
+
+    /**
+     * Whether effects have to act as the spell reaches them. A wait between two of them keeps them apart in time, and
+     * a direct push acts at once, so what is drawn before it has to as well. Loops and branches only settle at the end
+     * which steps there are, so those spells act all together.
+     */
+    private static boolean inOrder(Program program) {
+        // The energy steps are one circuit, so a wait between two of them does not part them.
+        boolean acted = false, others = false, direct = false, waited = false, apart = false;
+        for (var instruction : program.instructions()) {
+            var step = instruction.semantic();
+            switch (instruction.opcode()) {
+                case JUMP, JUMP_IF_FALSE, LOOP, FORK, ITERATOR_BEGIN, ITERATOR_NEXT -> { return false; }
+                case IMPULSE, ACCELERATION, DAMPING, FOLLOW_PATH, MOVE_TOWARD, KEEP_DISTANCE -> direct = true;
+                case DELAY -> waited |= acted;
+                case SEMANTIC -> {
+                    if (step.opcode() == vectorregnum.core.semantic.SemanticOpcode.RENDER) continue;
+                    if (SemanticCostModel.isRepeatableAction(step.opcode()) || step.opcode() == vectorregnum.core.semantic.SemanticOpcode.ENERGY
+                            || step.opcode() == vectorregnum.core.semantic.SemanticOpcode.SHAPE_BARRIER
+                            || step.opcode() == vectorregnum.core.semantic.SemanticOpcode.TELEPORT_CASTER) {
+                        others |= step.opcode() != vectorregnum.core.semantic.SemanticOpcode.ENERGY;
+                        apart |= waited && others;
+                        acted = true;
+                    } else if (step.opcode() == vectorregnum.core.semantic.SemanticOpcode.REPEAT_BOUNDED) apart |= waited;
+                }
+                default -> { }
+            }
+        }
+        return acted && (direct || apart);
+    }
+
+    /** Lets everything act that the spell has reached. What has happened cannot be handed back, so it leaves at once. */
+    private static void handOver(ActiveVm active, ServerPlayer owner) {
+        if (active.semanticExecutor == null || active.semanticSteps.size() == active.handedOver) return;
+        var steps = List.copyOf(active.semanticSteps);
+        try {
+            active.semanticExecutor.accept(owner, steps, active.persistentEffects);
+        } catch (SemanticSpellExecutor.HeatStillArriving arriving) {
+            // It only ever asks for one more tick, and in the middle of a spell the next steps are not kept waiting.
+            active.semanticExecutor.accept(owner, steps, active.persistentEffects);
+        }
+        active.handedOver = steps.size();
+        if (active.persistentEffects.acted()) active.persistentEffects.takeLaunches().forEach(Runnable::run);
+    }
+
+    /**
+     * Ends a cast that did not get to its end. As long as it has done nothing, it is taken back. After that what it did
+     * stays done and paid for, and everything else that was paid spills.
+     */
+    private static ResourceEscrow.Outcome stop(ActiveVm active, ResourceEscrow.Outcome refused) {
+        var effects = active.persistentEffects;
+        if (!effects.acted()) {
+            effects.rollback();
+            return refused;
+        }
+        if (!active.brokeOff) {
+            active.used = SemanticCostModel.used(active.semanticSteps.subList(0, Math.min(effects.reached(), active.semanticSteps.size())))
+                    + active.spatial - effects.jump();
+            active.brokeOff = true;
+            try {
+                effects.commit(active.reservation);
+            } catch (RuntimeException unregistered) {
+                VectorRegnumMod.LOGGER.warn("What {} had begun could not go on after it", active.label, unregistered);
+                effects.rollback();
+            }
+        }
+        return ResourceEscrow.Outcome.GENUINE_SPELL_FAULT;
     }
 
     private static void settle(ActiveVm active, ResourceEscrow.Outcome outcome) {
@@ -851,6 +937,8 @@ public final class NeoForgeVmService {
                 active.persistentEffects.lessonEvidence());
         if (active.terminalNotified) return;
         active.terminalNotified = true;
+        // What a broken spell had thrown by then flies all the same.
+        if (active.brokeOff) active.persistentEffects.takeLaunches().forEach(Runnable::run);
         if (outcome == ResourceEscrow.Outcome.SUCCESS) active.presentation.settled();
         else active.presentation.refused();
         active.presentation.parts(active.device, SpellVisualManager.trailElement(active.storyElement), active.reservation.quote().finalCost().mana(), outcome);
@@ -863,9 +951,9 @@ public final class NeoForgeVmService {
         boolean broken = outcome == ResourceEscrow.Outcome.GENUINE_SPELL_FAULT;
         double leaked = !settlement.changed() || !active.chargeMana || settlement.state() != ResourceEscrow.State.CONSUMED ? 0
                 : broken ? Math.max(0, price - active.gone() - settlement.heat()) : active.compilation.linework().escaped(price);
-        // A cast whose caster has left was refunded, so there is always a page to leak from.
-        if (leaked > 0 && (active.device != null || actor != null)) LooseMana.get(active.world).spill(active.device != null
-                ? net.minecraft.world.phys.Vec3.atCenterOf(active.device) : actor.position(), leaked);
+        // A spell whose caster has left spills where they were.
+        var page = active.device != null ? Vec3.atCenterOf(active.device) : actor != null ? actor.position() : active.seen;
+        if (leaked > 0 && page != null) LooseMana.get(active.world).spill(page, leaked);
         if (broken && leaked > 0 && actor != null) actor.sendSystemMessage(Component.translatable("message.vector_regnum.spell_spilled",
                 LooseMana.amount(leaked)).withStyle(ChatFormatting.YELLOW), false);
         var realizedCues = active.persistentEffects.takeSettledPresentation();
@@ -897,10 +985,11 @@ public final class NeoForgeVmService {
         }
         if (actor != null) {
             if (outcome == ResourceEscrow.Outcome.SUCCESS && paidFor) {
-                if (active.jump && active.unusedJump[0] > 0) {
-                    LooseMana.get(active.world).spill(actor.position(), active.unusedJump[0]);
+                double unjumped = active.jump ? active.persistentEffects.jump() : 0;
+                if (unjumped > 0) {
+                    LooseMana.get(active.world).spill(actor.position(), unjumped);
                     actor.sendSystemMessage(Component.translatable("message.vector_regnum.jump_short",
-                            LooseMana.amount(active.unusedJump[0])).withStyle(ChatFormatting.YELLOW), false);
+                            LooseMana.amount(unjumped)).withStyle(ChatFormatting.YELLOW), false);
                 }
                 for (var cue : realizedCues) SettledCastPresentation.publish(actor, cue);
             }
@@ -929,8 +1018,7 @@ public final class NeoForgeVmService {
         all.addAll(ACTIVE_VMS);
         all.addAll(PENDING_VMS);
         for (ActiveVm active : all) {
-            active.persistentEffects.rollback();
-            settle(active, outcome);
+            settle(active, stop(active, outcome));
             ABUSE_GUARD.release(active.owner);
             CANCELLED_CASTS.remove(active);
         }
@@ -1225,11 +1313,17 @@ public final class NeoForgeVmService {
         private Consumer<CooperativeCopyResult> cooperativeTerminal;
         private boolean terminalNotified;
         private boolean jump;
-        /** Paid distance the landing did not need. It left the caster and spills where they land. */
-        private double[] unusedJump;
+        /** Whether effects act when the spell reaches them, because a wait or a direct push stands between two of them. */
+        private boolean inOrder;
+        private int handedOver;
+        /** The named place of a jump, which is kept loaded until the cast is over. */
+        private Vec3 leadsTo;
+        /** Where the caster was last seen, for what gets loose when they are gone. */
+        private Vec3 seen;
         private Predicate<ServerPlayer> installedAuthority;
         /** The relay or tablet that carries the page, or null when the caster does. */
         private BlockPos device;
+        private RitualGathering gathering;
         private int remainingCastTicks;
 
         private void showGathering() {

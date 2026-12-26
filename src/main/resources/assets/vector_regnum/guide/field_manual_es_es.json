@@ -915,7 +915,7 @@
         {
           "id": "movement_school",
           "title": "Tejido del movimiento",
-          "body": "Los programas de movimiento usan puntos, vectores, entidades y duraciones tipados, además de efectos del mundo validados. Acelerar un cuerpo cuesta la energía que gana, un maná por unidad, y los cuerpos más pesados necesitan más. Frenarlo sigue siendo barato. Cuando una fuerza gasta su energía, termina. Ninguna fuerza acelera un cuerpo más allá de 3,8 bloques por tick. El primer número de un sigilo de fuerza es la energía que puede gastar, y la pagas entera. Vector Step y Kinetic Ward son los primeros ejemplos VM activos; Teleport añade un parpadeo validado por el servidor hasta la cara segura de un bloque visible.",
+          "body": "Los programas de movimiento usan puntos, vectores, entidades y duraciones tipados, además de efectos del mundo validados. Acelerar un cuerpo cuesta la energía que gana, un maná por unidad, y los cuerpos más pesados necesitan más. Frenarlo sigue siendo barato. Cuando una fuerza gasta su energía, termina. Ninguna fuerza acelera un cuerpo más allá de 3,8 bloques por tick. El primer número de un sigilo de fuerza es la energía que puede gastar, y la pagas entera. Vector Step y Kinetic Ward son los primeros ejemplos VM activos; Teleport añade un parpadeo validado por el servidor hasta la cara segura de un bloque visible. Con un radio y una duración, el mismo salto queda abierto como un paso para todos. Varios efectos pueden compartir un círculo y actúan en el orden en que los dibujas.",
           "required_unlocks": [],
           "elements": [
             {

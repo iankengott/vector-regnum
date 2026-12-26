@@ -46,6 +46,20 @@ class MotionTest {
         assertEquals(fall, fall.drive(UP, 100, 256).frame());
     }
 
+    @Test void nothingFallsFasterThanItsFall() {
+        assertEquals(.0784, Motion.fallen(.08, 0), 1e-12);
+        double last = 0;
+        for (double way = 1; way <= 400; way *= 2) {
+            double speed = Motion.fallen(.08, way);
+            assertTrue(speed > last && Motion.kinetic(1, speed) < 2.56 * (way + 1.2), way + " gives " + speed);
+            last = speed;
+        }
+        // The air bears it in the end.
+        assertEquals(3.92, Motion.fallen(.08, 1e7), .001);
+        assertEquals(0, Motion.fallen(0, 50));
+        assertThrows(IllegalArgumentException.class, () -> Motion.fallen(.08, Double.NaN));
+    }
+
     @Test void boundsRejectWholePair() {
         var pair = new Frame(4, Vector3.ZERO, 1, X.scaled(-3.7));
         assertSame(pair, pair.push(X, 1, 200));

@@ -16,7 +16,7 @@ import java.util.List;
 /** First join gives a field note. The full player manual remains available on request. */
 public final class TutorialGuide {
     public static final String FIELD_MANUAL_TITLE_PREFIX = "Vector-Regnum Field Manual v";
-    public static final int CURRENT_GUIDE_VERSION = 27;
+    public static final int CURRENT_GUIDE_VERSION = 28;
     public static final String FIELD_MANUAL_TITLE = FIELD_MANUAL_TITLE_PREFIX + CURRENT_GUIDE_VERSION;
     private TutorialGuide() {
     }
@@ -118,7 +118,7 @@ public final class TutorialGuide {
                         + "Create a split or replicate ritual from your compiled circle with /vectorregnum ritual create <mode> <max_mana> <max_reagents> <max_upkeep>. The leader invites each named contributor with that contributor's exact maxima.\n\n"
                         + "Each contributor must stage their own exact reagent loadout and run /vectorregnum ritual approve <id>. Nothing starts until every invite is approved. Use ritual status, decline, cancel, or start with the short ritual ID."),
                 page("RITUAL SAFETY\n\n"
-                        + "Approval moves only that contributor's bounded maxima into checksummed server escrow. Split combines the approved resource pool into one circle, which may also heat, move things or carry the leader through one jump. Replicate launches one bounded copy per contributor in stable order.\n\n"
+                        + "Approval moves only that contributor's bounded maxima into checksummed server escrow. Split combines the approved resource pool into one circle, which may also heat, move things, carry the leader through one jump or hold an opening for everyone. Replicate launches one bounded copy per contributor in stable order.\n\n"
                         + "A pre-start decline, disconnect, expiry, invalid launch, or restart mismatch cancels and refunds every reservation exactly once. After start, the normal success and genuine-fault settlement rules apply."),
                 page("PERSISTENT MAGIC\n\n"
                         + "Every continuing effect records its owner, program, dimension, endpoint, hard deadline, cleanup handles, and exact prepaid upkeep. Check yours with /vectorregnum effect status.\n\n"

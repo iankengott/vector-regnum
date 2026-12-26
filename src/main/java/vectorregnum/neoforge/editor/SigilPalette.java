@@ -70,7 +70,12 @@ public final class SigilPalette {
         for (String element : List.of("ARCANE", "FIRE", "ICE", "VOID", "WATER", "AIR",
                 "EARTH", "LIGHTNING", "TIME", "SPACE", "LIGHT", "DARK", "NATURE", "SOUND")) {
             add(entries, "ELEMENT_" + element, Category.ELEMENT, title(element),
-                    "Apply " + element.toLowerCase(Locale.ROOT) + " resonance");
+                    switch (element) {
+                        case "VOID" -> "Opens a hole that mana and life flow into. All of it comes loose when it shuts";
+                        case "SPACE" -> "Bends space. Everything near falls toward the middle";
+                        case "DARK" -> "Soaks up light and heat. What it took comes back as heat when it ends";
+                        default -> "Apply " + element.toLowerCase(Locale.ROOT) + " resonance";
+                    });
         }
         add(entries, "SHAPE_PROJECTILE", Category.SHAPE, "Projectile", "Resolve as a directed projectile");
         add(entries, "SHAPE_AURA", Category.SHAPE, "Aura", "Resolve around the origin");
@@ -226,7 +231,7 @@ public final class SigilPalette {
     private static Category semanticCategory(SemanticOpcode opcode) {
         if (opcode.name().startsWith("ELEMENT_")) return Category.ELEMENT;
         return switch (opcode) {
-            case ORIGIN_SELF, ORIGIN_TARGET -> Category.ORIGIN;
+            case ORIGIN_SELF, ORIGIN_TARGET, AT_PLACE -> Category.ORIGIN;
             case LOOK_VECTOR -> Category.DIRECTION;
             case SHAPE_PROJECTILE, SHAPE_AURA, SHAPE_BARRIER -> Category.SHAPE;
             case RAYCAST_BLOCK, RAYCAST_ENTITY, SELECT_NEARBY_ENTITIES,
@@ -272,12 +277,13 @@ public final class SigilPalette {
             case BREAK_BLOCKS -> "Affect permitted blocks or mature crops";
             case TRANSMUTE_BLOCK -> "Convert a permitted block under the spell rules";
             case CREATE_FORM -> "Create a temporary material shape in empty, permitted cells";
-            case RENDER -> "Finish with a harmless caster-centered ring";
+            case RENDER -> "Show a harmless ring around the caster";
             case EMIT_PARTICLES -> "Show the selected visual trace";
             case EMIT_REDSTONE -> "Emit the selected redstone strength";
             case REPEAT_BOUNDED -> "Set a bounded repeat count with its full mana cost";
             case WAIT_TICKS -> "Delay execution by the selected ticks";
-            case TELEPORT_CASTER -> "Teleport to a visible valid destination and pay the full spatial cost";
+            case TELEPORT_CASTER -> "Bend space and go to the aimed block or the named place. Set Radius first bends it over an area. Set Duration as well holds it open for everyone";
+            case AT_PLACE -> "Name a place in this world, by its coordinates, that Teleport leads to. The aimed block is then where an opening stands";
             default -> "Run this bounded operation in a semantic circle";
         };
         return words("semantic." + name.toLowerCase(Locale.ROOT), english);
@@ -286,6 +292,8 @@ public final class SigilPalette {
     private static Words semanticHint(SemanticOpcode opcode, String name) {
         return switch (opcode) {
             case SELECT_NEARBY_ENTITIES, SET_RADIUS -> words("hint.blocks", "Greater than 0 and at most 16 blocks");
+            case AT_PLACE -> name.equals("y") ? words("hint.place_height", "The height of the ground to stand on, a whole number")
+                    : words("hint.place", "A whole block coordinate in this world");
             case SET_MAGNITUDE -> words("hint.magnitude", "Greater than 0 and at most 16");
             case SET_DURATION -> words("hint.duration", "1..1200 game ticks");
             case WAIT_TICKS -> words("hint.wait", "0..1200 game ticks");

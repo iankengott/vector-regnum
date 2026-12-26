@@ -1,0 +1,13 @@
+at ring
+camera 0 0 9 20 180.0 24.2
+camera 1 0 9 20 180.0 24.2
+ready
+say time set 12400
+stand Fay 0.50 0 -6.50 0 30
+wait 2
+room Fay 49
+say gamerule sendCommandFeedback true
+as Fay vectorregnum mana
+say gamerule sendCommandFeedback false
+roll 1
+cut

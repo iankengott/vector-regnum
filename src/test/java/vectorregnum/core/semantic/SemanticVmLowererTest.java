@@ -85,6 +85,8 @@ class SemanticVmLowererTest {
         return switch (opcode) {
             case SELECT_NEARBY_ENTITIES -> number(opcode, "radius", 8, source);
             case SET_RADIUS -> number(opcode, "blocks", 4, source);
+            case AT_PLACE -> new SemanticInstruction(opcode, Map.of("x", new SemanticValue.NumberValue(-300),
+                    "y", new SemanticValue.NumberValue(80), "z", new SemanticValue.NumberValue(12)), source);
             case SET_MAGNITUDE -> number(opcode, "power", 2, source);
             case SET_TARGET_LIMIT -> number(opcode, "count", 4, source);
             case SET_DURATION -> number(opcode, "ticks", 20, source);

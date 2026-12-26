@@ -7,7 +7,6 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -36,6 +35,8 @@ public final class SpellStrikeGameTests {
     private static final BlockPos STAND = new BlockPos(3, 2, 3);
     private static final double[] POWERS = {1, 2, 4};
     private static final double FAR = 16;
+    /** Void and space change a place instead, see SpellWellGameTests. */
+    private static final Element[] STRIKES = java.util.Arrays.stream(Element.values()).filter(element -> !SpellWell.opens(element)).toArray(Element[]::new);
 
     private static SemanticInstruction op(SemanticOpcode opcode) { return SemanticInstruction.simple(opcode, SourceLocation.at(0, "TEST")); }
 
@@ -99,13 +100,13 @@ public final class SpellStrikeGameTests {
         /** Checks what one body got against the law, and returns the energy it took up. */
         double took(LivingEntity body) {
             double harm = (1024 - body.getHealth()) * Strike.HEALTH, speed = body.getDeltaMovement().length();
-            var slow = body.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+            var slow = body.getEffect(SpellForces.HELD);
             return harm + Math.max(0, body.getRemainingFireTicks()) / 20 * Strike.HEALTH + (slow == null ? 0 : Strike.hold(slow.getDuration()))
                     + 16 * SpellStrikes.mass(body) * speed * speed;
         }
 
         void report(String shape, Element element, double power, LivingEntity body, int ticks, List<SemanticInstruction> steps) {
-            var slow = body.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+            var slow = body.getEffect(SpellForces.HELD);
             VectorRegnumMod.LOGGER.info(String.format(Locale.ROOT, "STRIKE %s %s power=%.0f damage=%.2f burn_s=%d slow_ticks=%d push=%.3f ticks=%d mana=%.2f", shape, element, power,
                     1024 - body.getHealth(), Math.max(0, body.getRemainingFireTicks()) / 20, slow == null ? 0 : slow.getDuration(), body.getDeltaMovement().length(), ticks, program(steps).manaCost().total()));
         }
@@ -136,10 +137,10 @@ public final class SpellStrikeGameTests {
         player.setXRot(-90);
         var at = new int[] {-1, 0};
         test.onEachTick(() -> guarded(range, () -> {
-            if (at[0] >= Element.values().length * POWERS.length || test.getTick() < 2) return;
+            if (at[0] >= STRIKES.length * POWERS.length || test.getTick() < 2) return;
             if (at[0] >= 0) {
                 if (SpellFlights.flying(player) > 0) return;
-                var element = Element.values()[at[0] / POWERS.length];
+                var element = STRIKES[at[0] / POWERS.length];
                 double power = POWERS[at[0] % POWERS.length], took = range.took(husk), energy = Strike.energy(power);
                 int ticks = (int) test.getTick() - at[1];
                 var hit = Strike.bolt(element, power, energy, element == Element.LIGHTNING || element == Element.SOUND ? SpellStrikes.distance(player, husk) : 0, SpellStrikes.body(husk));
@@ -148,13 +149,13 @@ public final class SpellStrikeGameTests {
                 test.assertTrue(Math.abs(took - (energy - hit.lost())) < .02 * energy + .1, element + " " + power + " gave " + took + " and not " + (energy - hit.lost()));
                 range.restore();
             }
-            if (++at[0] >= Element.values().length * POWERS.length) {
+            if (++at[0] >= STRIKES.length * POWERS.length) {
                 range.close();
                 test.succeed();
                 return;
             }
             at[1] = (int) test.getTick();
-            SemanticSpellExecutor.execute(player, bolt(Element.values()[at[0] / POWERS.length], POWERS[at[0] % POWERS.length]), false);
+            SemanticSpellExecutor.execute(player, bolt(STRIKES[at[0] / POWERS.length], POWERS[at[0] % POWERS.length]), false);
         }));
     }
 
@@ -164,7 +165,7 @@ public final class SpellStrikeGameTests {
         var player = range.caster.player();
         range.put(player.position().add(2, 0, 0));
         test.runAfterDelay(2, () -> guarded(range, () -> {
-            for (var element : Element.values()) for (double power : POWERS) {
+            for (var element : STRIKES) for (double power : POWERS) {
                 double energy = Strike.energy(power), alone;
                 SemanticSpellExecutor.execute(player, area(element, power), false);
                 alone = range.took(range.bodies.getFirst());
@@ -197,10 +198,10 @@ public final class SpellStrikeGameTests {
         player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, range.bodies.getFirst().getBoundingBox().getCenter());
         var at = new int[] {-1, 0};
         test.onEachTick(() -> guarded(range, () -> {
-            if (at[0] >= Element.values().length * POWERS.length || test.getTick() < 2) return;
+            if (at[0] >= STRIKES.length * POWERS.length || test.getTick() < 2) return;
             if (at[0] >= 0) {
                 if (SpellFlights.flying(player) > 0) return;
-                var element = Element.values()[at[0] / POWERS.length];
+                var element = STRIKES[at[0] / POWERS.length];
                 double power = POWERS[at[0] % POWERS.length], energy = Strike.energy(power), all = range.bodies.stream().mapToDouble(range::took).sum();
                 range.report("blast", element, power, range.bodies.getFirst(), (int) test.getTick() - at[1], blast(element, power));
                 range.report("beside", element, power, range.bodies.get(1), (int) test.getTick() - at[1], blast(element, power));
@@ -208,13 +209,13 @@ public final class SpellStrikeGameTests {
                 test.assertTrue(range.took(range.bodies.get(1)) < range.took(range.bodies.getFirst()), "less beside it");
                 range.restore();
             }
-            if (++at[0] >= Element.values().length * POWERS.length) {
+            if (++at[0] >= STRIKES.length * POWERS.length) {
                 range.close();
                 test.succeed();
                 return;
             }
             at[1] = (int) test.getTick();
-            SemanticSpellExecutor.execute(player, blast(Element.values()[at[0] / POWERS.length], POWERS[at[0] % POWERS.length]), false);
+            SemanticSpellExecutor.execute(player, blast(STRIKES[at[0] / POWERS.length], POWERS[at[0] % POWERS.length]), false);
         }));
     }
 
@@ -239,7 +240,7 @@ public final class SpellStrikeGameTests {
                 var body = range.bodies.getFirst();
                 double took = range.took(body), energy = program.strikeEnergy();
                 VectorRegnumMod.LOGGER.info(String.format(Locale.ROOT, "STRIKE older_%s power=%.0f damage=%.2f burn_s=%d slow_ticks=%d mana=%.2f energy=%.2f", nova ? "nova" : "firebolt", power, 1024 - body.getHealth(),
-                        Math.max(0, body.getRemainingFireTicks()) / 20, body.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) ? body.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getDuration() : 0, program.totalManaCost(), energy));
+                        Math.max(0, body.getRemainingFireTicks()) / 20, body.hasEffect(SpellForces.HELD) ? body.getEffect(SpellForces.HELD).getDuration() : 0, program.totalManaCost(), energy));
                 test.assertTrue(energy <= program.totalManaCost() && took > .4 * energy && took <= energy, "it gave " + took + " of " + energy);
             }));
         }

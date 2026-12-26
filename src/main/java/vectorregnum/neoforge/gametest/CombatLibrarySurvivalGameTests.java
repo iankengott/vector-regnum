@@ -16,7 +16,6 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -29,6 +28,7 @@ import vectorregnum.api.v1.IntegrationRegistry;
 import vectorregnum.api.v1.StoryEvent;
 import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.circle.SpellArtifact;
+import vectorregnum.neoforge.SpellForces;
 import vectorregnum.neoforge.CastingResourceService;
 import vectorregnum.neoforge.CircleAuthoringService;
 import vectorregnum.neoforge.LibraryEditableCircles;
@@ -207,12 +207,12 @@ public final class CombatLibrarySurvivalGameTests {
                         test.assertTrue(mob.isAlive(), "measure the intended living target");
                         test.assertTrue(effects.contains(Effect.DAMAGE) ? mob.getHealth() < baseline.get(i)
                                 : mob.getHealth() == baseline.get(i), id + ": intended damage behavior on each target");
-                        var slow = mob.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+                        var slow = mob.getEffect(SpellForces.HELD);
                         test.assertTrue(effects.contains(Effect.SLOW)
                                 ? slow != null && slow.getAmplifier() == 2 : slow == null,
                                 id + ": intended slow behavior on each target");
                     }
-                    test.assertTrue(witness.getHealth() == witnessHealth && !witness.hasEffect(MobEffects.MOVEMENT_SLOWDOWN),
+                    test.assertTrue(witness.getHealth() == witnessHealth && !witness.hasEffect(SpellForces.HELD),
                             "the neutral control remains untouched");
                     if (effects.contains(Effect.DOWN)) {
                         test.assertTrue(primary.getY() < primaryStart.y - .25,

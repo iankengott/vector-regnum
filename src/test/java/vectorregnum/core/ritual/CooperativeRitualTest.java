@@ -67,6 +67,27 @@ class CooperativeRitualTest {
     }
 
     @Test
+    void onlyAllocatedPrincipalGathersAndItStaysRefundable() {
+        var leader = UUID.randomUUID();
+        var second = UUID.randomUUID();
+        var ready = ritual(leader).invite(second, "second", new CooperativeRitual.Terms(12, 0, 3))
+                .reserve(leader, ReagentLoadout.empty()).reserve(second, ReagentLoadout.empty());
+        assertEquals(0, ready.gathering(second, 0, 10).perTick());
+        var started = ready.start(RitualCostAllocator.allocate(22, 5, ready.participants()));
+        assertEquals(new CooperativeRitual.Gathering(.1, 1.5, .5), started.gathering(second, 5, 20));
+        for (int age = 0; age <= 270; age++) {
+            var share = started.gathering(leader, age, 270);
+            assertEquals(20, share.atSource() + share.atPage(), 1e-12);
+            assertEquals(20.0 * age / 270, share.atPage(), 1e-12);
+        }
+        assertEquals(0, started.gathering(leader, 270, 270).perTick());
+        var returned = started.settle(ResourceEscrow.Outcome.ENGINE_FAILURE);
+        assertEquals(0, returned.gathering(leader, 1, 270).perTick());
+        assertEquals(0, returned.participant(second).spentMana());
+        assertThrows(IllegalArgumentException.class, () -> started.gathering(leader, 0, 0));
+    }
+
+    @Test
     void aBlockedJumpIsAnOutcomeOfItsOwn() {
         UUID leader = UUID.randomUUID();
         CooperativeRitual ready = ritual(leader)

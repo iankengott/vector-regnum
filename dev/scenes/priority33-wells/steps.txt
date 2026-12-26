@@ -1,0 +1,74 @@
+size 1280 720
+# A void bolt opens a hole in the mana field. What is near loses mana or life to it, and all of it comes loose when it shuts.
+server function scene:build
+wait 2
+run /vectorregnum casting choose hand
+run /vectorregnum mana refill
+run /vectorregnum circle new soft
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_SEM_LOOK_VECTOR
+run /vectorregnum circle place 0 1 VM_SEM_ELEMENT_VOID
+run /vectorregnum circle place 0 2 VM_SEM_SHAPE_PROJECTILE
+run /vectorregnum circle place 0 3 VM_SEM_SET_MAGNITUDE
+run /vectorregnum circle parameter 0 3 4
+run /vectorregnum circle place 0 4 VM_SEM_APPLY_DAMAGE
+run /vectorregnum circle place 0 5 EXECUTE
+server function scene:void
+wait 1
+now /vectorregnum circle cast
+wait 1.5
+shot void-opens
+wait 1
+shot void-draws
+server data get entity @e[type=iron_golem,limit=1] Health
+server data get entity @e[type=pig,tag=far,limit=1] Health
+answer 10.0f
+server function scene:side
+wait 1.5
+shot void-side
+wait 3
+shot void-late
+wait 4
+shot void-shut
+# Space is bent instead. Loose bodies fall in, light and heavy alike, and the player is drawn along
+server function scene:space
+run /vectorregnum mana refill
+run /vectorregnum circle remove 0 1
+run /vectorregnum circle place 0 1 VM_SEM_ELEMENT_SPACE
+wait 1
+now /vectorregnum circle cast
+wait 1.5
+shot space-opens
+wait 2
+shot space-draws
+server execute as @e[type=!player] run data get entity @s Pos
+server data get entity Dev Pos
+server function scene:side
+wait 1.5
+shot space-side
+wait 2
+shot space-late
+wait 3
+server execute if entity @a[name=Dev] run say still here
+answer still here
+# Dark soaks up the fire on the pig and hides what is inside, also from its caster
+server function scene:dark
+run /vectorregnum mana refill
+run /vectorregnum circle remove 0 1
+run /vectorregnum circle place 0 1 VM_SEM_ELEMENT_DARK
+wait 1
+server function scene:burning
+now /vectorregnum circle cast
+wait 2.5
+server tp @a 200.5 -60 199 0 5
+wait 0.5
+shot dark-draws
+server data get entity @e[type=pig,tag=lit,limit=1] Fire
+server function scene:side
+wait 1.5
+shot dark-side
+server tp @a 200.5 -60 206 0 5
+wait 3
+shot dark-inside
+server execute if entity @a[name=Dev,nbt={active_effects:[{id:"minecraft:darkness"}]}] run say dimmed
+answer dimmed

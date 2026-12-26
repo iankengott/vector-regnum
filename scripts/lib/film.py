@@ -3,7 +3,8 @@
 A reel is a directory:
   reel.txt              actors <names>       players in front of the camera, one hidden client each (default Dev)
                         seed <n>             of the world, which has natural ground
-                        place <name> <x> <y> <z>   a spot. y is the block that feet stand on, plus one
+                        place <name> <x> <y> <z> [the_nether]   a spot. y is the block that feet stand on, plus one
+                        reach <blocks>       how far around the spot the land stays loaded (default 48)
                         like <reel>          starts from the functions of the reel beside it, and of what that one is like
                         eyes [degrees]       Eye is a caster and the picture is what Eye sees, hands included. No camera steps
   functions/*.mcfunction   namespace scene
@@ -18,7 +19,11 @@ Steps:
   room <actor> <n>      the actor puts n mana shards into a crystal, for a body that holds more
   ritual <leader> <mana> <actors>   the leader's page becomes a ritual with a copy for everybody, each gives up to that much, a quartz and
                         agrees. "as <leader> vectorregnum ritual start {ritual}" begins it
+  split <leader> <mana> <actors>    the same for one cast that all of them pay together
   camera <second> <x> <y> <z> <yaw> <pitch>   where the camera is at that second of the recording. Two or more make a smooth path
+  path <actor> <second> <x> <y> <z> <yaw> <pitch> > <second> ...   the actor walks there while it records, at rest at both ends.
+                        Whoever is somewhere else by then, for example through an opening, is left alone. So a second path can wait for them there
+  In stand and path, <actor>@<place> counts from another place than the shot's
   ready                 put the camera at its first place. Do this before a wait, so that the land is loaded
   wait <seconds>
   roll <seconds>        start the recording and the camera. The next steps run meanwhile
@@ -27,9 +32,10 @@ Steps:
   still <name>          a picture, not while it records
   stall <seconds>       the server stands still. Later it sets the clock of the clients back
   cut                   wait for the end of the recording
+VR_FILM_AWAY names actors whose games run on Hermes (see scripts/film-company.sh). They can do everything but use, key and room.
 Yaw is the game's: 0 looks south (+z), 90 west, 180 north, -90 east. Pitch 90 looks down.
 """
-import json, os, re, shutil, signal, struct, subprocess, sys, threading, time, zipfile, zlib
+import json, os, re, shutil, signal, socket, struct, subprocess, sys, threading, time, zipfile, zlib
 from pathlib import Path
 
 CLEAR = 'hotbar hotbar_selection hotbar_offhand_left hotbar_offhand_right crosshair crosshair_attack_indicator_background crosshair_attack_indicator_full crosshair_attack_indicator_progress'
@@ -53,6 +59,36 @@ def clear_pack(folder, repo, vanilla):
     lang = folder / 'assets/vector_regnum/lang'
     lang.mkdir(parents=True, exist_ok=True)
     (lang / 'en_us.json').write_text(json.dumps({k: '' for k in words if k.startswith('message.')}))
+
+
+def door(path):
+    """Lets actors whose games run on another machine in: a socket file that leads to the server's port. The film has a network of its own."""
+    path.unlink(missing_ok=True)
+    listener = socket.socket(socket.AF_UNIX)
+    listener.bind(str(path))
+    path.chmod(0o600)
+    listener.listen()
+
+    def carry(a, b):
+        try:
+            while data := a.recv(65536):
+                b.sendall(data)
+        except OSError:
+            pass
+        for s in (a, b):
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def answer():
+        while True:
+            guest = listener.accept()[0]
+            host = socket.create_connection(('127.0.0.1', 25575))
+            host.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            for pair in ((guest, host), (host, guest)):
+                threading.Thread(target=carry, args=pair, daemon=True).start()
+    threading.Thread(target=answer, daemon=True).start()
 
 
 def path_between(keys, second):
@@ -79,7 +115,7 @@ def play(jar, reel, only, rig):
     size_of_eye, java = rig['EYE'], rig['CLIENT_JAVA']
     SHOTS = SHOTS / reel.name
     SHOTS.mkdir(parents=True, exist_ok=True)
-    actors, seed, places, eyes, like = ['Dev'], 6, {}, None, None
+    actors, seed, places, worlds, reach, eyes, like = ['Dev'], 6, {}, {}, 48, None, None
     for line in (reel / 'reel.txt').read_text().splitlines():
         word, *more = line.split() or ['#']
         if word == 'actors':
@@ -87,7 +123,9 @@ def play(jar, reel, only, rig):
         elif word == 'seed':
             seed = int(more[0])
         elif word == 'place':
-            places[more[0]] = tuple(map(float, more[1:4]))
+            places[more[0]], worlds[more[0]] = tuple(map(float, more[1:4])), more[4] if len(more) > 4 else 'overworld'
+        elif word == 'reach':
+            reach = int(more[0])
         elif word == 'like':
             like = reel.parent / more[0]
         elif word == 'eyes':
@@ -116,30 +154,51 @@ def play(jar, reel, only, rig):
     for source in sources:
         if (source / 'functions').is_dir():
             shutil.copytree(source / 'functions', functions, dirs_exist_ok=True)
-    first = {}
+    first, walks = {}, {}
+
+    def ticks(name, keys, target, world, begin=0, end=None, waits=False):
+        """One function for each tick. A scheduled function runs in the overworld, so each names its own."""
+        last = round((keys[-1][0] if end is None else end) * 20)
+        for tick in range(round(begin * 20), last + 1):
+            x, y, z, yaw, pitch = path_between(keys, tick / 20)
+            if target[0] != '@' and (waits or tick > round(begin * 20)):
+                target_now = f'execute in {world} positioned {x:.4f} {y:.4f} {z:.4f} run tp @a[name={target},distance=..3]'
+            else:
+                target_now = f'execute in {world} run tp {target}'
+            go = f'{target_now} {x:.4f} {y:.4f} {z:.4f} {(yaw + 180) % 360 - 180:.3f} {pitch:.3f}\n'
+            if tick < last:
+                go += f'schedule function scene:{name}_{tick + 1} 1t\n'
+            (functions / f'{name}_{tick}.mcfunction').write_text(go)
+
+    def key_of(numbers, spot, before):
+        second, x, y, z, yaw, pitch = map(float, numbers)
+        if before:
+            yaw = before[-1][1][3] + (yaw - before[-1][1][3] + 180) % 360 - 180
+        return second, [x + places[spot][0], y + places[spot][1], z + places[spot][2], yaw, pitch]
     for name, steps in shots.items():
         word, _, spot = steps[0].partition(' ')
         if word != 'at' or spot not in places:
             sys.exit(f'{name}: starts with "at <place>"')
-        keys = []
+        keys, walked = [], set()
         for s in steps:
             if s.startswith('camera '):
-                second, *where = map(float, s.split()[1:])
-                x, y, z, yaw, pitch = where
-                if keys:
-                    yaw = keys[-1][1][3] + (yaw - keys[-1][1][3] + 180) % 360 - 180
-                keys.append((second, [x + places[spot][0], y + places[spot][1], z + places[spot][2], yaw, pitch]))
+                keys.append(key_of(s.split()[1:], spot, keys))
+            elif s.startswith('path '):
+                _, who, way = s.split(None, 2)
+                walk = []
+                who, _, other = who.partition('@')
+                for part in way.split('>'):
+                    walk.append(key_of(part.split(), other or spot, walk))
+                begin = round(walk[0][0] * 20)
+                walks.setdefault(name, []).append((begin, f'walk_{name}_{len(walks.get(name, []))}'))
+                ticks(walks[name][-1][1], walk, who, worlds[other or spot], walk[0][0], waits=who in walked)
+                walked.add(who)
         length = max([float(s.split()[1]) for s in steps if s.startswith('roll ')] or [0])
         if not keys and eyes is None:
             sys.exit(f'{name}: no camera')
         if not keys:
             continue
-        for tick in range(round(length * 20) + 1):
-            x, y, z, yaw, pitch = path_between(keys, tick / 20)
-            go = f'tp @e[type=item_display,tag=eye_{name},limit=1] {x:.4f} {y:.4f} {z:.4f} {(yaw + 180) % 360 - 180:.3f} {pitch:.3f}\n'
-            if tick < round(length * 20):
-                go += f'schedule function scene:eye_{name}_{tick + 1} 1t\n'
-            (functions / f'eye_{name}_{tick}.mcfunction').write_text(go)
+        ticks(f'eye_{name}', keys, f'@e[type=item_display,tag=eye_{name},limit=1]', worlds[spot], 0, length)
         first[name] = keys[0][1]
 
     for folder in (SERVER, CLIENT):
@@ -167,7 +226,7 @@ def play(jar, reel, only, rig):
 
     server_log = SERVER / 'logs/latest.log'
     server_log.unlink(missing_ok=True)
-    server = subprocess.Popen(['java', *rig['LEAN'], '-Xmx2000m', f'@libraries/net/neoforged/neoforge/{rig["NEO"]}/unix_args.txt', 'nogui'], cwd=SERVER, env=env,
+    server = subprocess.Popen(['java', *rig['LEAN'], f'-Xmx{os.environ.get("VR_FILM_SERVER_HEAP", "2000m")}', f'@libraries/net/neoforged/neoforge/{rig["NEO"]}/unix_args.txt', 'nogui'], cwd=SERVER, env=env,
                               stdin=subprocess.PIPE, stdout=open(T / 'server.out', 'w'), stderr=subprocess.STDOUT)
     started.append(server)
     clients = {}
@@ -189,9 +248,14 @@ def play(jar, reel, only, rig):
             time.sleep(.3)
         sys.exit(f'no "{what}" after {seconds} s')
     heard('For help, type "help"', 900)
+    # The world is kept, and an actor who died in it would lie there for good.
+    say('gamerule doImmediateRespawn true')
     libraries = rig['Libraries']()
     screens = {}
-    for name in ('Eye', *actors):
+    away = os.environ.get('VR_FILM_AWAY', '').split()
+    if away:
+        door(T / 'server.sock')
+    for name in ('Eye', *(a for a in actors if a not in away)):
         eye = name == 'Eye'
         folder, size = (CLIENT, size_of_eye) if eye else (T / f'actor-{name}', (640, 360))
         if not eye:
@@ -206,13 +270,16 @@ def play(jar, reel, only, rig):
             mine |= {'ALSOFT_DRIVERS': 'wave', 'ALSOFT_CONF': str(T / 'alsoft.conf')}
         else:
             mine |= {'MALLOC_ARENA_MAX': '2'}
-        memory = ['-Xms512m', '-Xmx4500m'] if eye else [*rig['LEAN'], '-Xms256m', f'-Xmx{rig["ACTOR_HEAP"]}']
+        memory = ['-Xms512m', f'-Xmx{os.environ.get("VR_FILM_EYE_HEAP", "4500m")}'] if eye else [*rig['LEAN'], '-Xms256m', f'-Xmx{os.environ.get("VR_FILM_ACTOR_HEAP", rig["ACTOR_HEAP"])}']
         clients[name] = subprocess.Popen([*java, *memory, f'@{T}/{name}.args'], cwd=folder, env=mine,
                                          stdin=subprocess.DEVNULL, stdout=open(T / f'{name}.out', 'w'), stderr=subprocess.STDOUT)
         started.append(clients[name])
         heard(f'{name} joined the game', 600)
         time.sleep(2)
         screens[name].focus()
+    for name in away:
+        if name in actors:
+            heard(f'{name} joined the game', 900)
     say('gamerule doMobSpawning false', 'gamerule doDaylightCycle false', 'gamerule doWeatherCycle false', 'gamerule sendCommandFeedback false', 'gamerule logAdminCommands false',
         'gamerule announceAdvancements false', 'gamerule doPatrolSpawning false', 'gamerule doTraderSpawning false', 'gamerule spawnChunkRadius 0', 'weather clear', 'time set 6000',
         'gamemode spectator Eye' if eyes is None else 'gamemode creative Eye', *(f'gamemode creative {a}' for a in actors), 'kill @e[tag=eye]')
@@ -225,7 +292,9 @@ def play(jar, reel, only, rig):
         spot = places[steps[0].split()[1]]
         x, y, z, yaw, pitch = first.get(name, (*spot, 0, 0))
         rolling, begun, ritual = None, [0, 0], ['']
-        here = 'execute positioned {} {} {} rotated 0 0 run '.format(*spot)
+        world = f'execute in {worlds[steps[0].split()[1]]} run '
+        here = world[:-4] + 'positioned {} {} {} rotated 0 0 run '.format(*spot)
+        loaded = f'{spot[0] - reach:.0f} {spot[2] - reach:.0f} {spot[0] + reach:.0f} {spot[2] + reach:.0f}'
 
         def fill(text):
             text = text.replace('{ritual}', ritual[0])
@@ -233,30 +302,31 @@ def play(jar, reel, only, rig):
 
         def ready():
             if name not in first:
-                say('forceload remove all', f'forceload add {spot[0] - 48:.0f} {spot[2] - 48:.0f} {spot[0] + 48:.0f} {spot[2] + 48:.0f}', f'tp Eye {x} {y} {z}')
+                say('forceload remove all', f'{world}forceload add {loaded}', f'{world}tp Eye {x} {y} {z}')
                 return
-            say(f'execute as Eye run spectate', 'forceload remove all', f'forceload add {spot[0] - 48:.0f} {spot[2] - 48:.0f} {spot[0] + 48:.0f} {spot[2] + 48:.0f}', 'kill @e[tag=eye]',
-                f'tp Eye {x} {y} {z} {yaw} {pitch}')
+            say('execute as Eye run spectate', 'forceload remove all', f'{world}forceload add {loaded}', 'kill @e[tag=eye]', f'{world}tp Eye {x} {y} {z} {yaw} {pitch}')
             time.sleep(.5)
-            say(f'summon item_display {x} {y} {z} {{Tags:["eye","eye_{name}"],teleport_duration:3,Rotation:[{yaw}f,{pitch}f]}}')
+            say(f'{world}summon item_display {x} {y} {z} {{Tags:["eye","eye_{name}"],teleport_duration:3,Rotation:[{yaw}f,{pitch}f]}}')
             time.sleep(.3)
             say('spectate @e[tag=eye,limit=1] Eye')
         print(f'FILM {name}', flush=True)
         for step in steps:
             word, _, more = step.partition(' ')
-            if word in ('at', 'camera'):
+            if word in ('at', 'camera', 'path'):
                 continue
             elif word == 'do':
                 say(f'{here}function scene:{more}')
             elif word == 'say':
-                say(fill(more))
+                say(world + fill(more).removeprefix('/'))
             elif word == 'as':
                 who, _, command = more.partition(' ')
                 say(f'execute as {who} at @s run {fill(command).removeprefix("/")}')
             elif word == 'stand':
                 who, *place = more.split()
                 a, b, c, turn, tilt = map(float, place)
-                say(f'tp {who} {spot[0] + a} {spot[1] + b} {spot[2] + c} {turn} {tilt}')
+                who, _, other = who.partition('@')
+                base, there = (places[other], f'execute in {worlds[other]} run ') if other else (spot, world)
+                say(f'{there}tp {who} {base[0] + a} {base[1] + b} {base[2] + c} {turn} {tilt}')
             elif word == 'use':
                 screens[more].focus()
                 screens[more].button(3)
@@ -266,20 +336,22 @@ def play(jar, reel, only, rig):
             elif word == 'room':
                 who, times = more.split()
                 screens[who].focus()
-                for _ in range(int(times)):
-                    say(f'execute as {who} at @s anchored eyes run setblock ^ ^ ^2 vector_regnum:mana_crystal_node', f'item replace entity {who} weapon.mainhand with vector_regnum:mana_crystal_shard 64')
-                    time.sleep(.15)
-                    screens[who].button(3)
-                    time.sleep(.25)
+                say(f'execute as {who} at @s anchored eyes run setblock ^ ^ ^2 vector_regnum:mana_crystal_node', f'item replace entity {who} weapon.mainhand with vector_regnum:mana_crystal_shard 64')
+                time.sleep(.5)
+                # The first click only takes hold of the mouse. A held button uses the shards five times a second.
+                screens[who].button(3)
+                time.sleep(.3)
+                screens[who].button(3, int(times) * .2)
+                time.sleep(.3)
                 say(f'execute as {who} at @s anchored eyes run setblock ^ ^ ^2 air', f'item replace entity {who} weapon.mainhand with air',
                     f'execute as {who} at @s run vectorregnum mana refill')
-            elif word == 'ritual':
+            elif word in ('ritual', 'split'):
                 who, mana, *others = more.split()
                 since = len(server_log.read_text(errors='replace'))
                 for a in (who, *others):
                     say(f'execute as {a} at @s run vectorregnum reagents clear', f'give {a} quartz 1', f'execute as {a} at @s run vectorregnum reagents stage offering 1')
                 time.sleep(.5)
-                say(f'execute as {who} at @s run vectorregnum ritual create replicate {mana} 1 20')
+                say(f'execute as {who} at @s run vectorregnum ritual create {"split" if word == "split" else "replicate"} {mana} 1 20')
                 heard('RITUAL_CREATED', 10, since)
                 ritual[0] = re.search(r'RITUAL_CREATED.*?([0-9a-f]{8})-', server_log.read_text(errors='replace')[since:])[1]
                 say(*(f'execute as {who} at @s run vectorregnum ritual invite {ritual[0]} {o} {mana} 1 20' for o in others))
@@ -297,6 +369,8 @@ def play(jar, reel, only, rig):
                     begun[:] = time.monotonic(), wave.stat().st_size if wave.is_file() else 0
                     if name in first:
                         say(f'function scene:eye_{name}_0')
+                    for tick, walk in walks.get(name, []):
+                        say(f'schedule function scene:{walk}_{tick} {tick}t' if tick else f'function scene:{walk}_0')
 
                 def film(clip=clip, seconds=seconds, name=name):
                     late = screens['Eye'].record(clip, seconds, rig['FPS'], start)

@@ -3,6 +3,9 @@
 grand/functions/maelstrom.mcfunction   lifts a ring of bodies, whirls them round the caster and throws them out
 grand/functions/inferno.mcfunction     one fire page for every caster of a ritual
 duel/functions/frost.mcfunction        an ice blast that climbs to full power in steps
+arena/functions/skyfall.mcfunction     takes a giant up above the clouds and hurls it down
+arena/functions/jump.mcfunction        the library's teleport
+arena/functions/opening.mcfunction     the held opening that the ring pays for
 Every function takes {who}. A nested circle is written first, bound to a spellbook, and read from the hand into the page
 around it. Prints what each page holds beside what the game draws at most: 256 sigils and 24 circles inside, 3 deep.
 """
@@ -134,3 +137,47 @@ def flame(n):
 inferno = Page('inferno', 8, [flame(n) for n in range(8)],
                [sem('ORIGIN_SELF'), sem('LOOK_VECTOR'), sem('ELEMENT_FIRE'), sem('SHAPE_PROJECTILE'), sem('SET_RADIUS', 5), sem('SET_MAGNITUDE', 16), sem('APPLY_EXPLOSION'), ('EXECUTE',)])
 save(inferno, HERE / 'grand/functions/inferno.mcfunction', 'One page of the ritual')
+
+# --- Skyfall. Two light discharges in the same instant, then a single rising line.
+# Fay was born to light, so it costs a quarter of what it would cost a lightning caster. The landing has to finish the job.
+GIANT = 'text:00000000-0000-0036-0000-000000000036'
+# Rotate the measured 20.04-block horizontal pull 41 degrees west of north.
+# The giant travels about 14.5 of those blocks including drift, leaving Fay a clear way south.
+ABOVE = (1371.81, 147, -149.59)
+
+
+def lift(speed):
+    # A distant waypoint avoids crossing and reversing at the end of each pull.
+    return [('VM_DURATION', 24), ('VM_PUSH_ENTITY', GIANT), ('VM_PUSH_POINT_LIST', *ABOVE),
+            ('VM_PUSH_NUMBER', speed), ('VM_FOLLOW_PATH', 360, 0), ('VM_DELAY', 24)]
+
+
+def drive(up, ticks, work):
+    return [('VM_DURATION', ticks), ('VM_PUSH_ENTITY', GIANT), ('VM_PUSH_VECTOR', 0, up, 0), ('VM_ACCELERATION', work, 0), ('VM_DELAY', ticks)]
+
+
+charge = lambda n: Page(f'charge_{n + 1}', 3, [sem('SET_MAGNITUDE', n + 1), sem('WAIT_TICKS', 1), ('EXECUTE',)])
+steps = [sem('ORIGIN_SELF'), sem('SELECT_NEARBY_ENTITIES', 16), sem('FILTER_HOSTILE'), sem('ELEMENT_LIGHT'),
+         sem('SET_TARGET_LIMIT', 1), *(charge(n) for n in range(8)),
+         sem('SET_MAGNITUDE', 16), sem('APPLY_DAMAGE'), sem('SET_MAGNITUDE', 6), sem('APPLY_DAMAGE')]
+for speed in (.15, .18, .2, .26):
+    steps += lift(speed)
+# Reach flight speed, then release before leaving range. Air and gravity turn the giant around.
+for work in (1200, 1500, 1400):
+    steps += drive(.6, 4, work)
+steps += [('VM_DELAY', 72)]
+for n in range(4):
+    steps += drive(-.4, 8, 500)
+steps += [('EXECUTE',)]
+print('skyfall', len(steps), 'places')
+rim = 44
+skyfall = Page('skyfall', rim, *(steps[k:k + rim] for k in range(0, len(steps), rim)))
+save(skyfall, HERE / 'arena/functions/skyfall.mcfunction', 'Lifts the giant in light, launches it above the clouds and drives it down')
+save(Page('teleport', 24, [sem('ORIGIN_SELF'), sem('LOOK_VECTOR'), sem('RAYCAST_BLOCK'), sem('ELEMENT_SPACE'), sem('TELEPORT_CASTER'), ('EXECUTE',)]),
+     HERE / 'arena/functions/jump.mcfunction', 'The teleport of the library')
+# --- The opening. A jump over an area, held. One caster draws it and the ring pays for it. {x} {y} {z} is where it leads.
+# The rim has as many places as a ring can have, so that it carries the mana of five.
+stage = lambda n: Page(f'wider_{n + 1}', 3, [sem('SET_RADIUS', round(1 + (n + 1) / 24, 2)), sem('SET_DURATION', 20 + 5 * (n + 1)), ('EXECUTE',)])
+wide = [stage(n) for n in range(24)]
+opening = [sem('ORIGIN_SELF'), sem('LOOK_VECTOR'), sem('RAYCAST_BLOCK'), sem('ELEMENT_SPACE'), sem('AT_PLACE', '$(x)', '$(y)', '$(z)'), *wide, sem('SET_RADIUS', 2), sem('SET_DURATION', 140), sem('TELEPORT_CASTER'), ('EXECUTE',)]
+save(Page('opening', 64, opening), HERE / 'arena/functions/opening.mcfunction', 'A jump over an area that is held open, to {x} {y} {z}')

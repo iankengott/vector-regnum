@@ -1,0 +1,70 @@
+size 1280 720
+# Slow, Featherfall and Lift as forces, on a real client that moves its own player.
+server function scene:build
+wait 2
+hold w 2
+wait .5
+server data get entity @a[name=Dev,limit=1] Pos
+server function scene:start
+server effect give Dev vector_regnum:held 10 2
+wait 1
+hold w 2
+shot held
+wait .5
+server data get entity @a[name=Dev,limit=1] Pos
+# Lift in survival, longer than the four seconds after which the game throws out whoever hangs in the air
+server function scene:start
+server effect give Dev vector_regnum:lifted 9 0
+wait 5
+server data get entity @a[name=Dev,limit=1] Pos
+shot lifted
+wait 3
+server data get entity @a[name=Dev,limit=1] Pos
+# A fall of 15 blocks through thick air, and one without
+server function scene:high
+server effect give Dev vector_regnum:cushioned 10 0
+wait .7
+shot cushioned
+wait 4
+server data get entity @a[name=Dev,limit=1] Health
+answer 20.0f
+server function scene:high
+wait 3
+server data get entity @a[name=Dev,limit=1] Health
+answer 8.0f
+# An iron golem is almost four times as heavy as a player and rises that much slower
+server function scene:golem
+wait 3
+server data get entity @e[type=iron_golem,limit=1] Pos
+server data get entity @e[type=pig,limit=1] Pos
+shot golem
+# A ridden horse is moved by its rider's client. Lifted for longer than the game lets a mount hang in the air
+server function scene:horse
+wait 1
+server effect give @e[type=horse] vector_regnum:lifted 9 0
+wait 6
+server data get entity @e[type=horse,limit=1] Pos
+shot horse
+wait 5
+server execute if entity @a[name=Dev] run say still here
+answer still here
+server ride Dev dismount
+wait .5
+# The spell itself
+server function scene:start
+run /vectorregnum casting choose hand
+run /vectorregnum mana refill
+server effect clear Dev
+run /vectorregnum circle new soft
+run /vectorregnum circle size 1 8
+run /vectorregnum circle place 0 0 VM_SEM_SET_DURATION
+run /vectorregnum circle parameter 0 0 200
+run /vectorregnum circle place 0 1 VM_SEM_APPLY_FEATHERFALL
+run /vectorregnum circle place 0 2 EXECUTE
+now /vectorregnum circle cast
+wait 3
+server data get entity @a[name=Dev,limit=1] active_effects
+answer vector_regnum:cushioned
+key e
+wait 1
+shot icons

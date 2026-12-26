@@ -3,6 +3,7 @@ package vectorregnum.neoforge;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,11 +20,15 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import vectorregnum.core.physics.BlockStress;
@@ -31,6 +36,8 @@ import vectorregnum.core.physics.Energy;
 import vectorregnum.core.physics.LooseManaPockets;
 import vectorregnum.core.physics.ManaSeam;
 import vectorregnum.core.physics.Matter;
+import vectorregnum.core.physics.Motion;
+import vectorregnum.core.physics.Strike;
 import vectorregnum.neoforge.multiplayer.ClaimSavedData;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.multiplayer.SpellSecurityPolicy;
@@ -52,6 +59,8 @@ public final class BlockStrain extends SavedData {
     /** Cracks sent again in one tick, and ticks between two rounds. All have their turn well before a client drops them after 400. */
     private static final int SHOWN = 48, ROUND = 100;
     private static final double NOTHING = 1e-6;
+    /** How far one landing reaches into the ground. The energy mostly ends it sooner. */
+    private static final int DENT = 5;
     private static final int STAGES = 10;
     private static final double FINE = .05;
     private static final int CUBE = LooseManaPockets.CELL_BLOCKS, CUBE_BLOCKS = CUBE * CUBE * CUBE;
@@ -92,6 +101,44 @@ public final class BlockStrain extends SavedData {
     /** The step PRESS: this much work goes into one block. The caster has paid for it. */
     public static Struck press(ServerPlayer caster, BlockPos pos, int mana) {
         return get(caster.serverLevel()).strike(caster.serverLevel(), pos, caster, mana);
+    }
+
+    /**
+     * A body that magic drove down lands with more than its fall gave it. The body and the ground push on each other
+     * equally, so each takes half of that. The fall itself stays the game's, so nothing changes for whoever only falls.
+     * How fast players move is known to their own game alone, and here they count as falling.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onLanding(LivingFallEvent event) {
+        var body = event.getEntity();
+        if (!(body.level() instanceof ServerLevel world) || body instanceof Player) return;
+        double mass = SpellStrikes.mass(body), speed = -body.getDeltaMovement().y;
+        if (speed <= 0) return;
+        // The distance ends at the ground, somewhere within the last tick's way, so that whole way counts as fallen.
+        double more = Motion.kinetic(mass, speed) - Motion.kinetic(mass, Motion.fallen(body.getGravity(), event.getDistance() + speed));
+        if (more <= 0) return;
+        // The game turns every block past the first few into a point of harm, or less on hay.
+        double legs = body.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
+        event.setDistance((float) (Math.max(event.getDistance(), legs) + more / 2 / Strike.HEALTH));
+        get(world).dent(world, BlockPos.containing(body.getX(), body.getY() - .5, body.getZ()), more / 2);
+    }
+
+    /** Work that goes into the ground from one place. It breaks what is nearest and goes on from there, until a block holds. */
+    double dent(ServerLevel world, BlockPos from, double work) {
+        var near = BlockPos.betweenClosedStream(from.offset(-DENT, -DENT, -DENT), from.offset(DENT, 0, DENT)).map(BlockPos::immutable)
+                .filter(p -> p.distSqr(from) <= DENT * DENT).sorted(Comparator.comparingDouble(p -> p.distSqr(from))).toList();
+        var broken = new ArrayList<BlockPos>();
+        for (var pos : near) {
+            if (work < NOTHING) break;
+            var went = strike(world, pos, null, work);
+            work = went.left();
+            if (went.broke() && broken.size() < vectorregnum.neoforge.presentation.SpellBurstPayload.MAX_BLOCKS)
+                broken.add(pos);
+            if (!went.broke() && went.fracture() + went.heat() > 0) break;
+        }
+        SpellBursts.blocks(world, vectorregnum.neoforge.presentation.SpellBurstPayload.Kind.BROKEN,
+                vectorregnum.core.presentation.PresentationElement.EARTH, from, broken);
+        return work;
     }
 
     /** What it still takes to break this block. Cracks have paid for a part of it. */

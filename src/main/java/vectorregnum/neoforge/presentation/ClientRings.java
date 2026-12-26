@@ -11,6 +11,7 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
+import vectorregnum.neoforge.SpellForces;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
@@ -166,9 +167,9 @@ final class ClientRings {
         var swirls = body.getEntityData().get(LivingEntity.DATA_EFFECT_PARTICLES);
         if (swirls.isEmpty()) return;
         var same = switch (kind) {
-            case SLOW -> List.of(MobEffects.MOVEMENT_SLOWDOWN);
+            case SLOW -> List.of(SpellForces.HELD);
             case BARRIER -> List.of(MobEffects.ABSORPTION);
-            case FEATHERFALL -> List.of(MobEffects.SLOW_FALLING);
+            case FEATHERFALL -> List.of(SpellForces.CUSHIONED);
             default -> List.<Holder<MobEffect>>of();
         };
         var rest = swirls.stream().filter(one -> !(one instanceof ColorParticleOption swirl)

@@ -5,6 +5,8 @@ import vectorregnum.core.vm2.Vector3;
 /** A two-body impulse in blocks/tick. Zero reaction mass denotes a fixed support. */
 public final class Motion {
     public static final double SPEED_LIMIT = 3.8;
+    /** Speed that the air leaves a falling body in each tick. It is the game's own number. */
+    private static final double AIR = .98;
     private Motion() {}
 
     public record Frame(double mass, Vector3 velocity, double otherMass, Vector3 other) {
@@ -75,6 +77,21 @@ public final class Motion {
     public record Exchange(Frame frame, int heat) {}
 
     /** What a body moves with, in mana. */
+    /**
+     * The most speed that falling this far gives a body, with the air in its way as the game has it. What lands faster
+     * than this was driven.
+     */
+    public static double fallen(double gravity, double distance) {
+        if (!(gravity >= 0) || !(distance >= 0) || Double.isInfinite(distance)) throw new IllegalArgumentException("Invalid fall");
+        double speed = gravity * AIR, before = 0;
+        // At the end the air bears the whole weight, and no distance makes it faster.
+        for (double way = 0; way < distance && speed - before > 1e-6; way += speed) {
+            before = speed;
+            speed = (speed + gravity) * AIR;
+        }
+        return speed;
+    }
+
     public static double kinetic(double mass, double speed) { return 16 * mass * speed * speed; }
 
     /**

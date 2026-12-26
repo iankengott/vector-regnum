@@ -915,7 +915,7 @@
         {
           "id": "movement_school",
           "title": "Movement Weaving",
-          "body": "Movement programs use typed points, vectors, entities, durations, and validated world effects. Speeding a body up costs the energy it gains, one mana for one, and heavier bodies need more. Slowing one down stays cheap. When a force has spent its energy, it ends. No force speeds a body past 3.8 blocks per tick. The first number of a force sigil is the energy it may spend, and you pay for all of it. Vector Step and Kinetic Ward are the first live VM examples; Teleport adds a server-validated blink to the safe face of a visible block.",
+          "body": "Movement programs use typed points, vectors, entities, durations, and validated world effects. Speeding a body up costs the energy it gains, one mana for one, and heavier bodies need more. Slowing one down stays cheap. When a force has spent its energy, it ends. No force speeds a body past 3.8 blocks per tick. The first number of a force sigil is the energy it may spend, and you pay for all of it. Vector Step and Kinetic Ward are the first live VM examples; Teleport adds a server-validated blink to the safe face of a visible block. With a radius and a duration, the same jump stays open as a passage for everyone. Several effects can share a circle and act in the order you draw them.",
           "required_unlocks": [],
           "elements": [
             {

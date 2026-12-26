@@ -33,7 +33,9 @@ public final class WornConduitLayer extends RenderLayer<AbstractClientPlayer, Pl
     @Override
     public void render(PoseStack stack, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing, float limbSwingAmount,
             float partial, float age, float yaw, float pitch) {
-        if (player.isInvisible() || Channels.of(player).worn().isEmpty()) return;
+        if (player.isInvisible()) return;
+        vectorregnum.neoforge.presentation.ClientGathering.pose(player, getParentModel(), partial);
+        if (Channels.of(player).worn().isEmpty()) return;
         draw(stack, buffers, light, player, getParentModel().rightSleeve, getParentModel().rightArm, HumanoidArm.RIGHT);
         draw(stack, buffers, light, player, getParentModel().leftSleeve, getParentModel().leftArm, HumanoidArm.LEFT);
     }

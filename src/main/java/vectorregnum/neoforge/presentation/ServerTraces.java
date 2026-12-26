@@ -320,6 +320,8 @@ public final class ServerTraces {
         if (level != null) await(level, new Vec3(payload.x(), payload.y(), payload.z()), payload);
     }
 
+    public static void gathering(ServerLevel level, RitualFlowPayload flow) { await(level, flow.page(), flow); }
+
     private static void await(ServerLevel level, Vec3 at, CustomPacketPayload payload) {
         if (WAITING.size() < MAX_WAITING) WAITING.add(new Waiting(level, at, payload));
     }

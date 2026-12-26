@@ -1233,6 +1233,10 @@ void main() {
                 deep += vec3(1.0, 0.95, 1.0) * exp(-dot(d, d) * (240.0 - 40.0 * k)) * step(0.45, h.x) * (1.0 - 0.22 * k) * (0.7 + 0.3 * sin(t * 4.0 + h.y * 20.0) * (1.0 - Calm));
             }
             o = over(lit(mix(mid, vec3(1.0), 0.65), ring * 1.1, ring), vec4(deep, 1.0) * a) + lit(mid, glow * (1.0 - far) * 6.0, 0.0);
+        } else if (look == 29) {
+            // A ball that soaks up light: the longer the way through it, the less comes out. grown: how much it soaks up.
+            float way = 2.0 * sqrt(max(0.0, 1.0 - far * far)), n = cloud(uv * 1.3 + vec2(seed * 3.0, -t * 0.12));
+            o = lit(edge * 0.05, 1.0, 1.0) * (1.0 - exp(-1.3 * grown * way * (0.8 + 0.4 * n)));
         } else {
             // A ball of threads that never hold still.
             float a = 0.0;

@@ -530,11 +530,20 @@ A reel is a folder in `dev/films/`: `duel`, `ruin`, `storm`, `workshop`, `grand`
 `eyes_ruin`, which show what the caster sees. `lag` is a check, not media: it stalls the server while spells are in
 view, and the picture must not turn white. `scripts/lib/film.py` describes the steps.
 `python3 dev/films/make_spells.py` writes the functions that author the huge pages with player commands.
+`arena` is one story with five actors. `dev/films/arena/make_shots.py` writes its shots from what each camera looks at.
+Its cut list is `dev/films/arena.txt`. Five games need more memory than one computer can spare, so
+`scripts/film-company.sh CANDIDATE.jar dev/films/arena "ACTORS" [shots]` films on NixOS while the named actors play from
+Hermes through a loopback tunnel. Film the shots that `key`, `use` or `room` those actors without it first.
+`VR_FILM_EYE_HEAP`, `VR_FILM_ACTOR_HEAP` and `VR_FILM_SERVER_HEAP` set the Java heaps.
+Raise the mana of the actors once in each film world with the step `room`. `split` prepares a ritual that everyone
+pays together, and `<actor>@<place>` moves somebody at another place than the camera's.
 The camera is a hidden 1920 by 1080 client without HUD, with the Evo Era shader setup, and the actors are more clients.
 It records at 60 pictures a second with the sound of the game. Clips and pictures go to
 `~/.cache/vector-regnum-packaged/film/shots/`. A film run needs 4 to 9 GB. Actors that the
 chosen shots do not name stay away, so film shots with fewer actors on their own. A busy computer shows as late pictures.
-`cut-film.py` joins clips with captions and music that it makes itself, which `--no-pad` leaves out. It runs on Hermes too.
+`cut-film.py` joins clips with captions and music that it makes itself, which `--no-pad` leaves out.
+`score-film.py CUES OUT.wav` writes orchestral music to the cue times of a file such as `dev/films/arena-cues.txt`, with
+the soundfont in `SOUNDFONT`, and `cut-film.py --score OUT.wav` lays it under the whole film. It runs on Hermes too.
 
 Rehearse a reel on Hermes first. The pictures are small and slow and have no shaders, but commands, spells, places and
 times are the same. Sync `dev/films/` and put the candidate at `build/film-candidate.jar` before. The clips come to

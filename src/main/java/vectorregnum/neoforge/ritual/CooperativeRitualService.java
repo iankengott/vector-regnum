@@ -303,7 +303,7 @@ public final class CooperativeRitualService {
                         caster.getEyePosition(), label, approvedCopyCosts.get(index),
                         PersistentEffectService.cooperativeEffectId(
                                 started.ritualId(), caster.getUUID()),
-                        started.mode() == CooperativeRitual.Mode.SPLIT, batch::complete);
+                        started, batch::complete);
             } catch (RuntimeException exception) {
                 VectorRegnumMod.LOGGER.error("Cooperative ritual {} copy launch failed safely for {}",
                         started.ritualId(), caster.getUUID(), exception);

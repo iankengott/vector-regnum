@@ -24,7 +24,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.entity.monster.Monster;
@@ -175,7 +174,7 @@ public final class SpellLinkGameTests {
             ManaData.setForTesting(caster.player, 2_000, 2_000);
             test.assertTrue(LibrarySpellService.cast(caster.player, "tidal_prison"), "the cast is admitted");
             after(test, 80, cleanup, () -> {
-                for (var body : List.of(one, two)) test.assertTrue(body.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "slowed");
+                for (var body : List.of(one, two)) test.assertTrue(body.hasEffect(SpellForces.HELD), "slowed");
                 for (var witness : List.of(caster, beside)) {
                     var link = only(test, witness, Kind.BOUND);
                     test.assertValueEqual(reached(link), Set.of(one.getId(), two.getId()), "whom it holds");

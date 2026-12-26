@@ -28,7 +28,7 @@ public final class Strike {
     /** Light a body does not throw back. */
     static final double DARKNESS = .6;
     /** Mana goes as easily into a body as past it: water and air are equally open to it, see {@link Energy.Material}. */
-    static final double OPENNESS = Energy.Material.WATER.openness / (Energy.Material.WATER.openness + Energy.Material.AIR.openness);
+    public static final double OPENNESS = Energy.Material.WATER.openness / (Energy.Material.WATER.openness + Energy.Material.AIR.openness);
     /** A held note leaves as wide as a chest and spreads by this much each block. Provisional. */
     static final double MOUTH = .4, SPREAD = .07;
 

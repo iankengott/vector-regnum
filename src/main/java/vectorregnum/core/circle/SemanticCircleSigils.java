@@ -52,6 +52,7 @@ public final class SemanticCircleSigils {
             define(CREATE_FORM, text("material"), text("form"), integer("volume"), integer("ticks")),
             define(EMIT_PARTICLES, text("style")), define(RENDER, text("style")),
             define(EMIT_REDSTONE, integer("strength")), define(TELEPORT_CASTER),
+            define(AT_PLACE, integer("x"), integer("y"), integer("z")),
             define(REPEAT_BOUNDED, integer("count")), define(WAIT_TICKS, integer("ticks")));
     private static final Map<SemanticOpcode, Definition> BY_OPCODE;
     private static final Map<String, Definition> BY_ID;
@@ -160,121 +161,48 @@ public final class SemanticCircleSigils {
     }
 
     /** Authored programs can combine legacy primitives; bound the combined work as well as each operand. */
+    /**
+     * What the simulation can carry, and nothing about which effects suit each other. They act in the order they are
+     * drawn. One that finds nothing left to act on misses, and is paid for all the same.
+     */
     static final class Bounds {
-        /** The last effect on anything but the caster's own body. Only these can spoil what follows. */
-        private SemanticInstruction previousAction;
-        private boolean selfLast;
+        /** The effect that a repeat runs again. */
+        private SemanticInstruction last;
         private double radius = 8;
         private int actions;
         private int blockReads;
         private int waits;
         private boolean blockAcquired;
-        private boolean spatialPrefix = true;
+        private boolean placed;
         private boolean jumped;
-        private boolean rendered;
-        private boolean barrier;
-        private boolean projectile;
-        private boolean filtered;
-        private boolean energy;
-        private boolean settledOnly;
-        private boolean formed;
 
         void accept(SemanticInstruction step) {
             var opcode = step.opcode();
-            if (jumped && opcode != EXECUTE) {
-                fail("A spatial jump must be the final operation");
-            }
-            if (rendered && opcode != EXECUTE) {
-                fail("A cosmetic contour must be the final operation");
-            }
-            // Heat, light and motion can only be published last. Whatever goes with them must be reversible until then.
-            boolean lasting = !joinsEnergy(opcode);
-            boolean clash = lasting && energy || opcode == ENERGY && settledOnly;
-            energy |= opcode == ENERGY;
-            settledOnly |= lasting;
-            if (clash) {
-                fail("Heat, light and motion can share a circle with slow falling, a barrier or a slow, and nothing else");
-            }
+            if (opcode == RAYCAST_BLOCK) blockAcquired = true;
+            if (opcode == AT_PLACE) placed = true;
+            if (requiresBlock(step) && !blockAcquired && !(opcode == TELEPORT_CASTER && placed)) fail("Place RAYCAST_BLOCK before the block operation");
             if (opcode == TELEPORT_CASTER) {
-                requireBlock();
-                if (!spatialPrefix) fail("Teleport must be a standalone spatial plan");
+                // Only one distance is paid for.
+                if (jumped) fail("A circle holds one jump");
                 jumped = true;
-                return;
-            }
-            if (!isSpatialAcquisitionOrModifier(opcode)) spatialPrefix = false;
-            if (opcode == RAYCAST_BLOCK) {
-                if (blockAcquired || actions > 0) {
-                    fail("Acquire the block target once, before any effects");
-                }
-                blockAcquired = true;
-            }
-            if (requiresBlock(step)) requireBlock();
-            if (previousAction != null && changesSelection(opcode)) {
-                fail("Set targets, shape and magnitude before the first effect");
             }
             if (opcode == SET_RADIUS) radius = SemanticSchema.number(step.operands(), "blocks");
             if (opcode == SELECT_NEARBY_ENTITIES) radius = SemanticSchema.number(step.operands(), "radius");
-            if (opcode == SHAPE_BARRIER || opcode == SHAPE_AURA || opcode == SHAPE_PROJECTILE) {
-                barrier = opcode == SHAPE_BARRIER;
-                projectile = opcode == SHAPE_PROJECTILE;
-            }
-            if (opcode == FILTER_HOSTILE || opcode == FILTER_LIVING || opcode == FILTER_ORE) filtered = true;
             if (opcode == WAIT_TICKS) {
                 waits += SemanticSchema.integer(step.operands(), "ticks");
                 if (waits > MAX_WAIT_TICKS) fail("Combined waits exceed 1,200 ticks");
             }
-            if (opcode == REPEAT_BOUNDED && selfLast) {
-                fail("Only mature crop harvest can repeat after applying an effect");
-            } else if (opcode == REPEAT_BOUNDED && previousAction != null) {
-                // Harvest repeats scan a fresh bounded patch and succeed when no crops remain.
-                // Repeating damage/impulse can invalidate its own targets after the first pass.
-                if (!isCropHarvest(previousAction)) fail("Only mature crop harvest can repeat after applying an effect");
-                count(previousAction, SemanticSchema.integer(step.operands(), "count") - 1);
-            } else if (opcode == RENDER) {
-                // This bounded caster-centered contour does not select other targets or change gameplay.
-                count(step, 1);
-                rendered = true;
+            if (opcode == REPEAT_BOUNDED && last != null) {
+                count(last, SemanticSchema.integer(step.operands(), "count") - 1);
             } else if (vectorregnum.core.semantic.SemanticCostModel.isRepeatableAction(opcode)) {
-                // A form is placed whole or not at all, so nothing else joins it.
-                if (opcode == CREATE_FORM && (barrier || actions > 0) || formed)
-                    fail("A created form needs a circle of its own");
-                formed = opcode == CREATE_FORM;
-                selfLast = opcode == APPLY_FEATHERFALL;
-                // An effect on the caster picks no target and can be undone, so it goes with any other.
-                if (!selfLast) {
-                    if (previousAction != null && !isSafeEntityPair(previousAction, opcode)) {
-                        fail("These effects cannot share a circle: the first could invalidate the second");
-                    }
-                    previousAction = step;
-                }
+                last = step;
                 count(step, 1);
             }
         }
 
-        /** Effects that a refused energy route can still undo, and the steps that aim or time them. */
-        static boolean joinsEnergy(SemanticOpcode opcode) {
-            return switch (opcode) {
-                case ENERGY, ORIGIN_SELF, ORIGIN_TARGET, LOOK_VECTOR, RAYCAST_BLOCK, WAIT_TICKS, SET_DURATION,
-                        SELECT_NEARBY_ENTITIES, FILTER_HOSTILE, FILTER_LIVING, SET_RADIUS, SET_MAGNITUDE, SET_TARGET_LIMIT,
-                        SHAPE_AURA, SHAPE_BARRIER, APPLY_SLOW, APPLY_FEATHERFALL, EXECUTE -> true;
-                default -> false;
-            };
-        }
-
-        private boolean isSafeEntityPair(SemanticInstruction first, SemanticOpcode second) {
-            if (second != APPLY_DAMAGE || (projectile && !filtered)) return false;
-            return first.opcode() == APPLY_SLOW || (first.opcode() == APPLY_IMPULSE
-                    && first.operands().containsKey("direction")
-                    && SemanticSchema.text(first.operands(), "direction").equals("down"));
-        }
-
-        private void requireBlock() {
-            if (!blockAcquired) fail("Place RAYCAST_BLOCK before the block operation");
-        }
-
         private static boolean requiresBlock(SemanticInstruction step) {
             return switch (step.opcode()) {
-                case PLACE_LIGHT, TRANSMUTE_BLOCK -> true;
+                case PLACE_LIGHT, TRANSMUTE_BLOCK, TELEPORT_CASTER -> true;
                 case BREAK_BLOCKS -> !isCropHarvest(step);
                 default -> false;
             };
@@ -283,20 +211,6 @@ public final class SemanticCircleSigils {
         private static boolean isCropHarvest(SemanticInstruction step) {
             return step.opcode() == BREAK_BLOCKS
                     && SemanticSchema.text(step.operands(), "mode").equals("mature_crops");
-        }
-
-        private static boolean changesSelection(SemanticOpcode opcode) {
-            return switch (opcode) {
-                case ORIGIN_SELF, ORIGIN_TARGET, LOOK_VECTOR, SELECT_NEARBY_ENTITIES,
-                        FILTER_HOSTILE, FILTER_LIVING, FILTER_ORE, SHAPE_PROJECTILE, SHAPE_AURA,
-                        SHAPE_BARRIER, SET_RADIUS, SET_MAGNITUDE, SET_TARGET_LIMIT -> true;
-                default -> false;
-            };
-        }
-
-        private static boolean isSpatialAcquisitionOrModifier(SemanticOpcode opcode) {
-            return opcode == ORIGIN_SELF || opcode == LOOK_VECTOR || opcode == RAYCAST_BLOCK
-                    || opcode.name().startsWith("ELEMENT_");
         }
 
         private static void fail(String message) { throw new IllegalArgumentException(message); }
@@ -324,9 +238,6 @@ public final class SemanticCircleSigils {
             blockReads = (int) next;
         }
     }
-
-    /** Whether a step may stand beside an energy operation in one circle. */
-    public static boolean joinsEnergy(SemanticOpcode opcode) { return Bounds.joinsEnergy(opcode); }
 
     private static void validateStep(SemanticInstruction step) {
         var operands = step.operands();

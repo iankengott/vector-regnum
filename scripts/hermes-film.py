@@ -5,10 +5,12 @@
     VR_HERMES_MEMORY_GB=12 VR_HERMES_HEADROOM_GB=4 VR_HERMES_SECONDS=1500 \\
         scripts/hermes-test.sh run python3 scripts/hermes-film.py CANDIDATE.jar dev/films/<reel> [shots]
 
+    ... scripts/hermes-film.py CANDIDATE.jar --company <actors>     only their games, for scripts/film-company.sh
+
 The commands, spells, places and times are those of the film on NixOS (local-packaged.py film). Everything is in run/film.
 The launcher files, Veil and Sodium of run/pack-client-trial are only read. The screens are Xvfb's, so nobody sees them.
 """
-import hashlib, os, re, shutil, socket, subprocess, sys, uuid
+import hashlib, os, re, shutil, socket, subprocess, sys, time, uuid
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -77,9 +79,37 @@ def eye_look(client):
     return {'renderDistance': '7', 'maxFps': '30', 'graphicsMode': '0'}
 
 
+def company(jar, names):
+    """Only the games of these actors. The film itself runs on NixOS and its server's port comes here through ssh."""
+    def open_door():
+        with socket.socket() as s:
+            return s.connect_ex(('127.0.0.1', 25575)) == 0
+    libraries = Libraries()
+    print('COMPANY waits', flush=True)
+    while not open_door():
+        time.sleep(1)
+    for name in names:
+        folder = T / f'actor-{name}'
+        (folder / 'mods').mkdir(parents=True, exist_ok=True)
+        shutil.copy(jar, folder / 'mods/vector-regnum.jar')
+        options(folder / 'options.txt', QUIET | {'renderDistance': '4', 'maxFps': '30', 'graphicsMode': '0', 'particles': '2', 'mipmapLevels': '0', 'bobView': 'false'})
+        window_size(folder, 640, 360)
+        client_args(name, folder, (640, 360), T / f'{name}.args')
+        screen = Screen(libraries, 640, 360, T / f'screen-{name}', env, started, False)
+        started.append(subprocess.Popen([*CLIENT_JAVA, *LEAN, '-Xms256m', f'-Xmx{ACTOR_HEAP}', f'@{T}/{name}.args'], cwd=folder, env=env | screen.env | {'MALLOC_ARENA_MAX': '2'},
+                                        stdin=subprocess.DEVNULL, stdout=open(T / f'{name}.out', 'w'), stderr=subprocess.STDOUT))
+        print(f'COMPANY {name} started', flush=True)
+        time.sleep(12)
+    while open_door():
+        time.sleep(2)
+
+
 code = 1
 try:
-    film.play(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), sys.argv[3:], globals())
+    if sys.argv[2] == '--company':
+        company(Path(sys.argv[1]).resolve(), sys.argv[3:])
+    else:
+        film.play(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), sys.argv[3:], globals())
     code = 0
 finally:
     for p in reversed(started):

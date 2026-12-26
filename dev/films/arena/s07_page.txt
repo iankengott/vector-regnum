@@ -1,0 +1,29 @@
+at arena
+camera 0 3.4 2.2 -5.5 11.3 -3.9
+camera 8 1.9 1.5 -3.2 6.5 -12.4
+ready
+do build_floor
+say time set 12400
+say gamerule mobGriefing true
+say gamerule doTileDrops false
+say kill @e[type=warden]
+say kill @e[type=item]
+do company
+do thick_staff {who:"Fay"}
+stand Fay 0.5 0 0.5 0 30
+do skyfall {who:"Fay"}
+do thick_staff {who:"Fay"}
+stand Fay 0.5 0 0.5 0 -8
+as Fay vectorregnum circle compile
+say gamemode survival Fay
+say effect give Fay resistance infinite 255 true
+say attribute Fay minecraft:generic.knockback_resistance base set 1
+wait 8
+roll 8
+until .1
+do giant_angry {y:0,z:15,yaw:180}
+until .3
+as Fay vectorregnum mana refill
+as Fay vectorregnum circle cast
+cut
+until 24

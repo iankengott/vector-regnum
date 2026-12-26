@@ -19,8 +19,10 @@ twice, *dear* takes more than it gives, *fixed* has a number that matter or ener
 | Barrier | 6 P² | absorbs 6 P² | even. What is left at the end is loose mana (was lost) |
 | Moving yourself or others | 16 m v² | the same motion | even. Unused energy is loose mana (was lost) |
 | Featherfall | 8.5 for 10 s | braking, which gives energy up | dear, a little: it pays only for time, 0.025 a tick, once |
+| Slow | 0.096 a tick | brakes at most that much motion a tick along the ground | even. What it brakes is heat. What a still body leaves unused is spent on holding |
 | Healing | no spell heals | | none exists |
-| Teleport | 31 + 2,500 + 75 a block | no motion, at most 2.56 a block of height | fixed |
+| Teleport | 31 + 2,500 + 75 a block, times the radius | no motion, at most 2.56 a block of height | fixed |
+| Held opening | a jump, and the same again every 400 ticks | height, taken from the mana that holds it | even |
 | Mage Light, 1 minute | 61 at the library's power 0.4, level 13. A full lamp takes 134 (was 82 for full light) | 48 or 120 of light | even |
 | Redstone Oracle, 5 s | 14 (was 8.5) | 10 of signal | even |
 | Excavate | 112 (was 20) | 96 of digging: 25 stone, 75 dirt, no obsidian. The library spell reaches 27 blocks | even. What finds nothing to break is loose mana |
@@ -139,6 +141,11 @@ Added late on December 24 with the [beta laws](BETA_PHYSICS.md). Tests check eac
 | Dynamo | surplus heat of the block, at the limit of a heat engine | the same, and the part no engine can use runs down to the surroundings |
 | A natural thunderbolt | the storm, 460.8 mana from outside | the same. A rod and a Dynamo can collect some of it as heat |
 | A field with its own rate of time | paid in advance for the whole time | loose mana where it was done. Speeds inside stay what they were, so no motion is made |
+| A void well | the strike's energy opens it | that energy, and all the mana and life that flowed in, is loose mana there when it shuts |
+| A patch of dark | the strike's energy, which comes loose at 0.5 mana a second and keeps it open | what it soaked up goes into the ground as heat, in a burst into bodies too, the rest is loose |
+| A gravity well | the strike's energy | motion of what it draws in. The rest is loose mana as space relaxes |
+| Strain at the rim of a time field | a part of the field's own price | heat in a player, harm to others. What a full body cannot take is loose mana |
+| A driven landing | motion beyond what falling that far gives | half harms the body, half breaks the ground, and it was paid for as motion |
 | Strain in a block | the heat difference, the mana or the blow that presses | what breaks bonds is taken out of the load, and the rest goes on |
 | A draw that a body has no room for | the crystal or cell | the body takes what fits. The rest of a crystal's charge comes loose, and a reservoir issues about what fits |
 

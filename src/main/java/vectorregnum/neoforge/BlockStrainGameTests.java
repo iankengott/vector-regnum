@@ -22,6 +22,7 @@ import vectorregnum.core.physics.BlockStress;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.core.physics.LooseManaPockets;
 import vectorregnum.core.physics.Matter;
+import vectorregnum.core.physics.Motion;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
 import vectorregnum.neoforge.multiplayer.ClaimSavedData;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
@@ -186,6 +187,68 @@ public final class BlockStrainGameTests {
             test.assertTrue(blows > 1 && bench.gone() && Math.abs(paid - Matter.bonds(5)) < 1e-6, blows + " blows broke it for " + paid);
         }
         test.succeed();
+    }
+
+    /** What a spell drove a body down with goes half into it and half into the ground. A fall alone stays the game's. */
+    @GameTest(template = "empty", batch = "block_strain_landing")
+    public void aDrivenBodyDentsTheGroundAndAFallingOneDoesNot(GameTestHelper test) {
+        var rule = test.getLevel().getGameRules().getRule(GameRules.RULE_MOBGRIEFING);
+        boolean griefing = rule.get();
+        try (var bench = new Bench(test)) {
+            var pig = net.minecraft.world.entity.EntityType.PIG.create(bench.world);
+            pig.setPos(Vec3.atBottomCenterOf(bench.at.above()));
+            double fall = 8, own = Motion.fallen(pig.getGravity(), fall), mass = SpellStrikes.mass(pig);
+            // The second one is driven with 20 more, and the third as well, where mobs may not change the world.
+            double driven = own, plain = 0;
+            for (double more = 0; more < 20; driven += .001) more = Motion.kinetic(mass, driven) - Motion.kinetic(mass, Motion.fallen(pig.getGravity(), fall + driven));
+            for (int i = 0; i < 3; i++) {
+                rule.set(i < 2, bench.world.getServer());
+                bench.fresh(bench.at, Blocks.IRON_BLOCK, Energy.AMBIENT);
+                pig.setHealth(pig.getMaxHealth());
+                pig.invulnerableTime = 0;
+                pig.setDeltaMovement(0, i == 0 ? -own : -driven, 0);
+                pig.causeFallDamage((float) fall, 1, bench.world.damageSources().fall());
+                double hurt = pig.getMaxHealth() - pig.getHealth(), ground = bench.damage() * Matter.bonds(5) + bench.warmth(bench.at) - Energy.AMBIENT;
+                VectorRegnumMod.LOGGER.info("STRAIN landing {} hurt={} ground={}", i, hurt, ground);
+                if (i == 0) {
+                    plain = hurt;
+                    test.assertTrue(hurt == 5 && ground == 0, "a fall is the game's: " + hurt + " and " + ground);
+                } else {
+                    test.assertTrue(Math.abs(hurt - plain - 10 / Matter.BOND) <= 1, "half goes into the body: " + hurt);
+                    test.assertTrue(i == 2 ? ground == 0 : Math.abs(ground - 10) < 1, "and half into the ground: " + ground);
+                }
+            }
+        } finally {
+            rule.set(griefing, test.getLevel().getServer());
+        }
+        test.succeed();
+    }
+
+    /** Whatever only steps down or falls lands as the game says, however the ticks fall. */
+    @GameTest(template = "empty", batch = "block_strain_falls", timeoutTicks = 120)
+    public void ordinaryFallsStayOrdinary(GameTestHelper test) {
+        var world = test.getLevel();
+        double[] heights = {.5, 1, 1.0625, 1.5, 2, 2.4, 2.9};
+        var pigs = new java.util.ArrayList<net.minecraft.world.entity.animal.Pig>();
+        var ground = test.absolutePos(new BlockPos(1, 2, 1));
+        for (int i = 0; i < heights.length; i++) {
+            var at = ground.offset(i % 4 * 2, 0, i / 4 * 3);
+            world.setBlockAndUpdate(at, Blocks.IRON_BLOCK.defaultBlockState());
+            var pig = net.minecraft.world.entity.EntityType.PIG.create(world);
+            pig.setNoAi(false);
+            pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
+            pig.setPos(at.getX() + .5, at.getY() + 1 + heights[i], at.getZ() + .5);
+            world.addFreshEntity(pig);
+            pigs.add(pig);
+        }
+        test.runAtTickTime(60, () -> {
+            for (int i = 0; i < heights.length; i++) {
+                var pig = pigs.get(i);
+                test.assertTrue(pig.onGround() && pig.getHealth() == pig.getMaxHealth(), "a fall of " + heights[i] + " left " + pig.getHealth());
+                pig.discard();
+            }
+            test.succeed();
+        });
     }
 
     /** The wall stands where two cubes meet, with all the mana on one side. */

@@ -56,7 +56,7 @@ can be authored and edited; knowing a name alone does not supply a survival cast
   nearest player's eyes toward you under PvP and team rules.
 - Chat and screen messages are translated, and Spanish covers rituals, reagents,
   lessons and Ponder.
-- The Field Manual and Master Book match the current rules. The manual is version 27.
+- The Field Manual and Master Book match the current rules. The manual is version 28.
 - `/vectorregnum cast` and `/vectorregnum vm` are for operators only.
 - Light that nothing shows and the work of opposing fields come loose as mana. A body
   that a spell brakes warms the ground ([energy audit](docs/ENERGY_AUDIT.md)).
@@ -230,8 +230,10 @@ to the bottom center of the destination. A longer jump than the reserved
 band, or a landing that becomes obstructed after mana is reserved, cancels the
 cast and spills that mana where the caster stands. A shorter jump keeps the
 original price and spills the unused part where the caster lands. A spent crystal
-charge stays spent. Free, replicated and
-multiple-jump programs are refused. A split ritual can fund its leader's jump. Vector Step is
+charge stays spent. Set Radius before Teleport spreads the jump over an area, and
+Set Duration as well holds it open as a portal both ways. At Place names coordinates in the same
+world. The price is multiplied by the radius, and holding it takes the same again every
+400 ticks. Free, replicated and multiple-jump programs are refused. A split ritual can fund its leader's jump. Vector Step is
 ordinary movement and pays for the motion it gives. These values are initial balance choices. There is no
 ceiling on personal capacity, but [packed mana leaves a body fast](docs/EMERGENT_MAGIC.md#mana-in-a-body).
 

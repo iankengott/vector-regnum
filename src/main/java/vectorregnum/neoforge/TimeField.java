@@ -2,10 +2,12 @@ package vectorregnum.neoforge;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -30,6 +32,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -42,8 +45,11 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import vectorregnum.core.physics.Energy;
+import vectorregnum.core.physics.HeldMana;
 import vectorregnum.core.physics.LocalTime;
 import vectorregnum.core.physics.LooseManaPockets;
+import vectorregnum.core.physics.Strike;
+import vectorregnum.core.physics.TimeGrip;
 import vectorregnum.neoforge.automation.AutomationContent;
 import vectorregnum.neoforge.automation.AutomationRelayBlockEntity;
 import vectorregnum.neoforge.automation.RelayOperator;
@@ -68,6 +74,10 @@ public final class TimeField {
     public static final int MAX_BODIES = 128, MAX_BLOCKS = 128;
     /** How far the caster may be from the anchor, and how far away players are told of a field. */
     private static final double REACH = 24, TOLD = 64;
+    /** Minimum relative rate change before re-sending player attributes and velocity packets. */
+    private static final double FEEL_THRESHOLD = 0.01;
+    /** Quanta of strain energy that cost a non-player living body one point of health. */
+    private static final long HEALTH_QUANTA = LooseManaPockets.quanta(Strike.HEALTH);
     static final TagKey<Block> KEEPS_OWN_TIME = TagKey.create(Registries.BLOCK, id("keeps_own_time"));
     static final ResourceLocation MODIFIER = id("local_time");
 
@@ -90,9 +100,15 @@ public final class TimeField {
     private final Vec3 centre;
     private final int radius, percent, ticks;
     private final double strength;
+    /** Reached core log-rate after {@link TimeGrip#solve}; equals {@link #strength} when empty. */
+    private double reached;
+    /** Last core rate sent to clients in {@link TimeFieldPayload}. */
+    private float toldRate;
     /** Quanta of loose mana: all that was paid, and what has been let go of it. */
     private final long energy;
     private long given;
+    /** Strain quanta accumulated on non-player living bodies until a whole point of harm is due. */
+    private final Map<LivingEntity, Long> strained = new IdentityHashMap<>();
     private int age;
     private long last;
     private boolean paid;
@@ -124,6 +140,7 @@ public final class TimeField {
         this.percent = percent;
         this.ticks = ticks;
         strength = LocalTime.strength(percent);
+        reached = strength;
         energy = LooseManaPockets.quanta(LocalTime.price(radius, percent, ticks));
     }
 
@@ -179,6 +196,137 @@ public final class TimeField {
         if (paid && quanta > 0) LooseMana.get(world).letGo(owner, at, LooseManaPockets.mana(quanta));
     }
 
+    private record Sample(TimeGrip.Body body, List<Entity> group) {}
+
+    private boolean mayAffect(Entity root) { return mayAffect(owner, root, REACH + radius); }
+
+    private static boolean mayAffect(ServerPlayer owner, Entity root, double reach) {
+        return root.getSelfAndPassengers().allMatch(one -> SpellSecurityPolicy.canAffectEntity(owner, one, reach));
+    }
+
+    private List<Sample> gatherBodies() {
+        var area = new AABB(centre.x - radius, centre.y - radius, centre.z - radius,
+                centre.x + radius, centre.y + radius, centre.z + radius);
+        var found = world.getEntities((Entity) null, area, entity -> entity.isAlive() && !entity.isSpectator());
+        if (found.isEmpty()) return List.of();
+        Set<Entity> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        var samples = new ArrayList<Sample>();
+        for (var entity : found) {
+            if (samples.size() >= MAX_BODIES) break;
+            var root = entity.getRootVehicle();
+            if (!root.isAlive() || root.isSpectator() || !seen.add(root) || !mayAffect(root)) continue;
+            var group = root.getSelfAndPassengers().toList();
+            var box = root.getBoundingBox();
+            double mana = 0, mass = 0;
+            boolean living = false;
+            for (var one : group) {
+                box = box.minmax(one.getBoundingBox());
+                if (!one.isAlive() || one.isSpectator()) continue;
+                mana += CarriedMana.of(one);
+                mass += SpellStrikes.mass(one);
+                if (one instanceof LivingEntity) living = true;
+            }
+            double nearX = Math.clamp(centre.x, box.minX, box.maxX) - centre.x;
+            double nearY = Math.clamp(centre.y, box.minY, box.maxY) - centre.y;
+            double nearZ = Math.clamp(centre.z, box.minZ, box.maxZ) - centre.z;
+            double maxShare = LocalTime.share(Math.sqrt(nearX * nearX + nearY * nearY + nearZ * nearZ), radius);
+            if (maxShare <= 0) continue;
+            double farX = Math.max(Math.abs(box.minX - centre.x), Math.abs(box.maxX - centre.x));
+            double farY = Math.max(Math.abs(box.minY - centre.y), Math.abs(box.maxY - centre.y));
+            double farZ = Math.max(Math.abs(box.minZ - centre.z), Math.abs(box.maxZ - centre.z));
+            double minShare = LocalTime.share(Math.sqrt(farX * farX + farY * farY + farZ * farZ), radius);
+            samples.add(new Sample(new TimeGrip.Body(mana, mass, minShare, maxShare, living), group));
+        }
+        return samples;
+    }
+
+    private long pendingStrainQuanta() {
+        long total = 0;
+        for (long q : strained.values()) total += q;
+        return total;
+    }
+
+    /** Delivers strain quanta to players (via BodyHeat) and other living bodies (as magic damage). Returns quanta actually kept as strain. */
+    private long applyStrain(List<Sample> samples, TimeGrip.Result result, long tickQuanta) {
+        if (tickQuanta <= 0 || samples.isEmpty() || result.strainPower() <= 0 || result.totalPower() <= 0) {
+            return -releaseDepartedStrain(Set.of());
+        }
+        Set<LivingEntity> presentMobs = Collections.newSetFromMap(new IdentityHashMap<>());
+        long budget = tickQuanta;
+        long kept = 0;
+        for (var sample : samples) {
+            double strainMana = result.strainOf(sample.body());
+            if (strainMana <= 0 || budget <= 0) continue;
+            long q = Math.min(budget, Math.round(tickQuanta * (strainMana / result.totalPower())));
+            if (q <= 0) continue;
+            var players = new ArrayList<ServerPlayer>();
+            var mobs = new ArrayList<LivingEntity>();
+            for (var one : sample.group()) {
+                if (!one.isAlive() || one.isSpectator()) continue;
+                if (one instanceof ServerPlayer player) players.add(player);
+                else if (one instanceof LivingEntity living) mobs.add(living);
+            }
+            if (!players.isEmpty()) {
+                long each = q / players.size();
+                long rem = q % players.size();
+                for (int i = 0; i < players.size(); i++) {
+                    long share = each + (i == 0 ? rem : 0);
+                    if (share <= 0) continue;
+                    var player = players.get(i);
+                    double room = Math.max(0, HeldMana.ROOM - BodyHeat.of(player));
+                    long fit = Math.min(share, (long) Math.floor(room * LooseManaPockets.QUANTA_PER_MANA));
+                    double taken = fit > 0 ? BodyHeat.take(player, LooseManaPockets.mana(fit)) : 0;
+                    long used = taken > 0 ? Math.min(fit, LooseManaPockets.quanta(taken)) : 0;
+                    kept += used;
+                    budget -= used;
+                }
+            } else if (!mobs.isEmpty()) {
+                long each = q / mobs.size();
+                long rem = q % mobs.size();
+                for (int i = 0; i < mobs.size(); i++) {
+                    long share = each + (i == 0 ? rem : 0);
+                    if (share <= 0) continue;
+                    var mob = mobs.get(i);
+                    presentMobs.add(mob);
+                    long bank = strained.getOrDefault(mob, 0L) + share;
+                    kept += share;
+                    budget -= share;
+                    if (bank >= HEALTH_QUANTA) {
+                        int points = (int) (bank / HEALTH_QUANTA);
+                        long cost = points * HEALTH_QUANTA;
+                        mob.invulnerableTime = 0;
+                        boolean hurt = mob.hurt(world.damageSources().magic(), (float) points);
+                        bank -= cost;
+                        if (!hurt) kept -= cost;
+                    }
+                    if (bank > 0 && mob.isAlive()) {
+                        strained.put(mob, bank);
+                    } else {
+                        strained.remove(mob);
+                        if (bank > 0) kept -= bank;
+                    }
+                }
+            }
+        }
+        return kept - releaseDepartedStrain(presentMobs);
+    }
+
+    /** Removes any mob no longer strained by this field and returns its unreleased quanta to come loose. */
+    private long releaseDepartedStrain(Set<LivingEntity> presentMobs) {
+        if (strained.isEmpty()) return 0;
+        long released = 0;
+        var it = strained.entrySet().iterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            var mob = entry.getKey();
+            if (!presentMobs.contains(mob) || !mob.isAlive() || mob.isRemoved()) {
+                released += entry.getValue();
+                it.remove();
+            }
+        }
+        return released;
+    }
+
     /** One tick of holding it. False when it is over. */
     private boolean hold() {
         long now = world.getGameTime();
@@ -188,10 +336,20 @@ public final class TimeField {
         age++;
         // From the whole each time, so that no fraction is lost on the way.
         long gone = energy * age / ticks;
-        spill(centre, gone - given);
+        long tickQuanta = gone - given;
         given = gone;
-        if (paid) Reserve.of(world).setDirty();
-        if (age % TimeFieldPayload.REFRESH == 0 && age < ticks) tell(ticks - age);
+        var samples = gatherBodies();
+        var bodies = samples.isEmpty() ? List.<TimeGrip.Body>of() : samples.stream().map(Sample::body).toList();
+        var result = TimeGrip.solve(radius, percent, LocalTime.power(radius, percent), bodies);
+        reached = result.strength();
+        if (paid) {
+            long strainNet = applyStrain(samples, result, tickQuanta);
+            spill(centre, tickQuanta - strainNet);
+            Reserve.of(world).setDirty();
+        }
+        float rateNow = reachedRate();
+        if (age < ticks && (age % TimeFieldPayload.REFRESH == 0 || Math.abs(rateNow - toldRate) > FEEL_THRESHOLD * toldRate))
+            tell(ticks - age);
         return age < ticks;
     }
 
@@ -199,6 +357,9 @@ public final class TimeField {
     private void rest() {
         long left = energy - given;
         given = energy;
+        long pending = pendingStrainQuanta();
+        strained.clear();
+        spill(centre, pending);
         spill(installation != null ? Vec3.atCenterOf(installation)
                 : owner.serverLevel() == world ? owner.getBoundingBox().getCenter() : centre, left);
         Reserve.of(world).setDirty();
@@ -220,31 +381,36 @@ public final class TimeField {
         for (var body : List.copyOf(FELT.keySet())) feel(body, 1);
         OWN.clear();
         LOADS.clear();
+        CarriedMana.clear();
     }
 
     // The rate at a place.
 
-    private static double rateAt(ServerLevel world, Vec3 point, Predicate<TimeField> may) {
-        var strengths = new double[MAX_PER_WORLD];
+    /** Nothing changes the rate of time anywhere. */
+    private static boolean still() { return ACTIVE.isEmpty() && !SpellWell.bendsTime(); }
+
+    /** Fields and the wells of gravity, which slow time where they are deep, act together. */
+    private static double rateAt(ServerLevel world, Vec3 point, java.util.function.BiPredicate<ServerPlayer, Double> may) {
+        var strengths = new double[MAX_PER_WORLD + SpellWell.MAX_PER_WORLD];
         int found = 0;
         for (var field : ACTIVE) {
             if (field.world != world || found == MAX_PER_WORLD) continue;
             double share = LocalTime.share(field.centre.distanceTo(point), field.radius);
-            if (share > 0 && may.test(field)) strengths[found++] = share * field.strength;
+            if (share > 0 && may.test(field.owner, REACH + field.radius)) strengths[found++] = share * field.reached;
         }
+        found = SpellWell.slowed(world, point, owner -> may.test(owner, REACH + LocalTime.MAX_RADIUS), strengths, found);
         return found == 0 ? 1 : LocalTime.counted(LocalTime.combined(Arrays.copyOf(strengths, found)));
     }
 
     /** What a body and all that ride with it feel. Nobody is touched whom the caster may not touch. */
     static double rate(Entity body) {
-        if (!(body.level() instanceof ServerLevel world) || ACTIVE.isEmpty()) return 1;
+        if (!(body.level() instanceof ServerLevel world) || still()) return 1;
         var root = body.getRootVehicle();
-        return rateAt(world, root.getBoundingBox().getCenter(), field -> root.getSelfAndPassengers()
-                .allMatch(one -> SpellSecurityPolicy.canAffectEntity(field.owner, one, REACH + field.radius)));
+        return rateAt(world, root.getBoundingBox().getCenter(), (owner, reach) -> mayAffect(owner, root, reach));
     }
 
     private static double rate(ServerLevel world, BlockPos pos, BlockState state) {
-        return state.is(KEEPS_OWN_TIME) ? rateAt(world, Vec3.atCenterOf(pos), field -> SpellSecurityPolicy.canModifyBlock(field.owner, pos, state)) : 1;
+        return state.is(KEEPS_OWN_TIME) ? rateAt(world, Vec3.atCenterOf(pos), (owner, reach) -> SpellSecurityPolicy.canModifyBlock(owner, pos, state)) : 1;
     }
 
     /** The fields of a world, as clients are told of them. */
@@ -252,12 +418,18 @@ public final class TimeField {
         return ACTIVE.stream().filter(field -> field.world == world).map(field -> field.told(field.ticks - field.age)).toList();
     }
 
-    private TimeFieldPayload told(int left) { return new TimeFieldPayload(id, centre, radius, percent / 100F, left); }
+    private float reachedRate() {
+        return Math.clamp((float) Math.exp(reached), (float) LocalTime.SLOWEST, (float) LocalTime.FASTEST);
+    }
+
+    private TimeFieldPayload told(int left) { return new TimeFieldPayload(id, centre, radius, reachedRate(), left); }
 
     private void tell(int left) {
+        var payload = told(left);
+        toldRate = payload.rate();
         for (var viewer : world.players())
             if (viewer.position().closerThan(centre, TOLD) && SpellCasters.receives(viewer, TimeFieldPayload.TYPE))
-                PacketDistributor.sendToPlayer(viewer, told(left));
+                PacketDistributor.sendToPlayer(viewer, payload);
     }
 
     // Bodies and blocks.
@@ -291,7 +463,7 @@ public final class TimeField {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void before(EntityTickEvent.Pre event) {
         var body = event.getEntity();
-        if (!(body.level() instanceof ServerLevel world) || ACTIVE.isEmpty() || body instanceof Player) return;
+        if (!(body.level() instanceof ServerLevel world) || still() || body instanceof Player) return;
         long now = world.getGameTime();
         var root = body.getRootVehicle();
         var carrier = root == body ? null : OWN.get(root);
@@ -343,7 +515,7 @@ public final class TimeField {
 
     /** Ticks that a block entity gets in this tick of the world. */
     public static int due(BlockEntity block) {
-        if (!(block.getLevel() instanceof ServerLevel world) || ACTIVE.isEmpty()) return 1;
+        if (!(block.getLevel() instanceof ServerLevel world) || still()) return 1;
         double rate = rate(world, block.getBlockPos(), block.getBlockState());
         if (rate == 1 || load(world).blocks++ >= MAX_BLOCKS) return 1;
         var own = OWN.computeIfAbsent(block, any -> new Own());
@@ -353,7 +525,7 @@ public final class TimeField {
 
     /** Lets a chance to grow count as often as the rate says. False where the world's time holds. */
     public static boolean grown(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
-        if (ACTIVE.isEmpty() || growing) return false;
+        if (still() || growing) return false;
         double rate = rate(world, pos, state);
         if (rate == 1 || load(world).blocks++ >= MAX_BLOCKS) return false;
         growing = true;
@@ -390,6 +562,7 @@ public final class TimeField {
     private static void feel(LivingEntity body, double rate) {
         double was = FELT.getOrDefault(body, 1.0);
         if (rate == was) return;
+        if (rate != 1 && was != 1 && Math.abs(rate - was) <= FEEL_THRESHOLD * was) return;
         if (rate == 1) FELT.remove(body);
         else FELT.put(body, rate);
         set(body, Attributes.MOVEMENT_SPEED, rate);
@@ -409,7 +582,7 @@ public final class TimeField {
 
     private static void feel(MinecraftServer server) {
         var now = new IdentityHashMap<LivingEntity, Double>();
-        if (!ACTIVE.isEmpty()) for (var player : server.getPlayerList().getPlayers()) {
+        if (!still()) for (var player : server.getPlayerList().getPlayers()) {
             if (!player.isAlive() || player.isSpectator()) continue;
             double rate = rate(player);
             if (rate == 1) continue;
@@ -424,7 +597,7 @@ public final class TimeField {
 
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
-        if (ACTIVE.isEmpty() && FELT.isEmpty() && OWN.isEmpty()) return;
+        if (still() && FELT.isEmpty() && OWN.isEmpty()) return;
         endIf(field -> !field.hold());
         feel(event.getServer());
         long now = event.getServer().overworld().getGameTime();
@@ -437,6 +610,7 @@ public final class TimeField {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         cancel(player.getUUID());
         feel(player, 1);
+        CarriedMana.forget(player.getUUID());
     }
 
     @SubscribeEvent
@@ -449,6 +623,7 @@ public final class TimeField {
         FELT.clear();
         OWN.clear();
         LOADS.clear();
+        CarriedMana.clear();
     }
 
     @SubscribeEvent
@@ -481,8 +656,10 @@ public final class TimeField {
         @Override
         public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
             var shares = new ArrayList<>(left);
-            for (var field : ACTIVE)
-                if (field.paid && field.energy > field.given && of(field.world) == this) shares.add(new Share(field.centre, field.energy - field.given));
+            for (var field : ACTIVE) {
+                long held = field.energy - field.given + field.pendingStrainQuanta();
+                if (field.paid && held > 0 && of(field.world) == this) shares.add(new Share(field.centre, held));
+            }
             tag.putLongArray("held", shares.stream().flatMapToLong(share -> java.util.stream.LongStream.of(Double.doubleToLongBits(share.at.x),
                     Double.doubleToLongBits(share.at.y), Double.doubleToLongBits(share.at.z), share.quanta)).toArray());
             return tag;

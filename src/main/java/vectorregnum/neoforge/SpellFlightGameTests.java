@@ -287,7 +287,7 @@ public final class SpellFlightGameTests {
         var corner = put(range, middle.add(1.6 + half, 0, -(1.6 + half)));
         test.runAfterDelay(2, () -> guarded(range, () -> {
             range.look();
-            range.cast(List.of(op(SemanticOpcode.ELEMENT_SPACE), op(SemanticOpcode.SHAPE_PROJECTILE), op(SemanticOpcode.SET_RADIUS, "blocks", 2), op(SemanticOpcode.APPLY_EXPLOSION)));
+            range.cast(List.of(op(SemanticOpcode.ELEMENT_ARCANE), op(SemanticOpcode.SHAPE_PROJECTILE), op(SemanticOpcode.SET_RADIUS, "blocks", 2), op(SemanticOpcode.APPLY_EXPLOSION)));
             test.assertTrue(range.hurt(range.husk), "the one it hit");
             test.assertTrue(range.hurt(edge), "just within the radius");
             test.assertTrue(!range.hurt(past), "just out of it");
@@ -322,7 +322,7 @@ public final class SpellFlightGameTests {
             // 40 mana for two bodies, half of it past them, and half of the rest as cold that lasts.
             for (var body : List.of(near, far)) {
                 test.assertTrue(Math.abs(body.getMaxHealth() - body.getHealth() - 5 / Strike.HEALTH) < .01, "an equal part, only once, but " + (body.getMaxHealth() - body.getHealth()));
-                test.assertTrue(body.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "and slowed");
+                test.assertTrue(body.hasEffect(SpellForces.HELD), "and slowed");
             }
             range.close();
             test.succeed();

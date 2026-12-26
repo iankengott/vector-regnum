@@ -98,7 +98,7 @@ inspection. Step 3 applies only after Ian explicitly approves a NixOS gate.
   store.
 - Loose mana moves only through loaded cubes, and through a sealed wall only
   past its strength (`ManaSeam`). Seepage leaves nothing in the wall and stops at
-  the strength. Only `BlockStrain` cracks a block, and the load pays for every bond. One-block detail and cubes use one law.
+  the strength. Only `BlockStrain` cracks a block, and the load pays for every bond. A landing dents the ground only with motion beyond `Motion.fallen`, so ordinary falls and mob farms change nothing. One-block detail and cubes use one law.
   Instruments and loose mana read the same diverted current. Diverting it
   never creates or removes flow.
 - A solid block's openness to mana follows its material and heat, for the cubes,
@@ -112,6 +112,15 @@ inspection. Step 3 applies only after Ian explicitly approves a NixOS gate.
   made of comes only from the `vector_regnum:made_of/*` tags. Do not test block IDs.
 - Every push goes through `BodyMotion`. Setting a player's velocity on the server
   moves nobody until the client is told, so tests read the packet it receives.
+- A lasting force on a body is one law (`BodyForce`) that runs where the body really moves: on the server, or on a player's
+  own client. The game drops speeds under .003 and leaves a resting body a tiny fall, so test the start with a heavy body.
+- A body on the ground counts as at rest, whatever small fall the game leaves it. A player, and a mount with a player on
+  it, are moved by that player's client only. On the server `isControlledByLocalInstance` is true for a player too, so
+  exclude players by type. Without news of how far a body came, its fall distance stays.
+- A spell that changes a place is a `SpellWell`. It holds quanta, pays for all it does from them, and lets the rest loose
+  when it ends, also after a restart. An element that opens a well does not strike as well.
+- Void takes held mana before life, and life only at `Strike.HEALTH` a point for health really lost. Bodies carrying
+  more mana resist time (`TimeGrip`), so tests on living bodies read the rate reached, not the rate asked for.
 - An effect on the caster alone may join any effect but a created form. It never
   hides an unsafe pair of effects on others, and a refused cast undoes it.
 - Moving mana carries items, experience, projectiles and mobs, never players,
@@ -250,6 +259,10 @@ inspection. Step 3 applies only after Ian explicitly approves a NixOS gate.
 - Only a split ritual may run energy or a jump, because its single result settles
   every share at once. `pooledProblem` decides at the proposal and at the start.
   A contributor who leaves after the start still pays from their saved escrow.
-- Next to energy, a circle may hold only effects that rollback can undo
-  (`SemanticCircleSigils.joinsEnergy`). Plan the route first, apply those effects,
-  then publish the energy at commit.
+- Any effects share a circle, in drawn order. Until one has acted, a refusal
+  refunds everything. Once `Batch.acted()`, nothing is refunded: an effect that
+  finds nothing misses and its energy becomes loose mana. Never add a rule about
+  which effects go together.
+- A held opening is Teleport with a radius and a duration, no operation of its own
+  (`SpatialPlan`, `SpatialOpening`). It is paid before it opens, holds nothing after its
+  mana is used up, and every unit of that ends as loose mana or as height.

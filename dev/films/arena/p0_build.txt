@@ -1,0 +1,21 @@
+at arena
+camera 0 0 9 30 180.0 13.1
+camera 1 0 9 30 180.0 13.1
+ready
+wait 3
+do build_arena
+wait 25
+say time set 12400
+say gamerule mobGriefing true
+say gamerule doTileDrops false
+say kill @e[type=warden]
+say kill @e[type=item]
+do company
+stand Fay 0.5 0 5.5 180 30
+room Fay 36
+say gamerule sendCommandFeedback true
+as Fay vectorregnum mana
+say gamerule sendCommandFeedback false
+still built
+roll 1
+cut

@@ -79,15 +79,22 @@ public final class SemanticCostModel {
      */
     public static double[] energies(List<SemanticInstruction> steps) {
         var energies = new double[steps.size()];
-        double power = 1, last = 0;
+        double power = 1;
+        SemanticInstruction last = null;
         int ticks = 0, barrier = -1, radius = 0, percent = 100;
         for (int i = 0; i < energies.length; i++) {
             var step = steps.get(i);
             switch (step.opcode()) {
                 case SET_MAGNITUDE -> power = SemanticSchema.number(step.operands(), "power");
                 case SET_DURATION -> ticks = SemanticSchema.integer(step.operands(), "ticks");
-                case REPEAT_BOUNDED -> energies[i] = last * (SemanticSchema.integer(step.operands(), "count") - 1);
-                case SHAPE_BARRIER -> barrier = i;
+                // It runs again with the power and the time that are set by now.
+                case REPEAT_BOUNDED -> energies[i] = last == null ? 0
+                        : energy(last, power, ticks) * (SemanticSchema.integer(step.operands(), "count") - 1);
+                // A barrier goes up when the spell turns to another shape or ends, with the power that is set by then.
+                case SHAPE_BARRIER, SHAPE_AURA, SHAPE_PROJECTILE -> {
+                    if (barrier >= 0) energies[barrier] = Strike.energy(power);
+                    barrier = step.opcode() == SemanticOpcode.SHAPE_BARRIER ? i : -1;
+                }
                 // A rate of time is paid for by its size, its strength and how long it lasts, all together.
                 case ENERGY -> {
                     var physical = Energy.Step.read(step);
@@ -98,14 +105,12 @@ public final class SemanticCostModel {
                         default -> { }
                     }
                 }
-                case SHAPE_AURA, SHAPE_PROJECTILE -> barrier = -1;
                 default -> {
                     energies[i] = energy(step, power, ticks);
-                    if (isRepeatableAction(step.opcode())) last = energies[i];
+                    if (isRepeatableAction(step.opcode())) last = step;
                 }
             }
         }
-        // It goes up at the end, with the power that is set by then.
         if (barrier >= 0) energies[barrier] = Strike.energy(power);
         return energies;
     }
@@ -130,7 +135,7 @@ public final class SemanticCostModel {
     }
 
     /** The energy of a step that does not depend on the steps before it. It is in {@link #cost} already. */
-    private static double own(SemanticInstruction step) {
+    public static double own(SemanticInstruction step) {
         return switch (step.opcode()) {
             case ENERGY -> {
                 var energy = Energy.Step.read(step);
@@ -214,6 +219,7 @@ public final class SemanticCostModel {
                 duration = SemanticSchema.integer(instruction.operands(), "ticks"); control = 1;
             }
             case TELEPORT_CASTER -> { work = 100; rarity = 3; }
+            case AT_PLACE -> { memory = 3; perception = 1; }
             case RENDER -> perception = 1;
             case FORCE_ATTENTION -> {
                 range = SemanticSchema.number(instruction.operands(), "range");

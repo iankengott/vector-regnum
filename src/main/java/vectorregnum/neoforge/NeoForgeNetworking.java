@@ -40,6 +40,9 @@ public final class NeoForgeNetworking {
         if (ReciprocalFineWakeTransport.registrationEnabled()) ReciprocalFineWakeTransport.register(registrar);
         NaturalManaHearing.register(registrar);
         vectorregnum.neoforge.presentation.TimeFieldPayload.register(registrar);
+        vectorregnum.neoforge.presentation.WellPayload.register(registrar);
+        vectorregnum.neoforge.presentation.OpeningPayload.register(registrar);
+        vectorregnum.neoforge.presentation.OpeningViewPayload.register(registrar);
         vectorregnum.neoforge.multiplayer.ForcedAttentionService.register(registrar);
         vectorregnum.neoforge.channel.ChannelNetworking.register(registrar);
 

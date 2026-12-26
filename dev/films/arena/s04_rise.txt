@@ -1,0 +1,18 @@
+at arena
+camera 0 -4.5 1.6 -4.5 -150.9 -0.0
+camera 3.5 -4.2 1.2 -4.6 -152.2 -20.7
+camera 7.5 -3.4 0.9 -4.2 -157.2 -35.1
+ready
+say time set 12400
+say gamerule mobGriefing true
+say gamerule doTileDrops false
+say kill @e[type=warden]
+say kill @e[type=item]
+do company
+do thick_staff {who:"Fay"}
+stand Fay 0.5 0 14.5 180 -6
+wait 6
+roll 7.5
+until .2
+do giant
+cut

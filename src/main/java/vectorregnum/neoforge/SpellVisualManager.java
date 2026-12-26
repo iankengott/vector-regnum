@@ -88,7 +88,8 @@ public final class SpellVisualManager {
                 ServerTraces.sound(caster, SoundEvents.BLAZE_SHOOT, Strike.loudness(projectile.energy()), 1.15F);
             }
             case EffectCommand.Aura aura -> {
-                ACTIVE.add(new AuraVisual(caster, aura));
+                if (SpellWell.opens(aura.element().orElse(Element.ARCANE))) SpellWell.open(caster, aura.element().get(), List.of(caster.getBoundingBox().getCenter()), aura.energy());
+                else ACTIVE.add(new AuraVisual(caster, aura));
                 ServerTraces.sound(caster, SoundEvents.AMETHYST_BLOCK_RESONATE, Strike.loudness(aura.energy()), 0.8F);
             }
             case EffectCommand.WildMagic wildMagic -> {
@@ -106,6 +107,11 @@ public final class SpellVisualManager {
         var eye = toMinecraft(command.origin());
         SpellFlights.launch(caster, element, matter == null ? new ThrownMatter(0, .16 + .04 * Math.min(4, power), PROJECTILE_RANGE) : matter, command.energy(),
                 toMinecraft(command.origin()), toMinecraft(command.direction()), PROJECTILE_RANGE, margin, landing -> {
+                    if (SpellWell.opens(element)) {
+                        // It opens where it ends, whether somebody is there or not.
+                        SpellWell.open(caster, element, List.of(landing.at().add(landing.normal().scale(.1))), command.energy());
+                        return false;
+                    }
                     if (landing.body() == null || !(landing.body().getEntity() instanceof LivingEntity target) || !SpellSecurityPolicy.canAffectEntity(caster, target)) return false;
                     SpellStrikes.deliver(caster, target, element, Strike.bolt(element, power, command.energy(), landing.at().distanceTo(eye), SpellStrikes.body(target)),
                             landing.normal().scale(-1));

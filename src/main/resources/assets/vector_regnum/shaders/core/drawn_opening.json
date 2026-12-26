@@ -1,0 +1,25 @@
+{
+    "vertex": "vector_regnum:drawn_opening",
+    "fragment": "vector_regnum:drawn_opening",
+    "samplers": [
+        { "name": "Marks" },
+        { "name": "View" },
+        { "name": "Scene" },
+        { "name": "SceneDepth" }
+    ],
+    "uniforms": [
+        { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "Ripples", "type": "matrix4x4", "count": 16, "values": [ 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0 ] },
+        { "name": "Centre", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "Axes", "type": "float", "count": 2, "values": [ 1.0, 1.0 ] },
+        { "name": "Life", "type": "float", "count": 4, "values": [ 0.0, 9.0, 0.5, 0.0 ] },
+        { "name": "Look", "type": "float", "count": 4, "values": [ 0.0, 1.0, 1.0, 0.0 ] },
+        { "name": "Lens", "type": "float", "count": 4, "values": [ 0.55, 0.9, 0.998, 3.05 ] },
+        { "name": "Ink", "type": "float", "count": 3, "values": [ 0.43, 0.31, 0.86 ] },
+        { "name": "Rim", "type": "float", "count": 3, "values": [ 0.14, 0.09, 0.37 ] },
+        { "name": "Mark", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0625, 0.0625 ] },
+        { "name": "Hoops", "type": "float", "count": 1, "values": [ 3.0 ] },
+        { "name": "DepthOnly", "type": "float", "count": 1, "values": [ 0.0 ] }
+    ]
+}

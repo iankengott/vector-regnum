@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Any effects can share a circle now. They act in the order you draw them. If the first one cannot act you get
+  everything back. After that, an effect that finds nothing misses: you pay for it, and its mana gets loose.
+- Waits work between effects, so one spell can strike, wait and strike again.
+- You can hold a jump open. Set Radius before Teleport spreads it over an area, and Set Duration as well keeps it
+  open as a portal that anyone and anything can walk through, both ways. It is paid in advance, and a split ritual can share the price.
+- The new sigil At Place names the coordinates a jump leads to, at any distance in the same world.
+- One person can give a ritual up to 1,000,000 mana. It was 5,000.
+- A body that a spell drives into the ground dents it. What it has beyond an ordinary fall goes half into the body and
+  half into the blocks below. Ordinary falls stay as they were. Mob griefing rules and claims apply.
+- Casters who share a ritual show their mana on its way: a stream runs from each staff to the circle for as long as the
+  spell winds up. More mana makes it wider, brighter and faster.
+- Slow, Featherfall and Lift are real forces now, not potion effects. Slow brakes walking about as much as before, but heavy
+  creatures and hard pushes hardly notice it. Featherfall needs a few blocks of way to brake a fall, so cast it early.
+  Lift raises a heavy body slower than a light one. All three work on a horse you ride.
+- Void no longer hits. It opens a hole that drains loose mana, the mana players hold, and life. Holding plenty of mana
+  protects your health. When the hole shuts, everything it took lies loose there.
+- Space no longer hits. It opens a gravity well that pulls in everything near it, you included.
+- Dark no longer hits. It opens a patch that hides what is inside, cools hot blocks and puts out burning creatures. What it
+  soaked up comes back as heat when it ends.
+- Fields of time work best on things. People resist them, the more so the more mana they hold and carry. Standing half
+  inside one hurts.
+- You get the new manual, version 28, when you join.
+
 ## 0.1.0-beta.1
 
 The first beta. It is alpha 8 with cracking blocks, electric current, fields of time, new shapes for casting gear and

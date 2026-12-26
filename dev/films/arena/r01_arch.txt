@@ -1,0 +1,25 @@
+at ring
+camera 0 0.5 2.2 -39.5 -0.0 1.2
+camera 3.5 1.0 4.2 -33 1.1 6.3
+camera 8 3.0 12 -23 5.6 25.1
+ready
+say time set 12400
+say gamerule mobGriefing true
+say gamerule doTileDrops false
+say kill @e[type=warden]
+say kill @e[type=item]
+do company
+do thick_staff {who:"Fay"}
+do thick_staff {who:"Mira"}
+do thick_staff {who:"Kai"}
+do thick_staff {who:"Sol"}
+do thick_staff {who:"Ren"}
+stand Mira 7.16 0 -1.66 72.0 4
+stand Kai 4.61 0 6.16 144.0 4
+stand Sol -3.61 0 6.16 -144.0 4
+stand Ren -6.16 0 -1.66 -72.0 4
+stand Fay 0.5 0 -35.5 0 0
+wait 9
+path Fay 0.00 0.50 0.00 -35.50 -0.0 0 > 0.69 0.50 0.00 -33.50 -0.0 0 > 1.38 0.50 0.00 -31.50 -0.0 0 > 2.07 0.50 0.00 -29.50 -0.0 0 > 2.76 0.50 0.00 -27.50 -0.0 0 > 3.45 0.50 0.00 -25.50 -0.0 0 > 4.14 0.50 0.00 -23.50 -0.0 0 > 4.83 0.50 0.00 -21.50 -0.0 0 > 5.52 0.50 0.00 -19.50 -0.0 0 > 6.21 0.50 0.00 -17.50 -0.0 0 > 6.90 0.50 0.00 -15.50 -0.0 0 > 7.59 0.50 0.00 -13.50 -0.0 0 > 8.28 0.50 0.00 -11.50 -0.0 0
+roll 8
+cut

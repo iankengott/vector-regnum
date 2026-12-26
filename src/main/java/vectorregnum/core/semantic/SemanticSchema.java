@@ -48,6 +48,12 @@ public final class SemanticSchema {
                 boundedNumber(opcode, operands, "strength", 0.0, 1.0, false);
                 boundedInteger(opcode, operands, "ticks", 1, 40);
             }
+            case AT_PLACE -> {
+                exact(opcode, operands, Set.of("x", "y", "z"));
+                boundedInteger(opcode, operands, "x", -30_000_000, 30_000_000);
+                boundedInteger(opcode, operands, "y", -2_048, 2_048);
+                boundedInteger(opcode, operands, "z", -30_000_000, 30_000_000);
+            }
             case APPLY_IMPULSE -> oneText(opcode, operands, Set.of("direction", "target"),
                     Set.of("down", "away", "caster"));
             case BREAK_BLOCKS -> text(opcode, operands, "mode", Set.of("safe", "mature_crops"));

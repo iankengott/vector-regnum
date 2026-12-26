@@ -43,15 +43,14 @@ public final class EnergyIsolationGameTests {
     private static final double RESERVE = 5000;
 
     @GameTest(template = "empty", timeoutTicks = 75, batch = "native_energy_isolation")
-    public void nativeImpulseCannotEscapeBeforeARejectedEnergyRoute(GameTestHelper t) {
+    public void aPushBeforeAHeatRouteThatFailsIsPaidForAndTheHeatGetsLoose(GameTestHelper t) {
         var p = player(t, new BlockPos(2, 2, 2));
         var focus = new BlockPos(5, 3, 2);
         t.setBlock(focus, Blocks.COPPER_BLOCK);
         t.setBlock(focus.below(), Blocks.AIR);
         p.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(t.absolutePos(focus)));
         var before = p.position();
-        // PUMP would reject the default downward link (air) after staging heat. An
-        // eagerly dispatched native impulse had already changed the caster by then.
+        // Pump finds only air under the copper. By then the push has already happened.
         var draft = circle("mixed_native_energy", List.of(
                 sigil(0, "VM_PUSH_SELF"),
                 sigil(1, "VM_PUSH_VECTOR", number("0"), number("1"), number("0")),
@@ -59,21 +58,21 @@ public final class EnergyIsolationGameTests {
                 sigil(3, "VM_HEAT", number("24")),
                 sigil(4, "VM_PUMP", number("24")),
                 sigil(5, "EXECUTE")));
+        double loose = vectorregnum.neoforge.LooseMana.get(t.getLevel()).accounted();
         boolean admitted = CircleAuthoringService.activateCircleAt(p, draft, true, p.getEyePosition());
-        t.assertValueEqual(RESERVE, ManaData.available(p), "unsupported plan never reserves mana");
-        t.assertValueEqual(0, CastingResourceService.activeCount(p.getUUID()), "no live escrow for the rejected plan");
         t.runAfterDelay(40, () -> {
             try {
-                t.assertTrue(!admitted, "a native world mutation and an ENERGY route cannot be co-admitted");
-                t.assertTrue(p.position().distanceToSqr(before) < 1e-8 && p.getDeltaMovement().lengthSqr() < 1e-8,
-                        "the native impulse never changed caster position or velocity");
+                t.assertTrue(admitted, "a push and a heat route share a circle");
+                t.assertTrue(p.position().distanceToSqr(before) > 1e-8 || p.getDeltaMovement().lengthSqr() > 1e-8, "the push acts");
+                t.assertValueEqual(0, CastingResourceService.activeCount(p.getUUID()), "no escrow is left");
                 var w = t.getLevel();
                 var at = t.absolutePos(focus);
                 t.assertBlockPresent(Blocks.COPPER_BLOCK, focus);
                 t.assertBlockPresent(Blocks.AIR, focus.below());
                 t.assertValueEqual(Energy.AMBIENT, ThermalStorage.get(w).read(at, w.getBlockState(at),
                         w.getGameTime()).heat(), "rejected route never changed the focus");
-                t.assertValueEqual(RESERVE, ManaData.available(p), "rejected route never debits mana");
+                double paid = RESERVE - ManaData.available(p), got = vectorregnum.neoforge.LooseMana.get(t.getLevel()).accounted() - loose;
+                t.assertTrue(paid > 44 && got > 23 && got < paid + 1, "paid " + paid + ", and the heat of it is loose: " + got);
             } finally {
                 remove(t, p);
             }
@@ -82,9 +81,9 @@ public final class EnergyIsolationGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 75, batch = "legacy_semantic_energy_isolation")
-    public void semanticMutationCannotEscapeThroughTheLowLevelPaidVmEntry(GameTestHelper t) {
+    public void aLightThatWasNeverAimedTakesTheHeatBackWithIt(GameTestHelper t) {
         var p = player(t, new BlockPos(2, 2, 2));
-        // The compiler refuses this mix, because a public signal cannot be taken back. Exercise the Program entry point too, rather than depending on the editor.
+        // The editor asks for an aim first. A stored program may not have one, and then the first effect refuses.
         var program = new Program(List.of(
                 semantic(0, SemanticOpcode.SET_DURATION, Map.of("ticks", new SemanticValue.NumberValue(120))),
                 semantic(1, SemanticOpcode.PLACE_LIGHT, Map.of()),
@@ -92,10 +91,9 @@ public final class EnergyIsolationGameTests {
                         "amount", new SemanticValue.NumberValue(24))),
                 Instruction.halt(SourceLocation.at(3, "EXECUTE"))));
         boolean admitted = NeoForgeVmService.startAuthored(p, program, true, "Mixed semantic energy fixture");
-        t.assertValueEqual(RESERVE, ManaData.available(p), "invalid mixed semantic VM does not reserve mana");
         t.runAfterDelay(40, () -> {
             try {
-                t.assertTrue(!admitted, "low-level VM entry also refuses mutable semantic operations with ENERGY");
+                t.assertTrue(admitted, "it is admitted and refused when it acts");
                 t.assertTrue(BlockPos.betweenClosedStream(p.blockPosition().offset(-6, -4, -6), p.blockPosition().offset(6, 4, 6))
                         .noneMatch(at -> p.level().getBlockState(at).is(vectorregnum.neoforge.TemporarySpellContent.mageLight())),
                         "no light escaped the rejected route");

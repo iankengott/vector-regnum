@@ -11,7 +11,6 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -20,6 +19,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.core.circle.MagicCircle;
 import vectorregnum.core.circle.SpellArtifact;
+import vectorregnum.neoforge.SpellForces;
 import vectorregnum.neoforge.CircleAuthoringService;
 import vectorregnum.neoforge.LibraryEditableCircles;
 import vectorregnum.neoforge.ManaData;
@@ -78,7 +78,7 @@ public final class LibraryCommandGameTests {
             test.runAfterDelay(55, () -> {
                 try {
                     test.assertTrue(!NeoForgeVmService.hasActiveSpell(player.getUUID()), "the cast has settled");
-                    test.assertTrue(player.hasEffect(MobEffects.SLOW_FALLING), "the copied draft's effect executes");
+                    test.assertTrue(player.hasEffect(SpellForces.CUSHIONED), "the copied draft's effect executes");
                     test.assertTrue(ManaData.available(player) < INITIAL_MANA,
                             "successful settlement retains a positive mana charge");
                 } finally {
@@ -96,7 +96,7 @@ public final class LibraryCommandGameTests {
         runCast(player);
         test.assertTrue(!NeoForgeVmService.hasActiveSpell(player.getUUID()), reason + " cannot queue a cast");
         test.assertValueEqual(INITIAL_MANA, ManaData.available(player), reason + " cannot reserve mana");
-        test.assertTrue(!player.hasEffect(MobEffects.SLOW_FALLING), reason + " cannot apply the effect");
+        test.assertTrue(!player.hasEffect(SpellForces.CUSHIONED), reason + " cannot apply the effect");
     }
 
     private static void runCast(ServerPlayer player) {

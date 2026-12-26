@@ -1,0 +1,16 @@
+at ring
+camera 0 0 9 20 180.0 24.2
+camera 1 0 9 20 180.0 24.2
+ready
+say time set 12400
+stand Sol -3.61 0 6.16 0 30
+stand Ren -6.16 0 -1.66 0 30
+wait 2
+room Sol 96
+room Ren 96
+say gamerule sendCommandFeedback true
+as Sol vectorregnum mana
+as Ren vectorregnum mana
+say gamerule sendCommandFeedback false
+roll 1
+cut

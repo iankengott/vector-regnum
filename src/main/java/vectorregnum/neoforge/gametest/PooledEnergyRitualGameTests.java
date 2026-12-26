@@ -1,8 +1,13 @@
 package vectorregnum.neoforge.gametest;
 
 import com.mojang.authlib.GameProfile;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -10,7 +15,9 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
+import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.item.ItemStack;
@@ -20,16 +27,20 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.registration.ChannelAttributes;
+import net.neoforged.neoforge.network.registration.NetworkChannel;
+import net.neoforged.neoforge.network.registration.NetworkPayloadSetup;
 import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.casting.SpatialCost;
 import vectorregnum.core.circle.CircleCoordinate;
 import vectorregnum.core.circle.CircleValue;
 import vectorregnum.core.physics.Energy;
-import vectorregnum.core.ritual.CooperativeRitual;
+import vectorregnum.core.physics.SpatialOpening;
 import vectorregnum.core.ritual.CooperativeRitual.Mode;
 import vectorregnum.core.ritual.CooperativeRitual.ParticipantStatus;
 import vectorregnum.core.ritual.CooperativeRitual.State;
 import vectorregnum.core.ritual.CooperativeRitual.Terms;
+import vectorregnum.core.ritual.CooperativeRitual;
 import vectorregnum.neoforge.BodyMotion;
 import vectorregnum.neoforge.CastingResourceService;
 import vectorregnum.neoforge.CircleAuthoringService;
@@ -37,6 +48,7 @@ import vectorregnum.neoforge.LooseMana;
 import vectorregnum.neoforge.ManaData;
 import vectorregnum.neoforge.NeoForgeVmService;
 import vectorregnum.neoforge.ThermalStorage;
+import vectorregnum.neoforge.presentation.RitualFlowPayload;
 import vectorregnum.neoforge.ritual.CooperativeRitualSavedData;
 import vectorregnum.neoforge.ritual.CooperativeRitualService;
 
@@ -52,6 +64,43 @@ public final class PooledEnergyRitualGameTests {
 
     private static final double PUSHED = 16;
     private static final List<String> PUSH = List.of("VM_PUSH_SELF", "VM_PUSH_VECTOR 1 0 0", "VM_IMPULSE 16 0", "VM_DELAY 60", "EXECUTE");
+
+    @GameTest(template = "empty", batch = "pooled_gathering", timeoutTicks = 200)
+    public void bothContributorsGatherAtOnePageWithoutAnotherDebit(GameTestHelper t) {
+        var f = new Party(t);
+        f.guard(() -> {
+            f.design(JUMP);
+            double[] shares = f.ready(SpatialCost.surcharge(Math.sqrt(17)));
+            var seen = new ArrayList<RitualFlowPayload>();
+            var connection = f.leader.connection.getConnection();
+            var type = RitualFlowPayload.TYPE.id();
+            var channel = new NetworkChannel(type, vectorregnum.neoforge.presentation.SettledImpactPayload.VERSION);
+            ChannelAttributes.setPayloadSetup(connection,
+                    new NetworkPayloadSetup(Map.of(
+                            ConnectionProtocol.PLAY, Map.of(type, channel))));
+            connection.channel().pipeline().addLast("ritual_streams", new ChannelOutboundHandlerAdapter() {
+                @Override public void write(ChannelHandlerContext ctx, Object message,
+                        ChannelPromise promise) throws Exception {
+                    if (message instanceof ClientboundCustomPayloadPacket packet
+                            && packet.payload() instanceof RitualFlowPayload flow) seen.add(flow);
+                    ctx.write(message, promise);
+                }
+            });
+            t.assertTrue(CooperativeRitualService.start(f.leader, f.code), "both shares start");
+            f.whenOver(done -> {
+                t.assertValueEqual(done.state(), State.SUCCEEDED, "jump succeeds");
+                var ours = seen.stream().filter(v -> v.source() == f.leader.getId() || v.source() == f.second.getId()).toList();
+                t.assertValueEqual(ours.stream().map(RitualFlowPayload::source).distinct().count(), 2L, "both payers");
+                t.assertValueEqual(ours.stream().map(RitualFlowPayload::page).distinct().count(), 1L, "one fixed page");
+                t.assertValueEqual(ours.stream().map(RitualFlowPayload::id).distinct().count(), 2L, "one stream per payer");
+                t.assertTrue(ours.getLast().stock() < ours.getFirst().stock(), "the source share diminishes");
+                t.assertTrue(ours.stream().allMatch(v -> v.flow() == ours.getFirst().flow()), "equal shares gather equally");
+                f.balance(f.leader, FUNDS - shares[0], "leader pays once");
+                f.balance(f.second, FUNDS - shares[1], "unused approval comes back");
+                f.nothingHeld();
+            });
+        });
+    }
 
     @GameTest(template = "empty", batch = "pooled_energy_heat", timeoutTicks = 160)
     public void aSplitRitualHeatsOnceAndAnAbsentContributorStillPays(GameTestHelper t) {
@@ -110,6 +159,36 @@ public final class PooledEnergyRitualGameTests {
                 f.balance(f.leader, FUNDS - shares[0], "the leader's share");
                 f.balance(f.second, FUNDS - shares[1], "the contributor's share");
                 f.nothingHeld();
+            });
+        });
+    }
+
+    @GameTest(template = "empty", batch = "pooled_opening", timeoutTicks = 900)
+    public void twoPeopleHoldOneOpeningAndTheOneWhoStayedCanWalkThrough(GameTestHelper t) {
+        var f = new Party(t);
+        f.guard(() -> {
+            f.design(List.of("VM_SEM_RAYCAST_BLOCK", "VM_SEM_SET_RADIUS 1", "VM_SEM_SET_DURATION 200", "VM_SEM_TELEPORT_CASTER", "EXECUTE"));
+            double work = SpatialOpening.work(Math.sqrt(17), 1), hold = SpatialOpening.hold(Math.sqrt(17), 1, 200);
+            double[] shares = f.ready(work + hold);
+            t.assertTrue(shares[0] + shares[1] > work + hold, "the whole time is in the pool");
+            f.stand(f.second, new BlockPos(1, 2, 5));
+            t.assertTrue(CooperativeRitualService.start(f.leader, f.code), "the pooled opening starts");
+            f.whenOver(false, ritual -> {
+                t.assertValueEqual(ritual.state(), State.SUCCEEDED, "open, reason " + ritual.terminalReason());
+                f.balance(f.leader, FUNDS - shares[0], "the leader's share");
+                f.balance(f.second, FUNDS - shares[1], "the contributor's share");
+                f.nothingHeld();
+                t.runAfterDelay(2, () -> f.guard(() -> {
+                    // Around the wall, so nothing stands in the way at the other end.
+                    t.setBlock(WALL, Blocks.AIR);
+                    f.second.setPos(f.second.getX(), f.second.getY(), f.second.getZ() - 1.4);
+                    t.runAfterDelay(2, () -> f.guard(() -> {
+                        var far = Vec3.atBottomCenterOf(t.absolutePos(WALL.west()));
+                        t.assertTrue(Math.abs(f.second.getX() - far.x) < .1 && f.second.getZ() < far.z, "the second is at " + f.second.position() + " by " + far);
+                        f.close();
+                        t.succeed();
+                    }));
+                }));
             });
         });
     }
@@ -319,14 +398,17 @@ public final class PooledEnergyRitualGameTests {
                 t.assertTrue(CastingResourceService.ritualEscrows(p).escrows().isEmpty(), "no share is still held");
         }
 
-        private void whenOver(Consumer<CooperativeRitual> check) {
+        private void whenOver(Consumer<CooperativeRitual> check) { whenOver(true, check); }
+
+        private void whenOver(boolean last, Consumer<CooperativeRitual> check) {
             t.runAfterDelay(1, () -> guard(() -> {
                 var now = record();
                 if (!now.state().terminal()) {
-                    whenOver(check);
+                    whenOver(last, check);
                     return;
                 }
                 check.accept(now);
+                if (!last) return;
                 close();
                 t.succeed();
             }));

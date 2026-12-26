@@ -23,6 +23,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.core.physics.Energy;
 import vectorregnum.core.physics.LocalTime;
+import vectorregnum.core.physics.TimeGrip;
 import vectorregnum.neoforge.multiplayer.ClaimLedger;
 import vectorregnum.neoforge.multiplayer.MultiplayerLifecycleService;
 import vectorregnum.neoforge.multiplayer.SpellGroundTrial;
@@ -120,7 +121,7 @@ public final class TimeFieldGameTests {
     public void anArrowInAFastFieldGoesFourTimesAsFarAndKeepsItsSpeed(GameTestHelper test) { flight(test, 400, 5, 20, .05); }
 
     /** Items count their own age, so they show how many ticks they got. */
-    private static void carried(GameTestHelper test, int percent, int ticks, int own) {
+    private static void carried(GameTestHelper test, int percent, int ticks) {
         var caster = SpellLinkGameTests.join(test, CASTER);
         var cleanup = cleanup(test, caster);
         guarded(cleanup, () -> {
@@ -131,7 +132,11 @@ public final class TimeFieldGameTests {
             hold(test, caster.player(), 4, percent, ticks);
             at(test, ticks, cleanup, () -> {
                 test.assertTrue(rider.getVehicle() == pig, "it still rides");
-                test.assertValueEqual(rider.getAge() - before, own, "ticks of the rider");
+                // The pig is alive, and that makes the field a little weaker than asked.
+                double law = TimeGrip.solve(4, percent, TimeGrip.Body.living(0, SpellStrikes.mass(pig) + SpellStrikes.mass(rider), 1, 1)).rate();
+                int own = rider.getAge() - before;
+                test.assertTrue(percent < 100 ? law > percent / 100.0 : law < percent / 100.0, "weaker than asked: " + law);
+                test.assertTrue(Math.abs(own - ticks * law) <= 1.5 + Math.abs(law - percent / 100.0) * 2, "ticks of the rider: " + own + " of " + ticks * law);
                 rider.discard();
                 pig.discard();
                 cleanup.run();
@@ -141,10 +146,10 @@ public final class TimeFieldGameTests {
     }
 
     @GameTest(template = "empty", batch = "time_field_rider_slow")
-    public void whatRidesIsSlowedOnce(GameTestHelper test) { carried(test, 25, 20, 5); }
+    public void whatRidesIsSlowedOnce(GameTestHelper test) { carried(test, 25, 20); }
 
     @GameTest(template = "empty", batch = "time_field_rider_fast")
-    public void whatRidesIsHurriedOnce(GameTestHelper test) { carried(test, 400, 10, 40); }
+    public void whatRidesIsHurriedOnce(GameTestHelper test) { carried(test, 400, 10); }
 
     private static AbstractFurnaceBlockEntity furnace(GameTestHelper test, BlockPos pos) {
         test.setBlock(pos, Blocks.FURNACE);
@@ -329,6 +334,7 @@ public final class TimeFieldGameTests {
         var cleanup = cleanup(test, caster, other);
         var player = other.player();
         var server = test.getLevel().getServer();
+        double slow = TimeGrip.solve(4, 25, TimeGrip.Body.living(0, 1)).rate();
         guarded(cleanup, () -> {
             server.setPvpAllowed(false);
             hold(test, caster.player(), 4, 25, 90);
@@ -337,11 +343,12 @@ public final class TimeFieldGameTests {
                 server.setPvpAllowed(true);
             });
             at(test, 6, cleanup, () -> {
-                test.assertTrue(Math.abs(factor(player, Attributes.MOVEMENT_SPEED) - .25) < 1e-6, "walks a quarter as fast");
-                test.assertTrue(Math.abs(factor(player, Attributes.ATTACK_SPEED) - .25) < 1e-6, "strikes a quarter as fast");
-                test.assertTrue(Math.abs(factor(player, Attributes.BLOCK_BREAK_SPEED) - .25) < 1e-6, "digs a quarter as fast");
-                test.assertTrue(Math.abs(factor(player, Attributes.GRAVITY) - .0625) < 1e-6, "falls a sixteenth as hard");
-                test.assertTrue(Math.abs(factor(player, Attributes.JUMP_STRENGTH) - LocalTime.jump(.25)) < 1e-6, "jumps as high");
+                test.assertTrue(Math.abs(slow - .25) > .01 && slow < .3, "a living body resists a little: " + slow);
+                test.assertTrue(Math.abs(factor(player, Attributes.MOVEMENT_SPEED) - slow) < 1e-3, "walks that much slower");
+                test.assertTrue(Math.abs(factor(player, Attributes.ATTACK_SPEED) - slow) < 1e-3, "strikes that much slower");
+                test.assertTrue(Math.abs(factor(player, Attributes.BLOCK_BREAK_SPEED) - slow) < 1e-3, "digs that much slower");
+                test.assertTrue(Math.abs(factor(player, Attributes.GRAVITY) - slow * slow) < 1e-3, "falls by the square of it");
+                test.assertTrue(Math.abs(factor(player, Attributes.JUMP_STRENGTH) - LocalTime.jump(slow)) < 2e-3, "jumps as high");
                 plain(test, caster.player(), "the caster stands outside");
                 move(test, player, CORNER);
             });
@@ -350,7 +357,7 @@ public final class TimeFieldGameTests {
                 move(test, player, MIDDLE);
             });
             at(test, 12, cleanup, () -> {
-                test.assertValueEqual(TimeField.felt(player), .25, "back inside");
+                test.assertTrue(Math.abs(TimeField.felt(player) - slow) < .01, "back inside");
                 player.setHealth(0);
             });
             at(test, 15, cleanup, () -> {
@@ -358,7 +365,7 @@ public final class TimeFieldGameTests {
                 player.setHealth(20);
             });
             at(test, 18, cleanup, () -> {
-                test.assertValueEqual(TimeField.felt(player), .25, "alive again");
+                test.assertTrue(Math.abs(TimeField.felt(player) - slow) < .01, "alive again");
                 server.getPlayerList().remove(player);
                 plain(test, player, "leaving the game ends it");
                 TimeField.cancel(caster.player().getUUID());
@@ -379,10 +386,11 @@ public final class TimeFieldGameTests {
             player.setKnownMovement(new Vec3(.8, 0, 0));
             hold(test, player, 4, 25, 40);
             at(test, 3, cleanup, () -> {
-                test.assertTrue(Math.abs(player.getKnownMovement().x - .2) < 1e-6, "a quarter of it is seen: " + player.getKnownMovement());
+                double slow = TimeField.felt(player);
+                test.assertTrue(slow > .25 && slow < .3 && Math.abs(player.getKnownMovement().x - .8 * slow) < 1e-6, "that much of it is seen: " + player.getKnownMovement());
                 test.assertTrue(Math.abs(BodyMotion.of(player).x - .8) < 1e-6, "their own is the same, and so is its energy: " + BodyMotion.of(player));
                 BodyMotion.set(player, new Vec3(.4, 0, 0));
-                test.assertTrue(Math.abs(player.getKnownMovement().x - .1) < 1e-6 && Math.abs(BodyMotion.of(player).x - .4) < 1e-6, "a push acts on their own speed");
+                test.assertTrue(Math.abs(player.getKnownMovement().x - .4 * slow) < 1e-6 && Math.abs(BodyMotion.of(player).x - .4) < 1e-6, "a push acts on their own speed");
                 TimeField.cancel(player.getUUID());
             });
             at(test, 6, cleanup, () -> {

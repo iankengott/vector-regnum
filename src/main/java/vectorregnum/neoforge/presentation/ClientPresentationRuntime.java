@@ -71,6 +71,11 @@ public final class ClientPresentationRuntime {
         return particle;
     }
 
+    static void strand(Minecraft client, Vec3 at, boolean source) {
+        var particle = source && accessibility.flashIntensity() > 0 ? ParticleTypes.END_ROD : ParticleTypes.ENCHANT;
+        ActiveCue.add(client, truthParticle(particle, accessibility), at, 0, 0, 0);
+    }
+
     /** A few sparks, where there is no Veil to draw better ones. */
     public static void spark(Minecraft client, Vec3 at) {
         if (client.level == null || accessibility.reducedMotion() || accessibility.photosensitive()) return;
@@ -98,6 +103,8 @@ public final class ClientPresentationRuntime {
                             ClientCasts.stage(payload);
                             ClientSettledImpactAudio.fly(payload);
                         }))
+                .playToClient(RitualFlowPayload.TYPE, RitualFlowPayload.CODEC,
+                        (payload, context) -> context.enqueueWork(() -> ClientGathering.accept(payload)))
                 .playToClient(SpellLinkPayload.TYPE, SpellLinkPayload.CODEC,
                         (payload, context) -> context.enqueueWork(() -> ClientLinks.start(payload)))
                 .playToClient(SpellAuraPayload.TYPE, SpellAuraPayload.CODEC,
@@ -121,6 +128,8 @@ public final class ClientPresentationRuntime {
         NeoForge.EVENT_BUS.addListener(ClientMotionTrails::render);
         NeoForge.EVENT_BUS.addListener(ClientSensedMarks::render);
         NeoForge.EVENT_BUS.addListener(ClientOpticalBeams::render);
+        // First of what is drawn over the finished level, because the others are hidden by the depth it leaves.
+        NeoForge.EVENT_BUS.addListener(ClientOpenings::render);
         NeoForge.EVENT_BUS.addListener(ClientDrawnCircles::render);
         NeoForge.EVENT_BUS.addListener(ClientDrawnEffects::render);
         NeoForge.EVENT_BUS.addListener(ClientPresentationRuntime::onRenderGui);
@@ -203,11 +212,14 @@ public final class ClientPresentationRuntime {
 
     private static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut ignored) {
         clear();
+        // Not in clear(), since a reload of resources must not lose the far side, which is told only once.
+        ClientOpenings.clear();
     }
 
     public static void registerShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) {
         ClientDrawnCircles.register(event);
         ClientDrawnEffects.register(event);
+        ClientOpenings.register(event);
     }
 
     public static PresentationAccessibility accessibility() { return accessibility; }
@@ -302,8 +314,10 @@ public final class ClientPresentationRuntime {
     }
 
     private static void tick(Minecraft client) {
-        if (client.level == null || client.player == null) { clear(); return; }
+        if (client.level == null || client.player == null) { clear(); ClientOpenings.clear(); return; }
         ClientCirclePreviews.tick(client);
+        ClientOpenings.tick(client);
+        ClientGathering.tick(client);
         Iterator<ActiveCue> iterator = ACTIVE_CUES.iterator();
         while (iterator.hasNext()) {
             ActiveCue cue = iterator.next();
@@ -328,9 +342,11 @@ public final class ClientPresentationRuntime {
         ClientOpticalBeams.clear();
         ClientCasts.clear();
         ClientLinks.clear();
+        ClientGathering.clear();
         ClientMotes.clear();
         ClientRings.clear();
         TimeFieldPayload.Near.clear();
+        WellPayload.Near.clear();
         ClientBursts.clear();
         ClientSigns.clear();
         OptionalPresentationBackend.clear();

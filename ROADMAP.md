@@ -13,6 +13,48 @@ The priorities 1–10 milestone is implemented as a playable alpha. A checked it
 means its first coherent end-to-end pass exists; it does not mean final balance,
 art, UX, or production hardening is complete.
 
+## Toward beta 2
+
+Committed locally on December 25, not pushed. Ian asked for a second video on December 25: a wizard alone in an arena, one huge spell
+against a giant, then a ring of casters who open a way to somewhere far off. He plans to publish it with a beta 2
+and has approved the local commit, but no push or upload yet.
+
+- **Effects share a circle.** The rule against it is gone. See [several effects in one circle](docs/EMERGENT_MAGIC.md#rebuilding-a-library-design).
+- **Held openings.** Teleport over an area, held for a time, is a portal. See [the law](docs/EMERGENT_MAGIC.md#a-held-opening).
+  A person can now give up to 1,000,000 mana to a ritual. It was 5,000, too little for any far opening.
+- **Driven landings.** A body that a spell hurls down [dents the ground](docs/BETA_PHYSICS.md#stress). Ordinary falls do not.
+- **Visible pour.** While a cooperative cast winds up, each caster's reserved mana streams from the staff to the circle.
+  Width, brightness and speed come from the real flow. The look still has to be approved in the film.
+- On Hermes the unit tests and all 683 GameTests pass on a copy of this source without the element work below. The ten
+  restart checks passed on NixOS before the streams. The opening and the streams have not been looked at without Veil
+  or with reduced effects.
+- The first cut, `out/arena/arena.mp4`, was shown on December 25. Astra reviewed it and Ian asked Astra to fix it, so parts
+  are being filmed again. Every cast, price, crash and crossing in it is real. The arena, the 500-health giant and the
+  mana supply are set up by commands, and the wizard cannot be hurt in the fight.
+
+## Elements and forces as physics (started 2026-12-25)
+
+In the same local commit as the beta 2 work. `out/snapshots/beta2-source-20261225.tar.gz` holds the beta 2 source from before it.
+Ian's words are in [the design](docs/EMERGENT_MAGIC.md#elements-as-physics).
+
+On NixOS the committed source passed all 1,162 Java tests, all 710 GameTests, and an hour earlier all ten restart checks and both
+scenes below on a real client.
+
+- [x] **Real forces for Slow, Featherfall and Lift.** `BodyForce` is the law, `SpellForces` applies it on the server and on
+  a player's own client. An independent review found ridden mounts, time fields and stale movement handled wrongly. All fixed.
+  Scene `dev/scenes/priority33-body-forces`, pictures in `visual-evidence/nixos-body-forces-20261225/`.
+- [x] **Void, space and dark as places.** `SpellWell` holds them, see [the design](docs/EMERGENT_MAGIC.md#places-that-a-spell-changes).
+  In the scene void took 14 health from a golem, space drew items, a pig and the player in, and dark put out a burning pig
+  and dimmed the player inside. Scene `dev/scenes/priority33-wells`, pictures in `visual-evidence/nixos-wells-20261225/`.
+  These three have had no independent review. Ian has not tried the numbers.
+- [ ] **Time resisted by mana.** `TimeGrip` and `CarriedMana` make people harder to slow the more mana they carry.
+  Built and passing its automated tests. Still to be looked at on a client.
+- [ ] **What is left of the odd elements.** A bolt of time still strikes like raw mana. Dark takes no light that a spell
+  paid for. Thrown spells fly straight through a gravity well. Void's ring is faint by day.
+- [ ] **Affinity from bands.** Analysed: with frequency and polarization 12 of 91 pairs move by more than 10 points, and each
+  element's average stays within 2. Ian agreed to matchups that shift on December 25. Not built yet. Also an admin command for a natural element.
+- [ ] **Healing and lures.** Agreed, not started.
+
 ## Beta 1 package
 
 Beta 1 is alpha 8 plus [cracking blocks, electric current and fields of time](docs/BETA_PHYSICS.md), the Iron Shard,
@@ -922,6 +964,8 @@ acceptance scope.
       their forging, and spells split over linked scrolls or nested circles. List only what was verified on the beta
       build. Ian sees [the draft](docs/MODRINTH_BETA_DRAFT.md) together with the new pictures before anything changes on
       Modrinth. Ian approved it, and it is live on the page.
+    - [ ] **Arena video and beta 2.** [Two changes to the mod](#toward-beta-2) are built. The look of an opening in the
+      game and the video itself are still to do.
     - [ ] **Beta, release candidate and 1.0.** Ian approves each version, commit and upload.
       [Beta 1](#beta-1-package) is out. The release candidate waits for the playtests above.
     - [ ] **Publish Regnum SMP modpack on Modrinth.** Export and upload the

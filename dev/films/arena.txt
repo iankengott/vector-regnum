@@ -1,0 +1,24 @@
+# The arena film. No words, hard cuts, and the music leads: scripts/score-film.py dev/films/arena-cues.txt
+fade 0
+arena/s01_glide 1 7.2 gamma=1.05
+arena/s02_enter 2.6 2.8 gamma=1.5
+arena/s03_reveal 1.8 4.6 gamma=1.2
+arena/s04_rise 0.4 6.8 gamma=1.15
+arena/s05_roar 0.3 6.8 gamma=1.15
+arena/s06_dodge 6.4 3.2 gamma=1.15
+arena/s06_dodge 9.566667 1.8 gamma=1.15 speed=0.5
+arena/s06_dodge 10.45 0.75 gamma=1.15
+arena/s07_page 0.4 4.05 gamma=1.2
+arena/s08_whirl 4.416667 5.1 gamma=1.15
+arena/s09_clouds 9.483333 4.216667
+arena/s10_crash 13.666667 2.566667 gamma=1.2 speed=0.5
+arena/s10_crash 14.933333 4.166667 gamma=1.2
+arena/r01_arch 0.4 7 gamma=1.25
+arena/r02_place 0.8 4.6 gamma=1.45
+arena/r03_pour 0.3 11.4 gamma=1.4
+arena/r04_open 12.4 5 gamma=1.4
+arena/r05_walk 15.1 3.95 gamma=1.3
+arena/f01_arrive 14.4 3 gamma=1.2
+arena/f01_arrive 17.55 0.95 gamma=1.2
+arena/f01_arrive 18.65 2.35 gamma=1.2
+arena/f02_end 0.6 7.2 gamma=1.2

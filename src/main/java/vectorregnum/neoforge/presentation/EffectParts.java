@@ -19,7 +19,7 @@ final class EffectParts {
     // Small pieces
     static final int EMBER = 10, SHARD = 11, DROP = 12, CHIP = 13, LEAF = 14, PUFF = 15, STREAK = 16, GLINT = 17, CURL = 18, FLAKE = 19;
     // Bodies
-    static final int FIREBALL = 20, CRYSTAL = 21, WATER = 22, HOLE = 23, RAYS = 24, SHINE = 25, SHELL = 26, THREADS = 27, WINDOW = 28, STONE = 49, PLUME = 50, SHIMMER = 55;
+    static final int FIREBALL = 20, CRYSTAL = 21, WATER = 22, HOLE = 23, RAYS = 24, SHINE = 25, SHELL = 26, THREADS = 27, WINDOW = 28, GLOOM = 29, STONE = 49, PLUME = 50, SHIMMER = 55;
     // Flat marks
     static final int RING = 30, RIPPLES = 31, DIAL = 32, FIGURE = 33, RIME = 34, DUST = 35, WAVES = 36, BURN = 37, NET = 38, FISSURE = 51, FREEZING = 52, MELTING = 53, CHILL = 54;
     /** All lights are drawn in one pass over the picture. */

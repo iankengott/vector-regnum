@@ -1,0 +1,7 @@
+# A wizard alone in a ruined colosseum, a giant, and a way to another land
+actors Fay Mira Kai Sol Ren
+seed 6
+place arena 1384 125 -150
+place ring 1384 125 -80
+place far 1570 108 -643
+reach 62

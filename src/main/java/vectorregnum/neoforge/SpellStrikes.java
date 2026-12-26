@@ -3,7 +3,6 @@ package vectorregnum.neoforge;
 import java.util.Collection;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -14,7 +13,7 @@ import vectorregnum.neoforge.presentation.SpellAuraPayload;
 
 /** Gives a body what {@link Strike} says it takes up. Both casting engines strike through here. */
 final class SpellStrikes {
-    /** Slowness is counted from 0. */
+    /** Levels of a status are counted from 0. */
     static final int AMPLIFIER = Strike.LEVELS - 1;
     /** Fire that starts with a strike first burns once the body can be hurt again. */
     private static final int AFTER = 11;
@@ -60,9 +59,9 @@ final class SpellStrikes {
     }
 
     private static void chill(LivingEntity target, int ticks) {
-        var old = target.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        var old = target.getEffect(SpellForces.HELD);
         int all = ticks + (old != null && old.getAmplifier() == AMPLIFIER && !old.isInfiniteDuration() ? old.getDuration() : 0);
-        if (target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, all, AMPLIFIER)))
-            SpellAuras.status(SpellAuraPayload.Kind.SLOW, target, MobEffects.MOVEMENT_SLOWDOWN, AMPLIFIER, vectorregnum.core.presentation.PresentationElement.ICE, all);
+        if (target.addEffect(new MobEffectInstance(SpellForces.HELD, all, AMPLIFIER)))
+            SpellAuras.status(SpellAuraPayload.Kind.SLOW, target, SpellForces.HELD, AMPLIFIER, vectorregnum.core.presentation.PresentationElement.ICE, all);
     }
 }

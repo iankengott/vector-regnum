@@ -69,7 +69,12 @@ class Screen:
         self._kwin(env, started) if gpu else self._xvfb(env, started)
         if gpu:
             os.environ['XAUTHORITY'] = self.env['XAUTHORITY']
-        self.display = ctypes.c_void_p(self.x11.XOpenDisplay(self.env['DISPLAY'].encode()))
+        for _ in range(50):
+            # A new screen may not answer at once while other games are starting.
+            self.display = ctypes.c_void_p(self.x11.XOpenDisplay(self.env['DISPLAY'].encode()))
+            if self.display.value:
+                break
+            time.sleep(.2)
         if not self.display.value:
             raise SystemExit('cannot reach the private display')
 
@@ -77,9 +82,13 @@ class Screen:
         read, write = os.pipe()
         started.append(subprocess.Popen(
             ['Xvfb', '-displayfd', str(write), '-screen', '0', f'{self.width}x{self.height}x24', '-nolisten', 'tcp', '-fbdir', str(self.folder)],
-            pass_fds=[write], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env))
+            pass_fds=[write], stdout=subprocess.DEVNULL, stderr=open(self.folder / 'xvfb.log', 'w'), env=env))
         os.close(write)
-        number = os.read(read, 16).decode().strip()
+        # The number and the end of its line can come one after the other, and Xvfb gives up when nobody reads the second.
+        number = b''
+        while not number.endswith(b'\n') and (more := os.read(read, 16)):
+            number += more
+        number = number.decode().strip()
         os.close(read)
         if not number:
             raise SystemExit('Xvfb did not start')
@@ -171,11 +180,11 @@ class Screen:
             self.hold('Shift_L', 0)
         time.sleep(.02)
 
-    def button(self, number):
+    def button(self, number, hold=.1):
         for down in (1, 0):
             self.xtst.XTestFakeButtonEvent(self.display, number, down, 0)
             self.x11.XFlush(self.display)
-            time.sleep(.1 * down)
+            time.sleep(hold * down)
 
     def turn(self, dx, dy):
         self.xtst.XTestFakeRelativeMotionEvent(self.display, dx, dy, 0)

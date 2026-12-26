@@ -42,6 +42,7 @@ import vectorregnum.core.semantic.SemanticCostModel;
 import vectorregnum.core.semantic.SemanticInstruction;
 import vectorregnum.core.semantic.SemanticOpcode;
 import vectorregnum.core.semantic.SemanticSchema;
+import vectorregnum.core.semantic.SpatialPlan;
 import vectorregnum.core.casting.ResourceEscrow;
 import vectorregnum.core.presentation.PresentationElement;
 import vectorregnum.core.presentation.PresentationParticleStyle;
@@ -67,7 +68,7 @@ public final class SemanticSpellExecutor {
     private SemanticSpellExecutor() { }
 
     /** Typed execution refusal so the escrow adapter can distinguish refunds from spell faults. */
-    /** The heat this cast would send on only arrived this tick. Nothing was written; try again next tick. */
+    /** Something this cast needs is only just on its way: heat of this tick, or a far place. Nothing was written; try again next tick. */
     static final class HeatStillArriving extends RuntimeException {
         private HeatStillArriving() { super(null, null, false, false); }
     }
@@ -116,7 +117,7 @@ public final class SemanticSpellExecutor {
     }
 
     // Check both the priced program before reservation and the actual path after control flow.
-    // ENERGY is a deferred write. Nothing in its plan may mutate the world eagerly.
+    // The energy steps of a cast are one circuit, whatever else is drawn between them.
     static boolean isolatedEnergyPlan(List<SemanticInstruction> steps) {
         if (!has(steps, SemanticOpcode.ENERGY))
             return steps.stream().noneMatch(step -> step.source().sigilId().equals("VM_CONTOUR"));
@@ -140,10 +141,7 @@ public final class SemanticSpellExecutor {
                             || SemanticSchema.text(step.operands(), "style").equals("outline")) return false;
                     contour = true;
                 }
-                case ELEMENT_LIGHT -> {}
-                default -> {
-                    if (!vectorregnum.core.circle.SemanticCircleSigils.joinsEnergy(step.opcode())) return false;
-                }
+                default -> { }
             }
         }
         if (steps.stream().anyMatch(step -> step.opcode() == SemanticOpcode.ENERGY
@@ -164,71 +162,38 @@ public final class SemanticSpellExecutor {
         return beams == 0 || beams == 1 && operations == 1;
     }
 
-    /** Only a downward impulse and damage on the same already selected targets may share mutations on others. */
-    private static boolean isolatedImpulsePlan(List<SemanticInstruction> steps) {
-        if (!has(steps, SemanticOpcode.APPLY_IMPULSE)) return true;
-        boolean impulseSeen = false, damageSeen = false, downward = false;
-        boolean projectile = false, filtered = false;
-        for (SemanticInstruction step : steps) {
-            var opcode = step.opcode();
-            switch (opcode) {
-                case APPLY_IMPULSE -> {
-                    if (impulseSeen) return false;
-                    impulseSeen = true;
-                    downward = step.operands().containsKey("direction")
-                            && SemanticSchema.text(step.operands(), "direction").equals("down");
-                }
-                case APPLY_DAMAGE -> {
-                    if (!downward || damageSeen || projectile && !filtered) return false;
-                    damageSeen = true;
-                }
-                case WAIT_TICKS, SET_DURATION, EMIT_PARTICLES, RENDER, EXECUTE, APPLY_FEATHERFALL, SHAPE_BARRIER -> { }
-                case TELEPORT_CASTER, ENERGY, REPEAT_BOUNDED -> { return false; }
-                default -> {
-                    // The second mutation cannot retarget or change power after the first.
-                    if (impulseSeen || isAction(opcode)) return false;
-                    if (opcode == SemanticOpcode.SHAPE_PROJECTILE) projectile = true;
-                    if (opcode == SemanticOpcode.SHAPE_AURA) projectile = false;
-                    if (opcode == SemanticOpcode.FILTER_HOSTILE || opcode == SemanticOpcode.FILTER_LIVING
-                            || opcode == SemanticOpcode.FILTER_ORE) filtered = true;
-                }
-            }
-        }
-        return true;
-    }
-
-    public static boolean preflight(ServerPlayer player, List<SemanticInstruction> steps) {
+    /** What no cast may do, however far it has come. */
+    private static void requirePlan(ServerPlayer player, List<SemanticInstruction> steps) {
         if (!matureCropScansWithinBound(steps)) {
             player.sendSystemMessage(Component.translatable("message.vector_regnum.cast.crop_scan")
                     .withStyle(ChatFormatting.YELLOW), true);
             throw new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED,
                     "mature-crop scan exceeded its bounded work limit");
         }
-        // Independent effects cannot roll back an already published form. Accept one creation
-        // and its cosmetic contour, never a second mutation or a repeat on a dynamic VM path.
-        if (has(steps, SemanticOpcode.CREATE_FORM)
-                && (steps.stream().filter(step -> step.opcode() == SemanticOpcode.CREATE_FORM).count() != 1
-                || steps.stream().anyMatch(step -> switch (step.opcode()) {
-                    case CREATE_FORM, RENDER -> false;
-                    case ENERGY, REPEAT_BOUNDED, TELEPORT_CASTER, SHAPE_BARRIER -> true;
-                    default -> isAction(step.opcode());
-                }))) {
-            throw new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED,
-                    "A material form needs a dedicated circuit; only a visual contour can accompany it");
-        }
         if (!isolatedEnergyPlan(steps)) {
             throw new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED,
-                    "Energy cannot share an eager mutation; use the paid energy operations and one final contour");
+                    "This energy circuit needs a circle of its own, and a contour comes last");
         }
-        if (!isolatedImpulsePlan(steps)) {
-            throw new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED,
-                    "An impulse needs one tracked cast; only a downward impulse may precede damage on the same targets");
+    }
+
+    /** Only the first effect has to find a target before the cast. What comes later meets whatever is there by then. */
+    private static List<SemanticInstruction> untilFirstEffect(List<SemanticInstruction> steps) {
+        for (int i = 0; i < steps.size(); i++) {
+            var opcode = steps.get(i).opcode();
+            if (opcode != SemanticOpcode.RENDER && (isAction(opcode) || opcode == SemanticOpcode.TELEPORT_CASTER
+                    || opcode == SemanticOpcode.ENERGY)) return steps.subList(0, i + 1);
         }
+        return steps;
+    }
+
+    public static boolean preflight(ServerPlayer player, List<SemanticInstruction> all) {
+        requirePlan(player, all);
+        var steps = untilFirstEffect(all);
         boolean needsBlock = has(steps, SemanticOpcode.PLACE_LIGHT)
                 || steps.stream().anyMatch(step -> step.opcode() == SemanticOpcode.BREAK_BLOCKS
                         && !"mature_crops".equals(SemanticSchema.text(step.operands(), "mode")))
                 || has(steps, SemanticOpcode.TRANSMUTE_BLOCK)
-                || has(steps, SemanticOpcode.TELEPORT_CASTER);
+                || has(steps, SemanticOpcode.TELEPORT_CASTER) && SpatialRoute.needsAim(SpatialPlan.of(steps));
         if (needsBlock && blockHit(player, SEMANTIC_RAYCAST_RANGE).isEmpty()) {
             player.sendSystemMessage(Component.translatable("message.vector_regnum.cast.need_block")
                     .withStyle(ChatFormatting.YELLOW), true);
@@ -268,31 +233,28 @@ public final class SemanticSpellExecutor {
         execute(player, steps, force, persistentEffects, null);
     }
 
+    /**
+     * Carries out the steps that are new since the last call for the same cast. Effects act in the order they are
+     * drawn. The first one may still refuse, and then nothing has happened. After that the cast has acted, so an
+     * effect that finds nothing to act on misses: it is paid for, and its energy gets loose.
+     */
     static void execute(ServerPlayer player, List<SemanticInstruction> steps,
             boolean force, PersistentEffectService.Batch persistentEffects, BlockPos anchor) {
-        if (!preflight(player, steps)) {
-            throw new ExecutionRejection(ResourceEscrow.Outcome.UNLOADED_TARGET,
-                    "required target disappeared during cast wind-up");
-        }
-        State state = new State(player, force, persistentEffects);
-        if (has(steps, SemanticOpcode.ENERGY)) {
-            // Work from the actual physical circuit only. A legacy RAYCAST_BLOCK prefix
-            // must not pick a second target or load terrain before the protected ray.
-            for (var step : steps) {
-                if (step.opcode() == SemanticOpcode.ENERGY) state.accept(step);
-                if (step.opcode() == SemanticOpcode.RENDER)
-                    state.contour = SemanticSchema.text(step.operands(), "style");
+        var state = persistentEffects == null ? null : (State) persistentEffects.run();
+        if (state == null) {
+            if (persistentEffects != null && untilFirstEffect(steps).getLast().opcode() == SemanticOpcode.TELEPORT_CASTER
+                    && SpatialRoute.needsAim(SpatialPlan.of(steps)) && blockHit(player, SEMANTIC_RAYCAST_RANGE).isEmpty()) throw noLanding(player);
+            if (!preflight(player, steps)) {
+                throw new ExecutionRejection(ResourceEscrow.Outcome.UNLOADED_TARGET,
+                        "required target disappeared during cast wind-up");
             }
-            try { state.exchange(anchor); }
-            catch (Energy.InvalidRoute invalid) {
-                throw new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED, invalid.getMessage());
-            }
-            // The route is only planned so far. Effects on bodies are tracked, so a refusal still undoes them.
-            for (var step : steps) if (step.opcode() != SemanticOpcode.ENERGY && step.opcode() != SemanticOpcode.RENDER
-                    && step.opcode() != SemanticOpcode.RAYCAST_BLOCK) state.accept(step);
+            state = new State(player, force, persistentEffects, anchor);
+            if (persistentEffects != null) persistentEffects.run(state);
         } else {
-            for (SemanticInstruction instruction : steps) state.accept(instruction);
+            requirePlan(player, steps);
+            if (state.player != player) throw new ExecutionRejection(ResourceEscrow.Outcome.OWNER_LIFECYCLE, "The caster has changed");
         }
+        state.run(steps);
     }
 
     private static final class State {
@@ -302,6 +264,7 @@ public final class SemanticSpellExecutor {
         private final PersistentEffectService.Batch persistentEffects;
         private double radius = 8, magnitude = 1;
         private int launches;
+        private int wells;
         private int duration = 1, repeat = 16, targetLimit = 16;
         private boolean durationConfigured;
         private String element = "none", shape = "aura", filter = "any";
@@ -324,18 +287,121 @@ public final class SemanticSpellExecutor {
         /** The current that ends the energy steps, if there is one. */
         private Energy.Step discharge;
 
+        private final BlockPos anchor;
+        private List<SemanticInstruction> steps = List.of();
+        private double[] energies = {};
+        private int next;
+        private boolean circuitDone;
+        /** Whether an effect has used the targets that are chosen now. The next choice starts afresh. */
+        private boolean chosen;
+
         private State(ServerPlayer player, boolean force,
-                PersistentEffectService.Batch persistentEffects) {
+                PersistentEffectService.Batch persistentEffects, BlockPos anchor) {
+            this.anchor = anchor;
             this.player = player;
             this.world = player.serverLevel();
             this.force = force;
             this.persistentEffects = persistentEffects;
         }
 
-        private void accept(SemanticInstruction step) {
+        private void run(List<SemanticInstruction> all) {
+            steps = all;
+            energies = SemanticCostModel.energies(all);
+            boolean ending = persistentEffects == null || persistentEffects.isEnding();
+            int parts = ending ? (int) all.stream().filter(step -> step.opcode() == SemanticOpcode.ENERGY).count()
+                    : persistentEffects.circuit();
+            while (next < all.size()) {
+                accept(all.get(next), parts);
+                next++;
+                if (persistentEffects != null) persistentEffects.reached(next);
+            }
+            if (!ending) return;
+            if (!circuitDone && !energy.isEmpty()) circuit();
+            // A spell that came apart before its barrier went up lets that energy out.
+            if (shape.equals("barrier")) unspent(player.position(), Strike.energy(magnitude));
+        }
+
+        /** Does one effect. What it cannot do any more is a miss once the cast has acted. */
+        private void act(double energy, Runnable effect) {
+            try {
+                effect.run();
+            } catch (ExecutionRejection refused) {
+                if (persistentEffects == null || !persistentEffects.acted()) throw refused;
+                unspent(player.position(), energy);
+                player.sendSystemMessage(Component.translatable("message.vector_regnum.cast.missed", refused.component())
+                        .withStyle(ChatFormatting.YELLOW), false);
+                return;
+            }
+            if (persistentEffects != null) persistentEffects.act();
+        }
+
+        /** The energy steps of a cast are one circuit. It acts where its last step is drawn. */
+        private void circuit() {
+            var parts = List.copyOf(energy);
+            double carried = 0;
+            for (int i = 0; i < steps.size(); i++) if (steps.get(i).opcode() == SemanticOpcode.ENERGY)
+                carried += energies[i] + SemanticCostModel.own(steps.get(i));
+            for (var step : steps) if (step.opcode() == SemanticOpcode.RENDER && step.source().sigilId().equals("VM_CONTOUR"))
+                contour = SemanticSchema.text(step.operands(), "style");
+            // Nothing else acts in this cast, so the circuit can wait until everything about the cast is certain.
+            boolean alone = (persistentEffects == null || !persistentEffects.acted() && persistentEffects.circuit() == 0) && steps.stream().noneMatch(step -> step.opcode() == SemanticOpcode.TELEPORT_CASTER
+                    || step.opcode() == SemanticOpcode.SHAPE_BARRIER || isAction(step.opcode()) && step.opcode() != SemanticOpcode.RENDER);
+            Runnable exchange = () -> {
+                energy.clear();
+                energy.addAll(parts);
+                discharge = null;
+                try {
+                    exchange(anchor);
+                } catch (Energy.InvalidRoute invalid) {
+                    throw new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED, invalid.getMessage());
+                } catch (HeatStillArriving arriving) {
+                    energy.clear();
+                    energy.addAll(parts);
+                    throw arriving;
+                }
+            };
+            if (alone) exchange.run();
+            else act(carried, () -> {
+                var aimed = block;
+                try {
+                    exchange.run();
+                    if (persistentEffects != null) persistentEffects.publishEnergy();
+                } catch (RuntimeException refused) {
+                    if (persistentEffects != null) persistentEffects.dropEnergy();
+                    throw refused;
+                } finally {
+                    block = aimed;
+                }
+            });
+            circuitDone = true;
+        }
+
+        /** The first step that chooses targets after an effect lets go of the kind that was chosen for it. */
+        private void choose() {
+            if (chosen) filter = "any";
+            chosen = false;
+        }
+
+        private void shape(String next) {
+            choose();
+            // It goes up when the spell turns to another shape, or at the end.
+            if (shape.equals("barrier")) raise();
+            shape = next;
+        }
+
+        private void raise() {
+            shape = "aura";
+            act(Strike.energy(magnitude), this::barrier);
+        }
+
+        private void accept(SemanticInstruction step, int circuitParts) {
             switch (step.opcode()) {
-                case ORIGIN_SELF, ORIGIN_TARGET, LOOK_VECTOR, RAYCAST_ENTITY, WAIT_TICKS,
-                        EXECUTE -> { }
+                case SELECT_NEARBY_ENTITIES, FILTER_HOSTILE, FILTER_LIVING, FILTER_ORE, ORIGIN_SELF, ORIGIN_TARGET -> choose();
+                default -> { }
+            }
+            switch (step.opcode()) {
+                case ORIGIN_SELF, ORIGIN_TARGET, LOOK_VECTOR, RAYCAST_ENTITY, WAIT_TICKS -> { }
+                case EXECUTE -> { if (shape.equals("barrier")) raise(); }
                 case RAYCAST_BLOCK -> block = blockHit(player, SEMANTIC_RAYCAST_RANGE).orElse(null);
                 case SELECT_NEARBY_ENTITIES -> radius = SemanticSchema.number(step.operands(), "radius");
                 case FILTER_HOSTILE -> filter = "hostile";
@@ -355,9 +421,9 @@ public final class SemanticSpellExecutor {
                 case ELEMENT_DARK -> element = "dark";
                 case ELEMENT_NATURE -> element = "nature";
                 case ELEMENT_SOUND -> element = "sound";
-                case SHAPE_PROJECTILE -> shape = "projectile";
-                case SHAPE_AURA -> shape = "aura";
-                case SHAPE_BARRIER -> shape = "barrier";
+                case SHAPE_PROJECTILE -> shape("projectile");
+                case SHAPE_AURA -> shape("aura");
+                case SHAPE_BARRIER -> shape("barrier");
                 case SET_RADIUS -> radius = SemanticSchema.number(step.operands(), "blocks");
                 case SET_MAGNITUDE -> magnitude = SemanticSchema.number(step.operands(), "power");
                 case SET_TARGET_LIMIT -> targetLimit = SemanticSchema.integer(step.operands(), "count");
@@ -366,44 +432,69 @@ public final class SemanticSpellExecutor {
                     durationConfigured = true;
                 }
                 case REPEAT_BOUNDED -> {
-                    repeat = SemanticSchema.integer(step.operands(), "count");
-                    if (repeatableAction != null) for (int pass = 1; pass < repeat; pass++) repeatableAction.run();
+                    int count = SemanticSchema.integer(step.operands(), "count");
+                    // Before the first effect it says how many targets there may be.
+                    if (repeatableAction == null) repeat = count;
+                    else for (int pass = 1; pass < count; pass++) act(energies[next] / (count - 1) + repeatedOwn, repeatableAction);
                 }
-                case APPLY_DAMAGE -> runRepeatable(this::damage);
-                case APPLY_EXPLOSION -> runRepeatable(this::explosion);
-                case APPLY_IMPULSE -> runRepeatable(() -> impulse(SemanticSchema.text(step.operands(),
+                case APPLY_DAMAGE -> runRepeatable(step, this::damage);
+                case APPLY_EXPLOSION -> runRepeatable(step, this::explosion);
+                case APPLY_IMPULSE -> runRepeatable(step, () -> impulse(SemanticSchema.text(step.operands(),
                         step.operands().keySet().iterator().next())));
-                case APPLY_SLOW -> runRepeatable(this::slow);
-                case APPLY_FEATHERFALL -> runRepeatable(() -> {
-                    if (applyStatus(player, MobEffects.SLOW_FALLING, duration, 0))
-                        SpellAuras.status(Kind.FEATHERFALL, player, MobEffects.SLOW_FALLING, 0, PresentationElement.AIR, duration);
+                case APPLY_SLOW -> runRepeatable(step, this::slow);
+                case APPLY_FEATHERFALL -> runRepeatable(step, () -> {
+                    if (applyStatus(player, SpellForces.CUSHIONED, duration, 0))
+                        SpellAuras.status(Kind.FEATHERFALL, player, SpellForces.CUSHIONED, 0, PresentationElement.AIR, duration);
                 });
-                case PLACE_LIGHT -> runRepeatable(this::placeLight);
-                case BREAK_BLOCKS -> runRepeatable(() -> breakBlocks(SemanticSchema.text(step.operands(), "mode")));
-                case TRANSMUTE_BLOCK -> runRepeatable(() -> transmute(SemanticSchema.text(step.operands(), "into")));
-                case CREATE_FORM -> runRepeatable(() -> {
+                case PLACE_LIGHT -> runRepeatable(step, this::placeLight);
+                case BREAK_BLOCKS -> runRepeatable(step, () -> breakBlocks(SemanticSchema.text(step.operands(), "mode")));
+                case TRANSMUTE_BLOCK -> runRepeatable(step, () -> transmute(SemanticSchema.text(step.operands(), "into")));
+                case CREATE_FORM -> runRepeatable(step, () -> {
                     try {
                         SemanticCreationExecutor.create(player, step.creationSpec(), persistentEffects);
                     } catch (SemanticCreationExecutor.PlacementRefused refused) {
                         throw new ExecutionRejection(refused.outcome(), refused.getMessage());
                     }
                 });
-                case EMIT_PARTICLES, RENDER -> runRepeatable(() -> particles(
-                        SemanticSchema.text(step.operands(), "style")));
-                case EMIT_REDSTONE -> runRepeatable(() -> redstone(SemanticSchema.integer(step.operands(), "strength")));
-                case TELEPORT_CASTER -> teleportCaster();
+                case EMIT_PARTICLES -> runRepeatable(step, () -> particles(SemanticSchema.text(step.operands(), "style")));
+                // A drawn outline changes nothing. The energy circuit draws its own.
+                case RENDER -> {
+                    if (step.source().sigilId().equals("VM_CONTOUR")) return;
+                    repeatableAction = () -> particles(SemanticSchema.text(step.operands(), "style"));
+                    repeatedOwn = 0;
+                    repeatableAction.run();
+                }
+                case EMIT_REDSTONE -> runRepeatable(step, () -> redstone(SemanticSchema.integer(step.operands(), "strength")));
+                case TELEPORT_CASTER -> {
+                    act(0, this::teleportCaster);
+                    chosen = true;
+                }
                 case ENERGY -> {
                     if (energy.size() >= Energy.MAX_STEPS) rejectPolicy("Too many energy operations");
                     energy.add(Energy.Step.read(step));
+                    if (energy.size() != circuitParts) return;
+                    try {
+                        circuit();
+                    } catch (HeatStillArriving arriving) {
+                        // This step is read again on the next tick.
+                        energy.removeLast();
+                        throw arriving;
+                    }
                 }
-                case FORCE_ATTENTION -> forceAttention(step);
+                // Read together with the jump that it leads.
+                case AT_PLACE -> { }
+                case FORCE_ATTENTION -> runRepeatable(step, () -> forceAttention(step));
             }
-            if (step.opcode() == SemanticOpcode.EXECUTE && shape.equals("barrier")) barrier();
         }
 
-        private void runRepeatable(Runnable action) {
+        /** What one more run of the repeated effect carries by itself. */
+        private double repeatedOwn;
+
+        private void runRepeatable(SemanticInstruction step, Runnable action) {
             repeatableAction = action;
-            action.run();
+            repeatedOwn = SemanticCostModel.own(step);
+            act(energies[next] + repeatedOwn, action);
+            chosen = true;
         }
 
         private List<LivingEntity> livingTargets() {
@@ -428,6 +519,10 @@ public final class SemanticSpellExecutor {
             if (permitted.isEmpty()) rejectPolicy("damage target is protected by server policy");
             var kind = kind();
             double power = magnitude, energy = Strike.energy(power);
+            if (SpellWell.opens(kind)) {
+                well(kind, permitted.stream().limit(Math.min(repeat, targetLimit)).map(target -> target.getBoundingBox().getCenter()).toList(), energy);
+                return;
+            }
             var matter = directed ? ThrownMatter.of(kind, power, energy) : null;
             if (matter != null) {
                 var cue = cueElement();
@@ -459,6 +554,14 @@ public final class SemanticSpellExecutor {
         /** A strike without an element is plain mana. */
         private Element kind() { return Element.fromId(element).orElse(Element.ARCANE); }
 
+        /** Some elements do not strike but change a place, see {@link SpellWell}. It opens once the cast is paid for. */
+        private void well(Element kind, List<Vec3> places, double energy) {
+            if (!SpellWell.room(player, wells += places.size())) rejectPolicy("too many wells are still open");
+            Runnable open = () -> SpellWell.open(player, kind, places, energy);
+            if (persistentEffects == null) open.run();
+            else persistentEffects.stageLaunch(open);
+        }
+
         /** It leaves once the cast is paid for. Until then a refusal takes it back. */
         private void launch(ThrownMatter matter, SpellFlights.Arrival arrival) {
             if (!SpellFlights.room(player, ++launches)) rejectPolicy("too many thrown spells are still on their way");
@@ -482,8 +585,8 @@ public final class SemanticSpellExecutor {
             var held = new ArrayList<SettledCastPresentation.Reached>();
             for (var target : permitted) {
                 boolean seen = SettledCastPresentation.observesTarget(draft, target);
-                boolean slowed = applyStatus(target, MobEffects.MOVEMENT_SLOWDOWN, effectDuration, SpellStrikes.AMPLIFIER);
-                if (slowed) SpellAuras.status(Kind.SLOW, target, MobEffects.MOVEMENT_SLOWDOWN, SpellStrikes.AMPLIFIER, cueElement(), effectDuration);
+                boolean slowed = applyStatus(target, SpellForces.HELD, effectDuration, SpellStrikes.AMPLIFIER);
+                if (slowed) SpellAuras.status(Kind.SLOW, target, SpellForces.HELD, SpellStrikes.AMPLIFIER, cueElement(), effectDuration);
                 if (seen && slowed) held.add(SettledCastPresentation.Reached.of(target, Strike.strength(Strike.hold(effectDuration))));
             }
             if (draft != null) persistentEffects.stageSettledPresentation(SettledCastPresentation.bind(draft, held));
@@ -499,6 +602,10 @@ public final class SemanticSpellExecutor {
             if (targets.stream().noneMatch(target -> SpellSecurityPolicy.canAffectEntity(player, target)))
                 rejectPolicy("impact is protected by server policy");
             var kind = kind();
+            if (SpellWell.opens(kind)) {
+                well(kind, List.of(middle(hit)), Strike.energy(magnitude));
+                return;
+            }
             var matter = ThrownMatter.of(kind, magnitude, Strike.energy(magnitude));
             if (matter == null) {
                 var witness = explode(middle(hit), hit, player.getViewVector(1), boundedRadius, kind, cueElement(), magnitude, targetLimit, measured);
@@ -599,23 +706,39 @@ public final class SemanticSpellExecutor {
             boolean publishBlast(double energy) { return draft != null && SettledCastPresentation.publish(player, SettledCastPresentation.blast(draft, energy)); }
         }
 
+        /** Bends space, for this body or over an area, for a moment or for as long as the spell holds it. */
         private void teleportCaster() {
-            if (block == null) rejectUnloaded("teleport destination disappeared during cast wind-up");
-            BlockPos feet = block.getBlockPos().relative(block.getDirection());
-            if (!world.hasChunkAt(feet)) rejectUnloaded("teleport destination chunk is not loaded");
-            Vec3 destination = Vec3.atBottomCenterOf(feet);
-            AABB bounds = player.getDimensions(player.getPose()).makeBoundingBox(destination);
-            if (world.isOutsideBuildHeight(feet) || world.isOutsideBuildHeight(feet.above())
-                    || !world.getWorldBorder().isWithinBounds(bounds) || !world.noCollision(player, bounds)
-                    || !canModify(feet, world.getBlockState(feet))) {
-                rejectPolicy("teleport destination is obstructed or outside the world border");
+            var plan = SpatialPlan.of(steps);
+            var route = SpatialRoute.of(player, plan, block);
+            if (route == null) throw noLanding(player);
+            if (!route.loaded(world)) {
+                // A named place is loaded for the cast. Far away that takes a moment.
+                if (plan.place() != null && persistentEffects != null && persistentEffects.waitForPlace()) throw new HeatStillArriving();
+                rejectUnloaded("teleport destination chunk is not loaded");
             }
-            Vec3 origin = player.position();
-            player.teleportTo(destination.x, destination.y, destination.z);
-            player.setDeltaMovement(Vec3.ZERO);
-            player.fallDistance = 0.0F;
-            ServerTraces.jump(player, origin, destination);
-            ServerTraces.sound(player, SoundEvents.CHORUS_FRUIT_TELEPORT, 0.8F, 1.15F);
+            double paid = persistentEffects == null ? Double.POSITIVE_INFINITY : persistentEffects.jump(), blocks = route.blocks();
+            // A little farther than it was paid for, it is held a little shorter.
+            int ticks = plan.lasts(blocks, paid);
+            double needed = plan.work(blocks) + vectorregnum.core.physics.SpatialOpening.hold(blocks, plan.radius(), ticks);
+            if (!route.open(player) || needed > paid || plan.held() && ticks < 1) throw new ExecutionRejection(ResourceEscrow.Outcome.JUMP_BLOCKED,
+                    "The landing is blocked or farther than the paid distance");
+            if (plan.held()) {
+                if (!HeldOpening.room(player)) rejectPolicy("Too many openings are held already");
+                var opening = HeldOpening.open(player, route, ticks);
+                if (persistentEffects == null) opening.paid();
+                else persistentEffects.stagePaid(opening::paid);
+            } else if (plan.radius() > 0) {
+                HeldOpening.once(player, route);
+                ServerTraces.jump(player, route.near(), route.far());
+            } else {
+                Vec3 origin = player.position(), destination = route.far();
+                player.teleportTo(destination.x, destination.y, destination.z);
+                player.setDeltaMovement(Vec3.ZERO);
+                player.fallDistance = 0.0F;
+                ServerTraces.jump(player, origin, destination);
+                ServerTraces.sound(player, SoundEvents.CHORUS_FRUIT_TELEPORT, 0.8F, 1.15F);
+            }
+            if (persistentEffects != null) persistentEffects.jump(paid - needed);
         }
 
         private void impulse(String direction) {
@@ -812,7 +935,7 @@ public final class SemanticSpellExecutor {
             if (passesOnNewHeat && persistentEffects != null && persistentEffects.waitForHeat()) throw new HeatStillArriving();
             motion.validate();
             if (!storage.room(states.keySet(), now)) rejectPolicy("Thermal site limit reached");
-            if (result.lift() > 0 && (player.hasEffect(MobEffects.LEVITATION)
+            if (result.lift() > 0 && (player.hasEffect(MobEffects.LEVITATION) || player.hasEffect(SpellForces.LIFTED)
                     || (anchor != null && !anchor.closerToCenterThan(player.position(), 2))))
                 rejectPolicy("Lift requires a nearby caster without active levitation");
             if (result.light() > 0) {
@@ -834,7 +957,7 @@ public final class SemanticSpellExecutor {
             }
             if (result.pulseTicks() > 0) planPulse(focus.relative(surface), result.pulseTicks());
             if (result.lift() > 0) {
-                applyStatus(player, MobEffects.LEVITATION, result.lift(), 0);
+                applyStatus(player, SpellForces.LIFTED, result.lift(), 0);
             }
             var contacts = new java.util.LinkedHashMap<BlockPos, ThermalContact>();
             contacts.put(focus, ThermalContact.plan(player, focus, now, before, lit(focus, result.focus())));
@@ -1334,34 +1457,19 @@ public final class SemanticSpellExecutor {
         return steps.stream().filter(step -> step.opcode() == opcode).findFirst()
                 .map(step -> SemanticSchema.number(step.operands(), key)).orElse(fallback);
     }
-    static double teleportSurcharge(ServerPlayer player) {
-        return blockHit(player, SEMANTIC_RAYCAST_RANGE).map(hit -> {
-            ServerLevel world = player.serverLevel();
-            BlockPos feet = hit.getBlockPos().relative(hit.getDirection());
-            if (!world.hasChunkAt(feet) || world.isOutsideBuildHeight(feet)
-                    || world.isOutsideBuildHeight(feet.above())) return Double.POSITIVE_INFINITY;
-            Vec3 destination = Vec3.atBottomCenterOf(feet);
-            AABB bounds = player.getDimensions(player.getPose()).makeBoundingBox(destination);
-            if (!world.getWorldBorder().isWithinBounds(bounds) || !world.noCollision(player, bounds)
-                    || !SpellSecurityPolicy.canModifyBlock(player, feet, world.getBlockState(feet)))
-                return Double.POSITIVE_INFINITY;
-            return vectorregnum.core.casting.SpatialCost.surcharge(player.position().distanceTo(destination));
-        }).orElse(Double.POSITIVE_INFINITY);
+    /** What the jump of this program costs from where the caster stands and aims, 0 without one, or infinite when it leads nowhere. */
+    static double teleportSurcharge(ServerPlayer player, vectorregnum.core.vm2.Program program) {
+        var plan = SpatialPlan.of(program);
+        if (plan == null) return 0;
+        var route = SpatialRoute.of(player, plan, blockHit(player, SEMANTIC_RAYCAST_RANGE).orElse(null));
+        return route == null || !route.open(player) ? Double.POSITIVE_INFINITY : route.price();
     }
 
-    /** Rechecks a paid jump where the caster now stands and aims. Returns the price it really needs. */
-    static double verifySpatialBudget(ServerPlayer player, List<SemanticInstruction> steps, double paid) {
-        long jumps = steps.stream().filter(s -> s.opcode() == SemanticOpcode.TELEPORT_CASTER).count();
-        if (jumps == 0) return 0;
-        if (jumps > 1) throw new ExecutionRejection(ResourceEscrow.Outcome.POLICY_REJECTED, "Only one jump is allowed");
-        double needed = teleportSurcharge(player);
-        // An unloaded path is the server's failure, so it still refunds. Everything else blocked the jump.
-        if (!Double.isFinite(needed) && loadedRay(player, SEMANTIC_RAYCAST_RANGE)
-                .filter(hit -> player.serverLevel().hasChunkAt(hit.getBlockPos().relative(hit.getDirection()))).isEmpty())
-            throw new ExecutionRejection(ResourceEscrow.Outcome.UNLOADED_TARGET, "Jump path is not loaded");
-        if (needed > paid) throw new ExecutionRejection(ResourceEscrow.Outcome.JUMP_BLOCKED,
-                "The landing is blocked or farther than the paid distance");
-        return needed;
+    /** An unloaded path is the server's failure, so it still refunds. Everything else blocked the jump. */
+    private static ExecutionRejection noLanding(ServerPlayer player) {
+        return loadedRay(player, SEMANTIC_RAYCAST_RANGE).isEmpty()
+                ? new ExecutionRejection(ResourceEscrow.Outcome.UNLOADED_TARGET, "Jump path is not loaded")
+                : new ExecutionRejection(ResourceEscrow.Outcome.JUMP_BLOCKED, "The landing is blocked or farther than the paid distance");
     }
 
     private static java.util.Optional<BlockHitResult> blockHit(ServerPlayer player, double range) {

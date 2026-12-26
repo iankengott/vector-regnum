@@ -154,12 +154,12 @@ class MasterBookTest {
                 Map.entry("gravity_slam", List.of("one downward impulse", "both shared", "caster-centered 5-block search", "protected")),
                 Map.entry("fireball", List.of("pushes them outward", "6 eligible living targets within a ball of 3 blocks", "breaks no blocks and lights none")),
                 Map.entry("storm_arc", List.of("one immediate discharge shared", "6 nearby permitted hostile", "8-block search")),
-                Map.entry("tidal_prison", List.of("slowness iii, 120 ticks for one body", "6 nearby permitted hostile", "no damage")),
+                Map.entry("tidal_prison", List.of("brakes bodies along the ground, 120 ticks for one body", "6 nearby permitted hostile", "no damage")),
                 Map.entry("aegis_shell", List.of("pool of energy", "120 ticks", "soaks up 9.4 health", "not a shared shield")),
                 Map.entry("kinetic_ward", List.of("one outward impulse shared", "4-block search", "80-tick duration setting is not a repeating push field")),
                 Map.entry("stone_aegis", List.of("pool of energy", "160 ticks", "soaks up 9.4 health", "not a shared shield")),
                 Map.entry("vector_step", List.of("one impulse on the caster", "no target block is required", "not teleportation")),
-                Map.entry("featherfall", List.of("slow falling i to the caster for 200 ticks", "does not retroactively heal")),
+                Map.entry("featherfall", List.of("thickens the air around the caster for 200 ticks", "a few blocks of way", "does not retroactively heal")),
                 Map.entry("teleport", List.of("cell outside its struck face", "collision-free", "reserved spatial cost is refused")),
                 Map.entry("mage_light", List.of("empty, permitted cell", "1200 ticks", "not permission to overwrite")),
                 Map.entry("excavate", List.of("visible loaded block", "one block in each direction", "all block entities")),
@@ -192,8 +192,10 @@ class MasterBookTest {
         var law = pages.stream().filter(page -> page.title().equals("Combat / the strike law")).findFirst().orElseThrow().body();
         assertTrue(law.contains("6 P^2") && law.contains("2.56 mana") && law.contains("1.92 mana a second") && law.contains("not refunded"));
         var table = pages.stream().filter(page -> page.title().equals("Combat / what each element does")).findFirst().orElseThrow().body();
+        var places = pages.stream().filter(page -> page.title().equals("Combat / void, space and dark")).findFirst().orElseThrow().body();
         for (var element : vectorregnum.core.Element.values())
-            assertEquals(1, table.lines().filter(line -> line.toLowerCase(java.util.Locale.ROOT).startsWith(element.name().toLowerCase(java.util.Locale.ROOT) + ": ")).count(), element.name());
+            if (vectorregnum.neoforge.SpellWell.opens(element)) assertTrue(places.toLowerCase(java.util.Locale.ROOT).contains(element.name().toLowerCase(java.util.Locale.ROOT)), element.name());
+            else assertEquals(1, table.lines().filter(line -> line.toLowerCase(java.util.Locale.ROOT).startsWith(element.name().toLowerCase(java.util.Locale.ROOT) + ": ")).count(), element.name());
         assertTrue(table.lines().anyMatch(line -> line.startsWith("Earth: 1.6 push 0.29")), table);
     }
 

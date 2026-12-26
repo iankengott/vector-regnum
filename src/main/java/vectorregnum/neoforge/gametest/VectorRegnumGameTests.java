@@ -20,7 +20,6 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -38,6 +37,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import vectorregnum.core.circle.CircleCoordinate;
 import vectorregnum.core.circle.CircleValue;
+import vectorregnum.neoforge.SpellForces;
 import vectorregnum.neoforge.AfterCast;
 import vectorregnum.neoforge.ThermalStorage;
 import vectorregnum.core.circle.MagicCircle;
@@ -433,11 +433,11 @@ public final class VectorRegnumGameTests {
         // The wind-up takes 25 ticks, and one hold of 120 ticks shared by six lasts 20.
         context.runAfterDelay(34, () -> {
             long slowed = targets.stream()
-                    .filter(target -> target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)).count();
+                    .filter(target -> target.hasEffect(SpellForces.HELD)).count();
             context.assertValueEqual(6L, slowed,
                     "Tidal Prison should enforce its six-target semantic limit");
             int longestRemaining = targets.stream()
-                    .map(target -> target.getEffect(MobEffects.MOVEMENT_SLOWDOWN))
+                    .map(target -> target.getEffect(SpellForces.HELD))
                     .filter(java.util.Objects::nonNull)
                     .mapToInt(net.minecraft.world.effect.MobEffectInstance::getDuration)
                     .max().orElse(0);
@@ -899,7 +899,7 @@ public final class VectorRegnumGameTests {
         test.runAfterDelay(23, () -> {
             test.assertTrue(level.getBlockState(anchor.above()).is(TemporarySpellContent.mageLight()),
                     "the light appeared over the relay, independent of aim");
-            var lift = caster.getEffect(MobEffects.LEVITATION);
+            var lift = caster.getEffect(SpellForces.LIFTED);
             test.assertTrue(lift != null && lift.getDuration() > 0 && lift.getDuration() <= 44,
                     "20 of heat at 352 hold five of work, which is 43 ticks of lift");
             var cell = ThermalStorage.get(level).read(anchor.below(),
@@ -910,7 +910,7 @@ public final class VectorRegnumGameTests {
         for (int tick = 24; tick < 70; tick++) test.runAfterDelay(tick, caster::doTick);
         test.runAfterDelay(80, () -> {
             test.assertTrue(level.isEmptyBlock(anchor.above()), "prepaid light expired");
-            test.assertTrue(!caster.hasEffect(MobEffects.LEVITATION), "lift expired");
+            test.assertTrue(!caster.hasEffect(SpellForces.LIFTED), "lift expired");
             completeAfterCleanup(test, caster);
         });
     }

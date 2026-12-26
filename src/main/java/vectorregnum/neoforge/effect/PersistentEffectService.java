@@ -438,6 +438,46 @@ public final class PersistentEffectService {
             return first;
         }
 
+        private boolean acted, ending;
+        private int circuit, reached;
+        private double jump;
+        private Object run;
+
+        /** What the cast did to the world stays done from now on, so it cannot be handed back any more. */
+        public void act() { acted = true; }
+
+        public boolean acted() { return acted; }
+
+        /** No step comes after the ones that are handed over now. */
+        public void ending() { ending = true; }
+
+        public boolean isEnding() { return ending; }
+
+        /** How many energy steps make the circuit of this cast, or 0 when that is only known at the end. */
+        public void circuit(int steps) { circuit = steps; }
+
+        public int circuit() { return circuit; }
+
+        /** The distance that was paid for and has not been jumped. */
+        public void jump(double paid) { jump = paid; }
+
+        public double jump() { return jump; }
+
+        /** How many steps have been carried out. */
+        public void reached(int steps) { reached = steps; }
+
+        public int reached() { return reached; }
+
+        /** What an executor keeps between two parts of the same cast. */
+        public Object run() { return run; }
+
+        public void run(Object kept) { run = kept; }
+
+        private int waitedForPlace;
+
+        /** True while a cast at its end may still wait for a far place to load. In the middle of a spell nothing waits. */
+        public boolean waitForPlace() { return ending && waitedForPlace++ < 200; }
+
         private final ServerPlayer owner;
         private final ServerLevel level;
         private final UUID effectId;
@@ -548,6 +588,22 @@ public final class PersistentEffectService {
             if (terminal || energyWrite != null) throw new IllegalStateException("Duplicate energy update");
             energyValidation = Objects.requireNonNull(validate);
             energyWrite = Objects.requireNonNull(write);
+        }
+
+        /** Carries a staged energy update out in its place among other effects, not when the cast ends. */
+        public void publishEnergy() {
+            if (terminal || energyWrite == null) throw new IllegalStateException("No energy update to publish");
+            energyValidation.run();
+            var write = energyWrite;
+            energyValidation = null;
+            energyWrite = null;
+            write.run();
+        }
+
+        /** Takes a staged energy update back before anything of it was done. */
+        public void dropEnergy() {
+            energyValidation = null;
+            energyWrite = null;
         }
 
         private Batch(ServerPlayer owner, UUID effectId, String programHash, long seed, boolean paid) {

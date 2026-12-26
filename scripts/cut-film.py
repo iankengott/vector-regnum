@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cuts the clips of `local-packaged.py film` to one video, with the sound of the game.
 
-cut-film.py SHOTS CUT.txt OUT.mp4 [--no-pad]
+cut-film.py SHOTS CUT.txt OUT.mp4 [--no-pad | --score MUSIC.wav]
 SHOTS holds a folder for each reel. A line of CUT.txt:
   <reel>/<shot> <from> <seconds> [gamma=1.2] [sound=<seconds earlier>] [volume=1] [speed=1] [join=] [music=1] [| caption]
   title <seconds> [join=] [music=1] | big line | small line
@@ -9,6 +9,7 @@ SHOTS holds a folder for each reel. A line of CUT.txt:
 speed plays a clip faster. join is the crossfade into this clip alone, and 0 is a hard cut. music is 0 for silence, 1 for the chord with a
 few plucked notes and 2 with a drum. A beat is .6 s, so hard cuts of 1.2, 1.8 or 2.4 s fall on the beat.
 The music is made here from sines and steps back when the game is loud. It is no part of the game, so --no-pad leaves it out.
+--score lays other music under the whole film from its first second, for example from score-film.py. It leads, and only steps back for a loud blow.
 """
 import array, math, re, subprocess, sys, tempfile, wave
 from pathlib import Path
@@ -112,6 +113,10 @@ with tempfile.TemporaryDirectory(dir=out.parent) as folder:
     graph.append(f'[{v}]fade=t=in:d=0.6,fade=t=out:st={length - 1:.3f}:d=1[v]')
     if '--no-pad' in sys.argv:
         graph.append(f'[{a}]anull[mix]')
+    elif '--score' in sys.argv:
+        inputs += ['-i', sys.argv[sys.argv.index('--score') + 1]]
+        graph.append(f'[{len(parts)}:a]aresample=48000,aformat=channel_layouts=stereo,apad[music];[{a}]asplit[game][key];'
+                     '[music][key]sidechaincompress=threshold=0.16:ratio=2.5:attack=5:release=300[low];[game][low]amix=inputs=2:normalize=0:duration=first[mix]')
     else:
         chords = []
         for i in range(int(length / 8) + 2):
@@ -127,7 +132,7 @@ with tempfile.TemporaryDirectory(dir=out.parent) as folder:
         graph.append(f'{"".join(chords)}amix=inputs={len(chords)}:normalize=0,lowpass=f=900,aecho=0.8:0.7:180|320:0.35|0.25,volume=0.55[pad];[pad][score]amix=inputs=2:normalize=0,'
                      f"volume='1-min(1,{quiet})':eval=frame[music];[{a}]asplit[game][key];"
                      '[music][key]sidechaincompress=threshold=0.04:ratio=5:attack=8:release=350[low];[game][low]amix=inputs=2:normalize=0:duration=first[mix]')
-    graph.append(f'[mix]afade=t=out:st={length - 1.5:.3f}:d=1.5,loudnorm=I=-18:TP=-1.5:LRA=18,aresample=48000[a]')
+    graph.append(f'[mix]afade=t=out:st={length - 1.5:.3f}:d=1.5,loudnorm=I={-15 if '--score' in sys.argv else -18}:TP=-2:LRA=18,aresample=48000[a]')
     ffmpeg(*inputs, '-filter_complex', ';'.join(graph), '-map', '[v]', '-map', '[a]', '-t', f'{length:.3f}', '-c:v', 'libx264', '-preset', 'slow', '-crf', 18,
            '-pix_fmt', 'yuv420p', '-r', RATE, '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out)
 print(f'{out} {length:.1f} s')

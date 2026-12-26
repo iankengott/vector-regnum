@@ -9,7 +9,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -89,7 +88,7 @@ public final class HostileMagicGameTests {
         }, () -> hit[0] >= 0 && pair.settledFor(0), () -> {
             test.assertTrue(test.getTick() - hit[0] <= 3, "it stopped at once, not after " + (test.getTick() - hit[0]) + " ticks");
             test.assertFalse(NeoForgeVmService.hasActiveSpell(pair.caster.getUUID()), "nothing of it runs on");
-            test.assertFalse(pair.caster.hasEffect(MobEffects.SLOW_FALLING), "the step after the wait never came");
+            test.assertFalse(pair.caster.hasEffect(SpellForces.CUSHIONED), "the step after the wait never came");
             pair.assertMana(FUNDED - pair.price, "nothing comes back to the caster");
             // What the hand lost and what did not suit the body is heat. The steps that ran used a little. The rest is loose.
             double left = pair.price - pair.lost - BodyHeat.of(pair.caster), loose = LooseMana.get(test.getLevel()).accounted() - pair.loose;
@@ -110,7 +109,7 @@ public final class HostileMagicGameTests {
             hit[0] = test.getTick();
         }, () -> hit[0] >= 0 && pair.settledFor(0), () -> {
             test.assertTrue(test.getTick() - hit[0] > WAIT / 3, "it ran on for " + (test.getTick() - hit[0]) + " ticks");
-            test.assertTrue(pair.caster.hasEffect(MobEffects.SLOW_FALLING), "and did what it was written for");
+            test.assertTrue(pair.caster.hasEffect(SpellForces.CUSHIONED), "and did what it was written for");
             test.assertTrue(ManaData.available(pair.caster) < FUNDED - pair.price + .01, "for its price");
         });
     }

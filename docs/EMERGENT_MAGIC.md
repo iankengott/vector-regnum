@@ -30,6 +30,46 @@ infrared is. How much energy a place holds in that band makes it hot or cold.
 New properties should be further bands of the same mana with a shared cost, not
 separate substances. [Heat is the first band built](../ROADMAP.md#heat-as-a-band-of-mana).
 
+### Elements as physics
+
+Ian's decisions, 25 December 2026. Void, space, dark and time have [laws of their own](#places-that-a-spell-changes) now.
+Affinity is still a hand-written table. His words, spelling tidied:
+
+- **Affinity** changes "only by admin control".
+- **Time** "should be complex and should not be as simple as hit something and slow or speed it up. It should be easier to
+  cast on objects but hard for people because of their naturally higher mana potentials", from the stores they normally
+  carry. On someone who holds no more mana than normal it works better, "but it should still be complicated even then".
+- **Space** "simply lets mana interface with space, like coupling quantum fields. So what's an excitation of space look
+  like? I guess a gravity well."
+- **Dark** is "the absorbance of light, to remove it from an external system", but "the energy has to go somewhere".
+- **Void** drains mana, with "physics baked into it".
+
+- **Healing** speeds up the body's own repair at 2.56 mana a health, with food as the material. **Forced Attention**
+  becomes a bright or loud lure and never turns a player's camera. Ian: "this is good".
+
+Real forces in place of the slow, featherfall and lift potion effects are approved too, and [built](#forces-that-last-on-a-body).
+
+### Places that a spell changes
+
+`SpellWell` holds what void, space and dark share: a strike of these elements opens a place with its energy instead of
+hitting. All numbers are provisional.
+
+- **Void** (`VoidWell`). Pushing the mana field open against its pressure takes half a mana for each mana of room. Whatever
+  has more pressure flows in: loose mana, what a player holds, and life at 2.56 mana a health. Held mana shields a life while
+  its pressure is above that in the hole. A store's wall passes a share of the difference in pressure each minute, which a
+  vacuum hardly raises, so stores are safe without a rule for them.
+- **Space** (`GravityWell`). An excitation of space is a well of gravity. All bodies get the same acceleration, the caster
+  included. The motion comes out of the well and returns to it. Deep wells slow time. The game counts a standing body as
+  falling a little. That is left out, or a well could live off it.
+- **Dark** (`DarkStore`). A patch that soaks up what is hotter than itself: hot blocks, the heat too much for a body, the
+  fire on it. It holds four times the energy that opened it. Filling heats it, so it soaks up less and in the end glows.
+  Everything returns as heat to the ground at the end. More in one blow than it has room for bursts it. Light that nobody
+  paid for, such as the sun's, is hidden and not counted. Light that a spell paid for is not taken yet either: lamps and
+  beams have no account that a patch could draw on.
+- **Time** (`TimeGrip`). Four mana resist a change of time as much as a block of empty space. A living body counts as 100
+  mana, and everything a player holds and carries is added. The field pays one price for all it holds, so a mage inside
+  weakens it for everybody. Being half inside strains a body, and that part of the energy goes into it.
+
 ### How a small act of will moves a large amount of mana
 
 Humans can directly manipulate a little mana. A mage can use that small
@@ -190,8 +230,8 @@ law, `Strike`, serves every element, the library, the older engine, relays and t
   spell with energy to spare lifts more.
 
 Provisional numbers: the energy at power 1, the resistance of air, the spread of
-sound, the price of a hold. Void, space, time and dark strike like raw mana, because the
-simulation knows nothing yet that sets them apart. The Master Book computes its table from the law.
+sound, the price of a hold. Void, space and dark open a place instead. Time strikes like raw
+mana, because the simulation knows nothing yet that sets it apart. The Master Book computes its table from the law.
 
 ### What a barrier holds
 
@@ -226,6 +266,12 @@ reaches that part.
   Featherfall and `VM_DAMPING`. They keep a small price for the working itself.
 - **Force, Thrust, Gravity, Drive and Capture** already followed this law. Lift spends one
   heat for two ticks of rising, about four times the energy the rise takes.
+- <a id="forces-that-last-on-a-body"></a>**Forces that last on a body** (`BodyForce`, 25 December 2026):
+  - **Slow** brakes motion along the ground with 0.096 mana a tick. Walking is slowed by about 55 percent. Heavy bodies
+    and hard pushes hardly notice. What it brakes is heat in the ground.
+  - **Featherfall** thickens the air to six times its drag. A fall settles near half a block a tick, which does no harm. It
+    needs a few blocks of way, so casting it just above the ground no longer saves anybody.
+  - **Lift** bears the body's weight and works at the rate its heat pays for, so twice the mass rises half as fast.
 - **Teleport** gives no motion. It stops the caster and pays the spatial price.
 - **A push inside an attack** is part of the strike's own energy and is not charged again.
 
@@ -289,11 +335,35 @@ sequences, typed parameters, the generated energy opcode reference, affinity tab
 recipes and explanatory chapters. Generated coverage is not a guarantee
 that the book explains every emergent failure or third-party integration.
 
-The current spatial operation is Teleport. Its surcharge is 2,500 mana plus
-75 per started block after discounts. This provisional rule puts even a
+The one spatial operation is Teleport. Its surcharge is 2,500 mana plus
+75 per started block after discounts, multiplied by the radius it is spread over.
+Holding it takes the same work again every 400 ticks. See [held openings](#a-held-opening). This provisional rule puts even a
 minimal jump above half a full reserve once ordinary costs are included.
 Revisit balance after survival trials. A split ritual can fund one jump of
 its leader. Multiple jumps in one cast stay disabled.
+
+#### A held opening
+
+Ian, 25 December 2026: "why cant they just make a tp spell then make it go over an area
+then mentain it boom thats a portal". So a portal is no spell of its own:
+
+- `SET_RADIUS` before Teleport spreads the same bend over an area. It takes along
+  everything in that ball, once.
+- `SET_DURATION` as well holds the bend. Duration alone changes nothing for one body.
+- `AT_PLACE x y z` names where it leads in the same world, at any distance. The place is
+  loaded for the cast and while the opening stands.
+
+Space is flat inside the ball and outside it, so the work sits in the rim and along the
+way between the ends: `(2,500 + 75 · blocks) · radius` (`SpatialOpening`). A bend springs
+back in 400 ticks, so holding it for `t` ticks takes `t / 400` of that again. All of it is paid
+first. The holding part gets loose at both ends while the opening stands. Both ends are
+the surface of one ball: a body goes straight on, keeps its speed and leaves on the far side.
+Anybody and anything can pass, both ways. Whoever comes out higher takes that energy from
+the mana that holds it, 2.56 mana a block for a player, so it shuts sooner.
+
+**One world.** The work goes into bending the distance between two places. Two worlds have
+no distance between them, so there is nothing to bend. That is the rule. Crossing worlds is
+also simply not built.
 
 ### Light and materials
 
@@ -435,17 +505,18 @@ blocks, not an exact location.
   `VM_SEM_RENDER telegraph` and `EXECUTE`. A temporary shape requires the
   whole permitted volume to be empty. The legacy fifth parameter of
   `VM_CREATE_FORM` must be `false`; a saved `true` value remains readable,
-  but cannot be cast for permanent stone. Heat, light and motion sigils can
-  share the circle with slow falling, a barrier or a slow. The effects on
-  bodies are tracked and the physical part is written last, so a refused
-  route undoes them and refunds the cast. Effects that cannot be undone
-  (damage, blocks, placed light, signals, jumps) are refused beside energy.
-  Slow falling and the barrier touch only the caster and can be undone, so
-  they go with any effect on others: a push on yourself with a soft landing,
-  or a barrier around a slow and a strike. If the strike finds no target, the
-  caster's own effects are undone and the cast is refunded. A created form
-  still needs its own circle.
-  Jumps, loops and other positional VM instructions stay on stack pages.
+  but cannot be cast for permanent stone.
+- **Several effects in one circle.** Ian, 25 December 2026: "remember this should all
+  be physics based this should be possible". Any effects may share a circle. They act
+  in drawn order, and selection, shape, power and repeats may change between them.
+  While nothing has happened, a refusal refunds the whole cast. What has happened is
+  not taken back, so from then on an effect that finds nothing misses, is paid for and
+  leaves its energy as loose mana. The energy sigils of a circle form one route, which
+  acts where its last sigil is drawn. What remains are limits of the page and of the
+  simulation: one jump a circle, 16 actions, 64 semantic sigils, 1,200 ticks of waits
+  and a bound on block reads. Pulse, Counterfield, Exposed Link, Mana Coupling, Beam
+  and Press still need their own circle. Jumps, loops and other positional VM
+  instructions stay on stack pages.
 
 ### Rebuilding a library design
 
@@ -597,7 +668,7 @@ Other circles default to arcane. Routine thermal receipts stay out of chat.
 | `VM_BELOW` | 1–1,024 | Run the next energy operation if the target is strictly colder. Consecutive tests must all pass. |
 | `VM_ABOVE` | 1–1,024 | Run the next energy operation if the focus is strictly hotter than the threshold. |
 | `VM_RADIATE` | 1–120 | Spend surplus heat for ten ticks of light per unit on the exposed face or above the installation. |
-| `VM_LIFT` | 1–60 | Spend surplus heat for two ticks of levitation per unit on the caster. Installed lift requires the caster within two blocks. |
+| `VM_LIFT` | 1–60 | Spend surplus heat on lifting the caster, by the work in that heat. Installed lift requires the caster within two blocks. |
 
 Light and lift draw from the same surplus above 256. Each output limit
 applies across the whole cast. For example, start at ambient and execute

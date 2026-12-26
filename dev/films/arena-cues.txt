@@ -1,0 +1,16 @@
+# Cue times in seconds for scripts/score-film.py. They follow dev/films/arena.txt. Change both together and render again.
+# Keep all fourteen names, in this order.
+start 0.000   # glide to the ruined colosseum
+enter 7.167   # the wizard walks in
+boss 14.500   # the giant rises
+fight 21.267   # it roars and charges
+blink 31.900   # teleport at the last moment
+page 33.683   # the huge circle, then the lift and the clouds
+hit 48.217   # the giant strikes the ground
+walk 53.617   # out through the arch
+ring 60.583   # joins the ring of wizards
+pour 65.150   # all pour their mana in
+open 76.917   # the opening bursts open
+cross 81.483   # they walk through
+far 85.400   # the far land
+end 97.400   # last chord. The file lasts 3 s longer

@@ -1,0 +1,34 @@
+at arena
+camera 0 -17 2.4 15 -122.2 -3.3
+camera 5 -17 2.2 14 -114.6 -4.2
+camera 9.0 -15 1.9 13 -107.9 -5.3
+camera 10.0 -14.5 2.0 11 -111.8 -4.2
+camera 13 -13 2.4 8 -106.5 -3.3
+ready
+say time set 12400
+say gamerule mobGriefing true
+say gamerule doTileDrops false
+say kill @e[type=warden]
+say kill @e[type=item]
+do company
+do thick_staff {who:"Fay"}
+stand Fay 0.5 0 14.5 180 0
+do jump {who:"Fay"}
+do thick_staff {who:"Fay"}
+stand Fay 0.5 0 14.5 180 6.6
+as Fay vectorregnum circle compile
+say gamemode survival Fay
+say effect give Fay resistance infinite 255 true
+say attribute Fay minecraft:generic.knockback_resistance base set 1
+wait 6
+roll 13
+until .1
+do giant_angry {y:1,z:-13.5,yaw:0}
+until 8.2
+as Fay vectorregnum circle cast
+until 10.2
+say gamerule sendCommandFeedback true
+say data get entity Fay Pos
+say data get entity @e[type=warden,limit=1] Pos
+say gamerule sendCommandFeedback false
+cut

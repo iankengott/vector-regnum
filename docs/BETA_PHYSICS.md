@@ -50,6 +50,9 @@ Every law says where each unit comes from and where it goes. What finds no use c
   as it does in `Alloy`. Diamond, obsidian and netherite bear the most.
 - A block with full damage breaks and drops what mining would. Breaking takes its fracture energy out of the load, and the
   rest goes on. Its heat and any mana behind it stay in the world.
+- A body that magic drove down lands with more than its fall gave it. Half of that goes into the body and half into the
+  ground, which breaks from the nearest block outward until one holds. An ordinary fall has nothing to spare.
+  The server does not know how fast players really move, so they leave no dent.
 - Damage shows as the ordinary cracks. Claims, protected blocks and mob griefing rules apply. New step: `PRESS`, work put
   into the aimed block.
 

@@ -29,6 +29,25 @@ class SpellLinkPayloadTest {
     private static RegistryFriendlyByteBuf buffer() { return new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY); }
 
     @Test
+    void ritualStreamsCarryOnlyBoundedLightAndGeometry() {
+        var sent = new RitualFlowPayload(10, 3, FROM, THERE, .75F, .5F);
+        var wire = buffer();
+        try {
+            RitualFlowPayload.CODEC.encode(wire, sent);
+            assertEquals(sent, RitualFlowPayload.CODEC.decode(wire));
+            assertEquals(0, wire.readableBytes());
+            wire.clear();
+            RitualFlowPayload.CODEC.encode(wire, sent);
+            wire.setFloat(wire.writerIndex() - 4, Float.NaN);
+            assertThrows(DecoderException.class, () -> RitualFlowPayload.CODEC.decode(wire));
+        } finally {
+            wire.release();
+        }
+        assertThrows(IllegalArgumentException.class, () -> new RitualFlowPayload(0, 3, FROM, THERE, 0, 1));
+        assertThrows(IllegalArgumentException.class, () -> new RitualFlowPayload(0, 3, FROM, Vec3.ZERO, 1, 1));
+    }
+
+    @Test
     void everyKindAndElementArrivesAsItWasSent() {
         for (var kind : Kind.values()) for (var element : PresentationElement.values()) {
             int most = several(kind) ? SpellLinkPayload.MAX_ENDS : 1;

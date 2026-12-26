@@ -326,7 +326,7 @@ public final class CircleAuthoringService {
             var program = compilation.compiledProgram().orElseThrow();
             long jumps = SpatialCost.jumps(program);
             if (jumps > 1) return Optional.empty();
-            double spatial = jumps == 0 ? 0 : SemanticSpellExecutor.teleportSurcharge(player);
+            double spatial = SemanticSpellExecutor.teleportSurcharge(player, program);
             if (!Double.isFinite(spatial)) {
                 if (aloud) player.sendSystemMessage(Component.translatable("message.vector_regnum.circle.no_destination")
                         .withStyle(ChatFormatting.YELLOW), true);
@@ -374,7 +374,7 @@ public final class CircleAuthoringService {
             if (compilation.hasErrors()) return 0;
             var program = compilation.compiledProgram().orElseThrow();
             long jumps = SpatialCost.jumps(program);
-            double spatial = jumps == 0 ? 0 : SemanticSpellExecutor.teleportSurcharge(player);
+            double spatial = SemanticSpellExecutor.teleportSurcharge(player, program);
             if (jumps > 1 || !Double.isFinite(spatial)) return 0;
             Element element = spellElement(compilation.executionOrder());
             CastCost baseline = CastingResourceService.baseline(method,
@@ -411,9 +411,8 @@ public final class CircleAuthoringService {
     /** What the jump in this circle costs from where the caster stands and aims, 0 without one. */
     public static double cooperativeJump(ServerPlayer player, MagicCircle circle) {
         if (!Vm2CircleCompiler.isVm2Circle(circle)) return 0;
-        boolean jumps = Vm2CircleCompiler.compile(circle, vmContext(player, player.getEyePosition())).compiledProgram()
-                .filter(program -> SpatialCost.jumps(program) > 0).isPresent();
-        return jumps ? SemanticSpellExecutor.teleportSurcharge(player) : 0;
+        return Vm2CircleCompiler.compile(circle, vmContext(player, player.getEyePosition())).compiledProgram()
+                .map(program -> SemanticSpellExecutor.teleportSurcharge(player, program)).orElse(0.0);
     }
 
     /** Produces the exact pre-reagent ritual baseline for a frozen circle and one contributor. */
@@ -663,7 +662,7 @@ public final class CircleAuthoringService {
 
     /** Starts one already-funded cooperative copy with a unique cancellation label. */
     public static boolean activateCooperativeCopy(ServerPlayer player, MagicCircle circle,
-            Vec3 origin, String executionLabel, CastCost approvedCost, UUID effectId, boolean oneExecution,
+            Vec3 origin, String executionLabel, CastCost approvedCost, UUID effectId, vectorregnum.core.ritual.CooperativeRitual ritual,
             Consumer<NeoForgeVmService.CooperativeCopyResult> terminal) {
         if (Vm2CircleCompiler.isVm2Circle(circle)) {
             Vm2CircleCompilation compilation = Vm2CircleCompiler.compile(circle, vmContext(player, origin));
@@ -676,12 +675,17 @@ public final class CircleAuthoringService {
                 return false;
             }
             return NeoForgeVmService.startCooperative(player, compilation, executionLabel,
-                    approvedCost, effectId, oneExecution, terminal);
+                    approvedCost, effectId, ritual, origin, terminal);
         }
+        // Compatibility circles execute synchronously. Their whole share arrives in that tick.
+        var gathering = new RitualGathering(player, origin, ritual);
+        var world = player.serverLevel();
         return activateCircleAt(player, circle, false, origin, CastingMethod.BARE, false,
-                ItemStack.EMPTY, executionLabel, outcome -> terminal.accept(
-                        new NeoForgeVmService.CooperativeCopyResult(
-                                player.getUUID(), outcome, null, 0.0, 0.0)));
+                ItemStack.EMPTY, executionLabel, outcome -> {
+                    if (outcome.consumesResources()) gathering.show(world, 0, 1);
+                    terminal.accept(new NeoForgeVmService.CooperativeCopyResult(
+                            player.getUUID(), outcome, null, 0.0, 0.0));
+                });
     }
 
     private static boolean activateCircleAt(ServerPlayer player, MagicCircle circle,

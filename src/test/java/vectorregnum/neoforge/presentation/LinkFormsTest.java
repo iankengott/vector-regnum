@@ -21,6 +21,7 @@ class LinkFormsTest {
     private interface Form { void add(EffectParts parts, Vec3 way, double size, double strength, double t); }
 
     private static final Form[] FORMS = {
+            (p, w, l, s, t) -> LinkForms.gather(p, w.scale(l), s, 1, t, false),
             (p, w, l, s, t) -> LinkForms.leave(p, l, t, .3),
             (p, w, l, s, t) -> LinkForms.arrive(p, l, false, t, .3),
             (p, w, l, s, t) -> LinkForms.arrive(p, l, true, t, .3),
@@ -55,6 +56,38 @@ class LinkFormsTest {
                     for (float number : part.data) assertTrue(Float.isFinite(number), what);
                 });
             }
+    }
+
+    @Test
+    void moreManaMakesAWiderBrighterFasterStreamAndLessStockDimsOnlyItsSource() {
+        var axis = new Vec3(0, 0, 7);
+        var weak = draw(false, 1, p -> LinkForms.gather(p, axis, .15, .9, 1, false));
+        var strong = draw(false, 1, p -> LinkForms.gather(p, axis, .37, .9, 1, false));
+        var drained = draw(false, 1, p -> LinkForms.gather(p, axis, .37, .1, 1, false));
+        var a = weak.parts.getFirst().data;
+        var b = strong.parts.getFirst().data;
+        assertEquals(EffectParts.SHAFT, b[1]);
+        assertTrue(b[15] > a[15] && b[3] > a[3] && b[30] > a[30]);
+        assertEquals(Math.pow(.37 / .15, 2), Math.pow(b[15] / a[15], 2) * b[30] / a[30], 1e-5);
+        assertArrayEquals(b, drained.parts.getFirst().data);
+        assertTrue(strong.lamps.getFirst().data[3] > drained.lamps.getFirst().data[3]);
+        assertTrue(strong.parts.get(1).data[15] > drained.parts.get(1).data[15]);
+        nothing(draw(false, 1, p -> LinkForms.gather(p, axis, 0, 1, 1, false)));
+    }
+
+    @Test
+    void ritualStreamsStandStillInCalmModeAndShareTheLightBudget() {
+        var axis = new Vec3(0, 0, 7);
+        var early = draw(true, 0, p -> LinkForms.gather(p, axis, .4, 1, .2, false));
+        var late = draw(true, 0, p -> LinkForms.gather(p, axis, .4, 1, 5, false));
+        assertEquals(2, early.parts.size());
+        for (int i = 0; i < early.parts.size(); i++) assertArrayEquals(early.parts.get(i).data, late.parts.get(i).data);
+        var crowd = draw(false, 1, p -> {
+            for (int i = 0; i < 32; i++) LinkForms.gather(p, axis.scale(10), 1, 1, 1, false);
+        });
+        assertEquals(EffectParts.MAX_LAMPS, crowd.lamps.size());
+        assertEquals(32, crowd.parts.stream().filter(v -> v.data[1] == EffectParts.SHAFT).count());
+        assertTrue(crowd.quads() < EffectParts.MAX_QUADS);
     }
 
     @Test

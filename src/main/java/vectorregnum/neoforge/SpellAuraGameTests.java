@@ -151,7 +151,7 @@ public final class SpellAuraGameTests {
                             test.assertValueEqual(auras.size(), 2, "told again");
                             test.assertValueEqual(auras.getLast().id(), auras.getFirst().id(), "under the same number");
                         }
-                        one.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+                        one.removeEffect(SpellForces.HELD);
                     }),
                     new Step(3, () -> {
                         var gone = caster.on(one.getId());
@@ -179,10 +179,10 @@ public final class SpellAuraGameTests {
         boolean ready = false;
         try {
             for (var husk : List.of(refunded, kept)) {
-                husk.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2));
-                SpellAuras.status(Kind.SLOW, husk, MobEffects.MOVEMENT_SLOWDOWN, 2, PresentationElement.WATER, 100);
+                husk.addEffect(new MobEffectInstance(SpellForces.HELD, 100, 2));
+                SpellAuras.status(Kind.SLOW, husk, SpellForces.HELD, 2, PresentationElement.WATER, 100);
             }
-            refunded.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+            refunded.removeEffect(SpellForces.HELD);
             follow(test, cleanup, () -> true, new Step(15, () -> {
                 test.assertTrue(!caster.on(kept.getId()).isEmpty(), "what stays is told");
                 test.assertTrue(caster.on(refunded.getId()).isEmpty(), "what was taken back is not, not even its end");

@@ -33,6 +33,7 @@ public final class VectorRegnumMod {
         VectorRegnumContent.register(modBus);
         SpellMediaContent.register(modBus);
         TemporarySpellContent.register(modBus);
+        SpellForces.register(modBus);
         ProgressionContent.register(modBus);
         AutomationContent.register(modBus);
         vectorregnum.neoforge.wardrobe.WardrobeContent.register(modBus);
@@ -93,6 +94,7 @@ public final class VectorRegnumMod {
         NeoForge.EVENT_BUS.register(LooseMana.class);
         NeoForge.EVENT_BUS.register(LeyWarmth.class);
         NeoForge.EVENT_BUS.register(BlockStrain.class);
+        NeoForge.EVENT_BUS.register(SpellForces.class);
         NeoForge.EVENT_BUS.register(GlowingBlocks.class);
         NeoForge.EVENT_BUS.register(ManaGrowth.class);
         NeoForge.EVENT_BUS.register(vectorregnum.neoforge.progression.ManaVesselItem.class);

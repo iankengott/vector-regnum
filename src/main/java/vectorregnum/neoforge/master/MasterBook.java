@@ -22,6 +22,8 @@ import vectorregnum.core.casting.Conduit;
 import vectorregnum.core.casting.ReagentKind;
 import vectorregnum.core.casting.ReagentLoadout;
 import vectorregnum.core.casting.SpatialCost;
+import vectorregnum.core.physics.SpatialOpening;
+import vectorregnum.neoforge.HeldOpening;
 import vectorregnum.core.circle.CircleValue;
 import vectorregnum.core.circle.SpellArtifact;
 import vectorregnum.core.effect.PersistentEffectContract;
@@ -185,8 +187,20 @@ public final class MasterBook {
 
                 Add %d mana plus %d per block of three-dimensional distance, rounded up. Measure from the caster's feet. An eight-block jump adds %.0f mana. Affinity, equipment and reagents affect only the ordinary quote.
 
-                If the target moves past the reserved band during wind-up, or something blocks the landing, the jump fails and its mana spills where the caster stands. A shorter jump leaves the unused part of its price loose at the landing. Neither is refunded, and both can be gathered. An unloaded path, crash or shutdown still refunds. Arrival clears velocity and fall distance. Multiple jumps in one cast are unavailable. A split ritual can pay for the leader's jump together. The others stay where they are.
-                """.formatted(SpatialCost.OPENING, SpatialCost.PER_BLOCK, SpatialCost.surcharge(8))));
+                If the target moves past the reserved band during wind-up, or something blocks the landing, the jump fails and its mana spills where the caster stands. A shorter jump leaves the unused part of its price loose at the landing. Neither is refunded, and both can be gathered. An unloaded path, crash or shutdown still refunds. Arrival clears velocity and fall distance. A circle holds one jump. A split ritual can pay for the leader's jump together. The others stay where they are.
+                """.formatted(SpatialCost.OPENING, SpatialOpening.PER_BLOCK, SpatialCost.surcharge(8))));
+        pages.add(new Page("Holding space open", """
+                Teleport bends space between two places for a moment, around one body. Set Radius before it spreads the same bend over an area, up to %d blocks. By itself that takes along everything around you, once. Set Duration as well and the bend is held: both ends stay open for up to %,d ticks. Set Duration alone changes nothing for one body.
+
+                At Place names the coordinates it leads to, however far away in the same world. Then an aimed block is where the near end stands. Without an aim it stands around the caster. Without At Place it leads to the aimed block.
+
+                The price of a jump is multiplied by the radius in blocks, never by less than one. Holding it takes the same work again every %d ticks, because bent space springs back. An opening of radius 2 to a place 300 blocks away, held for 200 ticks, takes %,.0f mana. All of it is paid before it opens, so nobody has to stay. A split ritual can share it. The mana that holds it gets loose at both ends while it stands.
+
+                Each end is a ball. Whoever crosses its surface leaves the other end on the far side, with the same speed and direction. That holds for players, creatures, items and shots, friend or foe, from either end. Whoever comes out higher is raised by the mana that holds it, so it shuts sooner. An end can stand in rock, but nothing passes while there is no room on the other side. One caster holds one opening at a time, and a world holds %d.
+
+                The work goes into bending the distance between two places. Two worlds have no distance between them, so there is nothing to bend, and no opening leads from one to another.
+                """.formatted(SpatialOpening.MAX_RADIUS, SpatialOpening.MAX_TICKS, SpatialOpening.SPRING,
+                SpatialOpening.work(300, 2) + SpatialOpening.hold(300, 2, 200), HeldOpening.MAX_PER_WORLD)));
         pages.add(new Page("Light / tracing a beam", """
                 VM_BEAM 1 to 256, then EXECUTE. Use a single beam in its own circuit, not another energy operation. Aim from your eyes. A tablet or relay starts above its block and shines straight up. The beam travels at most 24 blocks and 64 boundary steps. Its base input is one mana per unit. That pays for the light too, however long it lasts. Add ordinary casting costs and prepaid upkeep.
 
@@ -375,7 +389,11 @@ public final class MasterBook {
         pages.add(new Page("Library / authored combinations", """
                 Copy a bound example or build its ordered sigils and parameters. /vectorregnum library lists every example with its tier, kind and what it would cost you now. /vectorregnum library cast <id> checks your actual draft. An edited design uses /vectorregnum circle cast. Only an operator player can load a template by ID with /vectorregnum library template <id>.
 
-                Combine typed VM_SEM sigils in one circle. For a temporary form use VM_SEM_CREATE_FORM ice barrier 5 120, VM_SEM_RENDER telegraph, EXECUTE. Keep the whole shape clear and permitted. An unavailable cell rejects the entire temporary placement. Authored semantic forms stop at 16 whole blocks and cannot be permanent. Heat, light and motion sigils can stand in the same circle as slow falling, a barrier or a slow: VM_HEAT 64, VM_LIFT 10, VM_SEM_SET_DURATION 200, VM_SEM_APPLY_FEATHERFALL, EXECUTE lifts you on the heat and lands you softly. It costs what the parts cost and settles as one. If the route is refused, the effects on bodies are undone and everything is refunded. Damage, blocks, light placement, signals and jumps can't be undone, so they stay out of such a circle. Slow falling and the barrier act on you alone and can be undone, so they also go with any other effect: VM_SEM_SET_DURATION 200, VM_SEM_APPLY_FEATHERFALL, VM_SEM_SET_MAGNITUDE 1.5, VM_SEM_APPLY_IMPULSE target caster, EXECUTE throws you forward and lands you softly. Two effects on others still need a safe order, such as a slow before damage, and a created form shares its circle with nothing but a contour. Pulse, Counterfield, Exposed Link and Mana Coupling need a circle of their own.
+                Combine typed VM_SEM sigils in one circle. For a temporary form use VM_SEM_CREATE_FORM ice barrier 5 120, VM_SEM_RENDER telegraph, EXECUTE. Keep the whole shape clear and permitted. An unavailable cell rejects the entire temporary placement. Authored semantic forms stop at 16 whole blocks and cannot be permanent. Any effects can share a circle, and they act in the order you draw them. Selection, shape, power and repeats can change between them. It costs what the parts cost and settles as one. VM_HEAT 64, VM_LIFT 10, VM_SEM_SET_DURATION 200, VM_SEM_APPLY_FEATHERFALL, EXECUTE lifts you on the heat and lands you softly.
+
+                If the first effect cannot act, nothing has happened and everything is refunded. After that nothing can be taken back. A later effect that finds nothing to act on misses: a second blow after the one that killed, for example. You still pay for it, its energy gets loose where you stand, and the spell goes on. Waits stay where you draw them, so a spell can strike, wait and strike again. Heat, light and motion of one circle are one route and act together, where the last of them is drawn.
+
+                A circle holds one jump. Pulse, Counterfield, Exposed Link, Mana Coupling, Beam and Press need a circle of their own.
                 """));
         String createdMaterials = Arrays.stream(CreationMaterial.values())
                 .map(material -> String.format(Locale.ROOT,
@@ -477,7 +495,7 @@ public final class MasterBook {
                 Mana that gathers for a cast is brighter the more there is, but ever more slowly. Of m mana, m / (1 + m / %2$.0f) is seen. The rest leaves as heat shimmer, in a form no eye sees.
                 """.formatted(Strike.energy(4), vectorregnum.core.physics.ManaGlow.HALF)));
         pages.add(new Page("Faults and refunds", """
-                A real spell fault consumes committed resources, including a single-use scroll. Whatever the spell had finished before it broke still happens, and the rest of its mana spills where you stand. It does no harm by itself, but enough loose mana in one place burns. A rejected policy check, lost target, interrupted owner lifecycle, shutdown or engine failure refunds the commitment. A hold saved before a crash is returned at the next login. A blocked jump spills its mana instead. A refund keeps back what a push has already put into a body. A refund that no longer fits the channel fills it and spills the rest where the player stands. Reusable books survive activation.
+                A real spell fault consumes committed resources, including a single-use scroll. Whatever the spell had finished before it broke still happens, and the rest of its mana spills where you stand. It does no harm by itself, but enough loose mana in one place burns. A rejected policy check, a target that is gone before anything has happened, interrupted owner lifecycle, shutdown or engine failure refunds the commitment. A hold saved before a crash is returned at the next login. A blocked jump spills its mana instead. A refund keeps back what a push has already put into a body. A refund that no longer fits the channel fills it and spills the rest where the player stands. Reusable books survive activation.
 
                 After a genuine fault your channel is locked for 100 ticks times the instability of the quote, and you cannot pay for another cast until it opens.
 
@@ -508,6 +526,16 @@ public final class MasterBook {
         pages.add(new Page("Casting methods", methods.toString()));
         pages.add(new Page("Combat / the strike law", strikeLaw()));
         pages.add(new Page("Combat / what each element does", strikes()));
+        pages.add(new Page("Combat / void, space and dark", """
+                A spell of void, space or dark does not hit. Its energy opens a place at the target, or where a thrown one lands, and that place acts on everything near it. One caster can have 8 of them, a world 32. They end when their caster leaves or dies, and what they hold comes loose.
+
+                Void pushes the mana field open. E mana opens a hole with room for 2 E, and mana flows in by itself from wherever there is more: loose mana first of all, then the mana a player holds, faster the more they hold. A life is mana too, 2.56 for each point of health. Held mana shields it for as long as it pushes back harder than the hole does. When the hole falls shut, all it took and all that opened it is loose there, so whoever stands near can gather it. A power of 4 reaches 2.8 blocks for 8 seconds. Vials, cells and vaults keep their mana, because their walls let no more through than usual.
+
+                Space bends. Everything near falls toward the middle, light and heavy alike, friend, foe, item and you. What it gains in motion the well loses, and what flies out again pays it back. The rest comes loose over about a minute. A power of 4 pulls about as hard as the ground does, two blocks from its middle, and reaches 12 blocks. A very strong one also slows time in its middle.
+
+                Dark soaks up energy. It cools hot blocks, puts out burning bodies and takes the heat that is too much for you, from whatever is hotter than itself. It hides what is inside from eyes, yours too, and monsters lose sight of whoever stands in it. Sunlight and torches are only hidden and give it nothing. The mana you paid keeps it open and comes loose bit by bit, half a mana a second. It can hold four times that mana in heat. The fuller it is, the hotter it gets and the less it soaks up, and from a quarter on it glows. At the end all of it goes into the ground around as heat. More in one blow than it has room for bursts it, and burns whoever is near. A power of 4 reaches 3.6 blocks.
+
+                A field of time has to hold the mana inside it as well. A stone or an arrow holds none. An empty-handed person already resists a little, and a mage with full vials resists a lot and weakens the field for everything in it. Dropping the vials helps only outside. Whoever stands across the rim is strained: that warms a player and hurts other creatures."""));
         pages.add(new Page("Wild Magic / seeded limits", """
                 A spell that breaks off does no damage of its own. What it had finished still happens, and the mana that was left spills around the caster. Loose mana spreads out, or it shines and warms the place where it is dense. Spill enough of it into one block and it burns whoever stands there.
 
@@ -599,7 +627,7 @@ public final class MasterBook {
         pages.add(new Page("Energy outputs and feedback", """
                 VM_BELOW 300 gates the next energy operation only. Follow with VM_HEAT 10 and EXECUTE on a repeating relay. Each trigger pays the full quote even when already warm. VM_INSULATE 100 suspends ambient drift and passive diffusion for five seconds. Deliberate transfers and water reactions still work.
 
-                VM_RADIATE 20 spends up to 20 surplus heat for 200 ticks of light. Leave the hit face clear, or the space above a relay. VM_LIFT 20 spends up to 20 surplus heat on levitation: 43 ticks from a block at 352, 6 from one at 276. Hot blocks lift far better. Installed lift needs the owner within two blocks. Active lift cannot stack.
+                VM_RADIATE 20 spends up to 20 surplus heat for 200 ticks of light. Leave the hit face clear, or the space above a relay. VM_LIFT 20 spends up to 20 surplus heat on lift: 43 ticks from a block at 352, 6 from one at 276. Hot blocks lift far better. Installed lift needs the owner within two blocks. Active lift cannot stack.
 
                 Heat changes settle together at the end of a successful cast. A maximum of 64 energy steps can settle together. World permissions apply at both ends. A split ritual can pay for one such cast together, but copies are refused. Each dimension can retain 4096 thermal sites. Read a warm surface by fire motes, a cold one by ice and a transfer by its traveling pulse.
                 """));
@@ -759,6 +787,7 @@ public final class MasterBook {
         var text = new StringBuilder("A bolt on a player-sized body 16 blocks away. Health at once, burning after it, push in blocks per tick, and how long it flies.\n\nPower 1 / 2 / 4");
         var body = new Strike.Body(1, .6 * 1.8);
         for (var element : vectorregnum.core.Element.values()) {
+            if (vectorregnum.neoforge.SpellWell.opens(element)) continue;
             text.append("\n").append(element.name().charAt(0)).append(element.name().substring(1).toLowerCase(java.util.Locale.ROOT)).append(": ");
             for (double power : new double[]{1, 2, 4}) {
                 double energy = Strike.energy(power);
@@ -770,7 +799,7 @@ public final class MasterBook {
                 if (matter != null) text.append(String.format(java.util.Locale.ROOT, " %.1f s", 16 / matter.speed() / 20));
             }
         }
-        return text.append("\n\nEarth, water, ice and wood collide with a body and go on together with it: the heavier what is thrown, the more it pushes and the less it hurts. Fire and air are too thin to push, and half goes past. A discharge heats the air on its way: 16 blocks take half. A body throws back two fifths of light. Sound spreads. Raw mana flows as easily past a body as into it, and void, space, time and dark strike like it, because the simulation knows nothing yet that sets them apart. Ice where it grows, as in a nova, is only cold.").toString();
+        return text.append("\n\nEarth, water, ice and wood collide with a body and go on together with it: the heavier what is thrown, the more it pushes and the less it hurts. Fire and air are too thin to push, and half goes past. A discharge heats the air on its way: 16 blocks take half. A body throws back two fifths of light. Sound spreads. Raw mana flows as easily past a body as into it, and time strikes like it, because the simulation knows nothing yet that sets it apart. Void, space and dark do not strike, see Combat / void, space and dark. Ice where it grows, as in a nova, is only cold.").toString();
     }
 
     /** Describes settled effects, including limits not expressible in the authored sigils. */
@@ -798,7 +827,7 @@ public final class MasterBook {
                     + "in a %s-block search around the caster. Air takes more of it the farther a body is. It strikes no blocks and starts no fire. "
                     .formatted(libraryNumber(spell, LibraryOpcode.SELECT_NEARBY_ENTITIES, "radius"))
                     + "No usable hostile target means no hit.";
-            case "tidal_prison" -> "Applies Slowness III, %s ticks for one body and that much shorter for each more, to up to %s nearby permitted hostile monsters "
+            case "tidal_prison" -> "Brakes bodies along the ground, %s ticks for one body and that much shorter for each more, to up to %s nearby permitted hostile monsters "
                     .formatted(libraryNumber(spell, LibraryOpcode.SET_DURATION, "ticks"),
                             libraryNumber(spell, LibraryOpcode.SET_TARGET_LIMIT, "count"))
                     + "in a %s-block search around the caster. It deals no damage, places no water and makes no cage. "
@@ -815,7 +844,7 @@ public final class MasterBook {
                     .formatted(libraryNumber(spell, LibraryOpcode.SET_DURATION, "ticks"));
             case "vector_step" -> "One impulse on the caster in the current look direction, with an upward component. "
                     + "You pay for the motion it gives you. No target block is required. This is normal movement, not teleportation through walls or a lasting speed effect.";
-            case "featherfall" -> "Applies Slow Falling I to the caster for %s ticks. No external target is needed. "
+            case "featherfall" -> "Thickens the air around the caster for %s ticks. It brakes a fall to about half a block a tick, but needs a few blocks of way to do it. No external target is needed. "
                     .formatted(libraryNumber(spell, LibraryOpcode.SET_DURATION, "ticks"))
                     + "Use before landing; it does not retroactively heal fall damage or grant flight.";
             case "teleport" -> "Aim at a visible loaded block. The caster moves into the cell outside its struck face; "
@@ -1067,7 +1096,7 @@ public final class MasterBook {
         pages.add(new Page("Rituals / roles, commitment and recovery", """
                 Solo circle rituals need staged quartz and use the circle ritual path. Group rituals use /vectorregnum ritual, with explicit invitations, participant commitments and leader start. SPLIT shares reserved costs for one execution; REPLICATE makes a cast for each included participant. Check /vectorregnum ritual status before spending or replacing a draft. Invitations alone do not authorize a payment. Loss of eligibility or a policy cancellation refunds actual committed resources; success and genuine spell faults settle them. A group needs at least two participants, and an approval lasts five minutes. Use a new ceremony after a terminal state.
 
-                Modes: %s. Ritual states: %s. Participant states: %s. Up to %d participants and %d active rituals per leader; title up to %d characters, encoded draft up to %,d characters, and %d reagent units per commitment. One participant can commit at most %,.0f mana and as much again for upkeep. SPLIT also accepts heat, light, motion and one jump, because one execution settles every share at once. The leader aims and is the one who moves. Creating the ritual names the price of one cast, for a jump from where the leader stands and aims. If the leader has no clear landing at the start, or stands too far away for the approved sum, nothing is cancelled and they can try again. A jump blocked after the start spills everyone's mana around the leader, and offerings, reagents and upkeep go back. REPLICATE refuses all of this: a copy's heat could not be taken back when another copy fails. Pulse, Counterfield and Mana Coupling stay personal. A contributor who leaves after the start still pays.
+                Modes: %s. Ritual states: %s. Participant states: %s. Up to %d participants and %d active rituals per leader; title up to %d characters, encoded draft up to %,d characters, and %d reagent units per commitment. One participant can commit at most %,.0f mana and as much again for upkeep. SPLIT also accepts heat, light, motion and one jump, because one execution settles every share at once. The leader aims and is the one who moves. An opening that is held is open to everyone, whoever paid for it. Creating the ritual names the price of one cast, for a jump from where the leader stands and aims. If the leader has no clear landing at the start, or stands too far away for the approved sum, nothing is cancelled and they can try again. A jump blocked after the start spills everyone's mana around the leader, and offerings, reagents and upkeep go back. REPLICATE refuses all of this: a copy's heat could not be taken back when another copy fails. Pulse, Counterfield and Mana Coupling stay personal. A contributor who leaves after the start still pays.
 
                 Player escrow records and the world ritual ledger are reconciled across restart. Read status rather than granting duplicate resources after a disconnect or failure.
                 """.formatted(enumNames(CooperativeRitual.Mode.values()), enumNames(CooperativeRitual.State.values()),
@@ -1091,7 +1120,7 @@ public final class MasterBook {
 
                 Heat strains a block by the part of a difference in heat that lies inside it. Dry blocks touch in few places, so sound stone never cracks against dry company. Water takes heat faster than stone brings it up: stone beside water, or under rain, cracks from about 720 heat. Iron survives any quench while it is sound, and no heat passes through obsidian, so heat never strains it. Metal near its melting point heals.
 
-                Mana behind a sealed wall strains each block of the line by its part of the wall. VM_PRESS puts work into one block directly.
+                Mana behind a sealed wall strains each block of the line by its part of the wall. VM_PRESS puts work into one block directly. A creature that magic drives into the ground faster than falling makes it puts half of the difference into itself and half into the blocks below.
 
                 A load of yours may crack what your spells may change. A load that belongs to nobody follows the mobGriefing rule and leaves claims alone. Blocks with something inside, such as chests, are never strained. A dimension remembers %,d damaged blocks. Beyond that the least damaged one heals.
                 """.formatted(java.util.Arrays.stream(Energy.Material.values()).filter(vectorregnum.core.physics.BlockStress::bears)

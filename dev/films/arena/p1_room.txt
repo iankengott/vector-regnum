@@ -1,0 +1,16 @@
+at ring
+camera 0 0 9 20 180.0 24.2
+camera 1 0 9 20 180.0 24.2
+ready
+say time set 12400
+stand Mira 7.16 0 -1.66 0 30
+stand Kai 4.61 0 6.16 0 30
+wait 2
+room Mira 96
+room Kai 96
+say gamerule sendCommandFeedback true
+as Mira vectorregnum mana
+as Kai vectorregnum mana
+say gamerule sendCommandFeedback false
+roll 1
+cut

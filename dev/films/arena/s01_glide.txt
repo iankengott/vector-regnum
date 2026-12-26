@@ -1,0 +1,16 @@
+at arena
+camera 0 -75 30 -38 -63.1 15.9
+camera 5 -51 15 -25 -62.1 9.8
+camera 10 -21 5 -9 -55.8 1.9
+ready
+say time set 12400
+say gamerule mobGriefing true
+say gamerule doTileDrops false
+say kill @e[type=warden]
+say kill @e[type=item]
+do company
+do build_floor
+stand Fay 0.5 0 60 180 0
+wait 9
+roll 10
+cut

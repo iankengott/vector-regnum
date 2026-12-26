@@ -38,7 +38,13 @@ public final class Vm2CircleCompiler {
             "VM_EQUALS", "VM_LESS_THAN", "VM_GREATER_THAN", "VM_NOT", "VM_AND", "VM_OR");
 
     private static final String CONTOUR = "VM_CONTOUR";
-    /** Physical steps that also work on a semantic page, next to effects that can be taken back. */
+    /** What a stack page can say in a straight line. It works between semantic steps as well. */
+    private static final Set<String> DIRECT = Set.of("VM_PUSH_SELF", "VM_PUSH_ORIGIN", "VM_PUSH_LOOK", "VM_PUSH_NUMBER",
+            "VM_PUSH_BOOLEAN", "VM_PUSH_VECTOR", "VM_PUSH_POINT", "VM_PUSH_ENTITY", "VM_PUSH_TEXT", "VM_PUSH_POINT_LIST",
+            "VM_DELAY", "VM_DURATION", "VM_SELECT_RADIUS", "VM_SELECT_HOSTILE", "VM_RAYCAST_ENTITIES", "VM_IMPULSE",
+            "VM_ACCELERATION", "VM_DAMPING", "VM_FOLLOW_PATH", "VM_MOVE_TOWARD", "VM_KEEP_DISTANCE", "VM_STORE_VARIABLE",
+            "VM_LOAD_VARIABLE", "VM_COLLISION", "VM_WATCH_VARIABLE", "VM_SIGNAL", "VM_OUTPUT");
+    /** Physical steps that also work on a semantic page. */
     private static final Set<String> PHYSICAL = Set.of("VM_TURN", "VM_ABOVE", "VM_BELOW", "VM_SPAN", "VM_LINK",
             "VM_HEAT", "VM_PUMP", "VM_CONDUCT", "VM_INSULATE", "VM_COLLIMATE", "VM_RADIATE", "VM_LIFT", "VM_BODY",
             "VM_AXIS", "VM_ANCHOR", "VM_FORCE", "VM_DRAG", "VM_SPIN", "VM_CAPTURE", "VM_DRIVE", "VM_THRUST",
@@ -50,6 +56,8 @@ public final class Vm2CircleCompiler {
     }
 
     public static boolean isPhysical(String type) { return PHYSICAL.contains(type); }
+
+    private static boolean isDirect(String type) { return SIMPLE.contains(type) || DIRECT.contains(type); }
 
     public static Vm2CircleCompilation compile(MagicCircle circle, Context context) {
         NestedCircle.Opened opened;
@@ -336,8 +344,10 @@ public final class Vm2CircleCompiler {
         var diagnostics = new ArrayList<CircleDiagnostic>();
         var steps = new ArrayList<SemanticInstruction>();
         var bounds = new SemanticCircleSigils.Bounds();
-        if (ordered.size() > SemanticCircleSigils.MAX_STEPS) {
-            int index = SemanticCircleSigils.MAX_STEPS;
+        var direct = new ArrayList<Instruction>();
+        int[] stepped = java.util.stream.IntStream.range(0, ordered.size()).filter(i -> !isDirect(ordered.get(i).type())).toArray();
+        if (stepped.length > SemanticCircleSigils.MAX_STEPS) {
+            int index = stepped[SemanticCircleSigils.MAX_STEPS];
             diagnostics.add(error("SEMANTIC_STEP_LIMIT", "An authored semantic circle may contain 64 sigils",
                     ordered.get(index).coordinate(), index));
             return new Vm2CircleCompilation(ordered, null, diagnostics);
@@ -348,14 +358,18 @@ public final class Vm2CircleCompiler {
                 diagnostics.add(error("EARLY_EXECUTE", "EXECUTE must be the final sigil", sigil.coordinate(), index));
                 continue;
             }
-            boolean physical = isPhysical(sigil.type());
-            if (!physical && !sigil.type().equals("EXECUTE") && !sigil.type().startsWith(SemanticCircleSigils.PREFIX)) {
+            boolean physical = isPhysical(sigil.type()), stacked = isDirect(sigil.type());
+            if (!physical && !stacked && !sigil.type().equals("EXECUTE") && !sigil.type().startsWith(SemanticCircleSigils.PREFIX)) {
                 diagnostics.add(error("MIXED_SEMANTIC_SIGILS",
-                        "Only heat, light and motion sigils can join a semantic circle",
+                        "Jumps, loops and forks need a page without VM_SEM sigils, and this sigil does not work between them either",
                         sigil.coordinate(), index));
                 continue;
             }
             try {
+                if (stacked) {
+                    direct.add(lower(sigil, index, ordered.size(), context));
+                    continue;
+                }
                 // Each physical sigil is one instruction, so it lowers exactly as it does on a stack page.
                 var step = physical ? lower(sigil, index, ordered.size(), context).semantic()
                         : SemanticCircleSigils.read(sigil, index);
@@ -384,7 +398,11 @@ public final class Vm2CircleCompiler {
                 diagnostics.add(error(d.code().name(), d.message(), ordered.get(index).coordinate(), index));
             }
             if (!diagnostics.isEmpty()) return new Vm2CircleCompilation(ordered, null, diagnostics);
-            var program = new Program(lowered.output());
+            // Every instruction knows the sigil it came from, so both kinds run in the order they are drawn.
+            var code = new ArrayList<>(lowered.output());
+            code.addAll(direct);
+            code.sort(java.util.Comparator.comparingInt(i -> i.source().sourceIndex()));
+            var program = new Program(code);
             var analysis = StackTypeAnalyzer.analyze(program);
             for (var d : analysis.diagnostics()) {
                 int index = d.source().sourceIndex();

@@ -31,6 +31,7 @@ public final class PresentationNetworking {
         registrar.optional().versioned(SettledImpactPayload.VERSION).playToClient(
                 SettledImpactPayload.TYPE, SettledImpactPayload.CODEC, (payload, context) -> {})
                 .playToClient(CastStagePayload.TYPE, CastStagePayload.CODEC, (payload, context) -> {})
+                .playToClient(RitualFlowPayload.TYPE, RitualFlowPayload.CODEC, (payload, context) -> {})
                 .playToClient(SpellLinkPayload.TYPE, SpellLinkPayload.CODEC, (payload, context) -> {})
                 .playToClient(SpellAuraPayload.TYPE, SpellAuraPayload.CODEC, (payload, context) -> {})
                 .playToClient(SpellBurstPayload.TYPE, SpellBurstPayload.CODEC, (payload, context) -> {})

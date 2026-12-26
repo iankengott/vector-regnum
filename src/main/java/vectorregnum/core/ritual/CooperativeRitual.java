@@ -34,7 +34,7 @@ public record CooperativeRitual(
     public static final int MAX_NAME_LENGTH = 32;
     public static final int MAX_PAYLOAD_LENGTH = 65_536;
     public static final long MAX_APPROVAL_TICKS = 72_000L;
-    public static final double MAX_COMMITMENT_MANA = 5_000.0;
+    public static final double MAX_COMMITMENT_MANA = 1_000_000.0;
     public static final int MAX_COMMITMENT_REAGENTS = 64;
 
     public CooperativeRitual {
@@ -347,6 +347,17 @@ public record CooperativeRitual(
                 throw new IllegalArgumentException("ritual allocation must be finite and non-negative");
             }
         }
+    }
+
+    /** During wind-up the allocated principal gathers uniformly, still inside escrow.
+     * Upkeep and unused approval headroom never enter the page. Only settlement spends the share. */
+    public record Gathering(double perTick, double atSource, double atPage) {}
+
+    public Gathering gathering(UUID contributor, int elapsed, int ticks) {
+        if (ticks < 1 || elapsed < 0 || elapsed > ticks) throw new IllegalArgumentException("invalid wind-up");
+        double share = state == State.STARTED ? participant(contributor).allocatedMana() : 0;
+        double gathered = share * ((double) elapsed / ticks);
+        return new Gathering(elapsed == ticks ? 0 : share / ticks, share - gathered, gathered);
     }
 
     /** @param spentMana the part of the allocated mana that has done its work, which a refund keeps back */

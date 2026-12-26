@@ -27,6 +27,7 @@ import vectorregnum.core.casting.CastingMethod;
 import vectorregnum.core.circle.CirclePersistence;
 import vectorregnum.core.circle.SpellArtifact;
 import vectorregnum.core.effect.PersistentEffectContract;
+import vectorregnum.neoforge.SpellForces;
 import vectorregnum.neoforge.CastingResourceService;
 import vectorregnum.neoforge.CircleAuthoringService;
 import vectorregnum.neoforge.LibraryEditableCircles;
@@ -124,15 +125,22 @@ public final class BorrowedDefenseMovementGameTests {
     public void borrowedFeatherfallStopsFallDistanceFromAccumulating(GameTestHelper t) {
         Fixture f = fixture(t, "featherfall");
         move(t, f.caster, START.above(3));
+        f.caster.setNoGravity(false);
+        // What the client of a player in thick air tells the server: a slow fall.
+        t.onEachTick(() -> {
+            var p = f.caster;
+            if (p.isRemoved() || !p.hasEffect(SpellForces.CUSHIONED)) return;
+            p.fallDistance = 8;
+            // Not the whole player, whose held mana would leak meanwhile.
+            p.getEffect(SpellForces.CUSHIONED).tick(p, () -> {});
+            p.setPos(p.position().add(0, -.02, 0));
+        });
         f.castThen(t, true, () -> {
             var p = f.caster;
-            t.assertTrue(p.hasEffect(MobEffects.SLOW_FALLING), "genuine vanilla Slow Falling applied to survival caster");
+            t.assertTrue(p.hasEffect(SpellForces.CUSHIONED), "thick air applied to survival caster");
             var active = contract(t, p, 1);
             t.assertValueEqual(active.naturalDeadlineTick() - active.startTick(), 200L, "ordinary two hundred tick effect");
-            p.fallDistance = 8;
-            p.setDeltaMovement(new Vec3(0, -.6, 0));
-            p.doTick();
-            t.assertValueEqual(p.fallDistance, 0.0F, "normal player tick clears real accumulated fall distance");
+            t.assertTrue(p.fallDistance < .1, "a fall counts by its speed, not its length: " + p.fallDistance);
         });
     }
 

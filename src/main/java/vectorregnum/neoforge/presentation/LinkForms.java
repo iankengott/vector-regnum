@@ -14,6 +14,38 @@ final class LinkForms {
 
     private LinkForms() {}
 
+    // Flow is the square root of the visible fraction of a tick's mana. Split that
+    // fraction between cross section and transport speed: width² × speed scales as flow².
+    static double streamWidth(double flow) { return .8 * Math.sqrt(flow); }
+    static double streamSpeed(double flow) { return 12 * flow; }
+
+    static void gather(EffectParts parts, Vec3 axis, double flow, double stock, double t, boolean still) {
+        double length = axis.length();
+        if (length < .1 || flow <= 0) return;
+        double width = streamWidth(flow), power = 2 * flow / (1 + flow);
+        boolean calm = still || parts.calm || parts.flash <= 0;
+        // The shaft shader advances 1.5 cycles per second at .16 cycles per block.
+        double clock = calm ? 0 : t * streamSpeed(flow) * .16 / 1.5;
+        parts.ribbon(SHAFT, Vec3.ZERO, axis, width, width, 4, clock)
+                .heat(power).light(2 * power).shade(power);
+        if (stock > 0 && parts.eye().lengthSqr() > 1) {
+            double radius = width * stock;
+            parts.body(SHINE, Vec3.ZERO, UP, 2 * radius, 1, 0).heat(power).light(2 * power * stock);
+            if (!calm)
+                parts.body(RAYS, Vec3.ZERO, UP, radius, 1, clock).light(power * stock * parts.flash);
+            parts.lamp(Vec3.ZERO, 5 * radius, power * stock);
+        }
+        if (calm) return;
+        int count = (int) Math.clamp(length / 2, 2, 6);
+        for (int i = 0; i < count; i++) {
+            double u = (t * streamSpeed(flow) / length + (double) i / count) % 1;
+            var point = axis.scale(u);
+            if (parts.eye().distanceToSqr(point) > 1)
+                parts.body(SHINE, point, axis.normalize(), width * .65, 1.8, clock)
+                        .heat(power).light(power * Math.sin(Math.PI * u) * parts.flash);
+        }
+    }
+
     /** Where somebody was: a door as tall as they are that shuts to a slit. Seen from the middle of the body. */
     static void leave(EffectParts parts, double height, double t, double seed) {
         double tall = height * .58, shut = rise((t - .06) / .30);

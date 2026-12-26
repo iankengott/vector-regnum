@@ -105,7 +105,7 @@ public final class LibrarySpellService {
                     .finalCost().mana() + strike;
             Component suffix = Component.empty();
             if (vectorregnum.core.casting.SpatialCost.jumps(program) > 0) {
-                double spatial = SemanticSpellExecutor.teleportSurcharge(player);
+                double spatial = SemanticSpellExecutor.teleportSurcharge(player, program);
                 quoted += Double.isFinite(spatial) ? spatial : vectorregnum.core.casting.SpatialCost.OPENING;
                 suffix = Component.translatable(Double.isFinite(spatial)
                         ? "message.vector_regnum.library.at_aim" : "message.vector_regnum.library.plus_distance");

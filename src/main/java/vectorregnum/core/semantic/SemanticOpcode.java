@@ -52,5 +52,6 @@ public enum SemanticOpcode {
     // Priority 26 recovered mechanics. Appended to preserve persisted ordinals.
     RENDER,
     FORCE_ATTENTION,
-    ENERGY
+    ENERGY,
+    AT_PLACE
 }

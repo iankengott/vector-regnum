@@ -62,6 +62,14 @@ public final class BodyHeat {
         return taken;
     }
 
+    /** Takes up to this much of the heat that is too much for a body, and tells how much that was. A relay has no body. */
+    static double drain(ServerPlayer player, double heat) {
+        if (!(heat > 0) || !Double.isFinite(heat) || player instanceof RelayOperator) return 0;
+        double now = of(player), taken = Math.min(heat, now);
+        if (taken > 0) set(player, now - taken, told(player) && now - taken > HeldMana.ROOM / 2);
+        return taken;
+    }
+
     @SubscribeEvent
     public static void tick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player && player.serverLevel().getGameTime() % SECOND == 0) second(player);
